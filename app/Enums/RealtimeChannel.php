@@ -12,6 +12,7 @@ enum RealtimeChannel: string
     case PresenceLive = 'presence.live';
     case InventoryLive = 'inventory.live';
     case AdminAudit = 'admin.audit';
+    case LunaTickets = 'luna.tickets';
 
     public static function ticketPublic(int $ticketId): string
     {

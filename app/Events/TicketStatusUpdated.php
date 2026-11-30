@@ -32,6 +32,10 @@ final class TicketStatusUpdated implements ShouldBroadcast
             $channels[] = new PrivateChannel(RealtimeChannel::userPersonal($this->ticket->user_id));
         }
 
+        if ($this->ticket->source_channel === 'whatsapp_luna') {
+            $channels[] = new PrivateChannel(RealtimeChannel::LunaTickets->value);
+        }
+
         return $channels;
     }
 

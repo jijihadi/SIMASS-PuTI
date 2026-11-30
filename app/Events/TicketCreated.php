@@ -29,6 +29,10 @@ final class TicketCreated implements ShouldBroadcast
             $channels[] = new PrivateChannel(RealtimeChannel::userPersonal($this->ticket->assigned_to));
         }
 
+        if ($this->ticket->source_channel === 'whatsapp_luna') {
+            $channels[] = new PrivateChannel(RealtimeChannel::LunaTickets->value);
+        }
+
         return $channels;
     }
 
