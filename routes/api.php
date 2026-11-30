@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\V1\LunaKnowledgeBaseController;
+use App\Http\Controllers\Api\V1\LunaRealtimeAuthController;
 use App\Http\Controllers\Api\V1\LunaTicketApiController;
 use App\Http\Controllers\Api\V1\NingWebhookController;
 use Illuminate\Support\Facades\Route;
@@ -18,6 +19,9 @@ Route::prefix('v1/luna')
         Route::get('/tickets/{ticket_number}', [LunaTicketApiController::class, 'show'])->name('tickets.show');
         Route::post('/tickets/{ticket_number}/reply', [LunaTicketApiController::class, 'reply'])->name('tickets.reply');
         Route::post('/tickets/{ticket_number}/cancel', [LunaTicketApiController::class, 'cancel'])->name('tickets.cancel');
+
+        // Realtime (Reverb) — tanda tangan channel luna.tickets
+        Route::post('/realtime/auth', LunaRealtimeAuthController::class)->name('realtime.auth');
 
         // Knowledge Base (Sync & CRUD for External AI Repo)
         Route::get('/knowledge-base', [LunaKnowledgeBaseController::class, 'index'])->name('kb.index');
