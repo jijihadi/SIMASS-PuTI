@@ -258,6 +258,26 @@ test('staff canceling ticket to another campus unit requires freetext transferre
     expect($ticket->resolved_at)->not->toBeNull();
 });
 
+test('status form payload with hidden cancel fields still moves ticket to in_progress and assigns staff', function () {
+    $staff = User::factory()->create(['type' => 'Staf']);
+    $ticket = Ticket::factory()->open()->create();
+
+    // Persis yang dikirim browser: select cancel_reason tersembunyi tetap ikut terkirim
+    $this->actingAs($staff)
+        ->patch("/ticket/{$ticket->id}/status", [
+            'status' => TicketStatus::InProgress->value,
+            'cancel_reason' => 'transferred_unit',
+            'transferred_unit' => '',
+            'status_note' => '',
+        ])
+        ->assertSessionHasNoErrors();
+
+    $ticket->refresh();
+    expect($ticket->status)->toBe(TicketStatus::InProgress->value);
+    expect($ticket->assigned_to)->toBe($staff->id);
+    expect($ticket->cancel_reason)->toBeNull();
+});
+
 test('reporter can self-cancel ticket while open but not while in_progress', function () {
     $user = User::factory()->create();
     $openTicket = Ticket::factory()->open()->create(['user_id' => $user->id]);

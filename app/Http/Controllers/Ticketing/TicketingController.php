@@ -390,8 +390,9 @@ class TicketingController extends Controller
         $validated = $request->validate([
             'status' => ['required', Rule::enum(TicketStatus::class)],
             'central_ticket_ref' => ['nullable', 'string', 'max:100'],
-            'cancel_reason' => ['nullable', 'required_if:status,canceled', 'in:user_withdrawn,transferred_unit'],
-            'transferred_unit' => ['nullable', 'required_if:cancel_reason,transferred_unit', 'string', 'max:150'],
+            // Form selalu mengirim field batal (cuma disembunyikan x-show), jadi abaikan kecuali status = canceled.
+            'cancel_reason' => ['exclude_unless:status,canceled', 'required', 'in:user_withdrawn,transferred_unit'],
+            'transferred_unit' => ['exclude_unless:status,canceled', 'nullable', 'required_if:cancel_reason,transferred_unit', 'string', 'max:150'],
             'status_note' => ['nullable', 'required_if:status,failed', 'string', 'min:5', 'max:1000'],
         ]);
 
