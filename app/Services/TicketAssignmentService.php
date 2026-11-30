@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Presence;
 use App\Models\User;
+use Illuminate\Database\Eloquent\Collection;
 
 class TicketAssignmentService
 {
@@ -27,6 +28,7 @@ class TicketAssignmentService
         // 2. Query eligible technicians present today
         // Eligible if they have role 'staff', 'student-staff', 'super-admin' or type is 'Staf'
         $query = User::whereIn('id', $presentUserIds)
+            ->where('is_active', true)
             ->where(function ($q) {
                 if (method_exists(User::class, 'role')) {
                     $q->whereHas('roles', function ($rq) {
@@ -43,5 +45,54 @@ class TicketAssignmentService
             ->orderBy('id', 'asc');
 
         return $query->first();
+    }
+
+    /**
+     * List all active ticketing staff eligible for manual assignment,
+     * annotated with today's presence status and active ticket workload.
+     *
+     * @return Collection<int, User>
+     */
+    public function eligibleTechnicians(): Collection
+    {
+        $today = now()->format('Y-m-d');
+
+        $presentUserIds = Presence::where('tanggal', $today)
+            ->whereNotNull('jam_masuk')
+            ->pluck('user_id')
+            ->map(static fn ($id): int => (int) $id)
+            ->all();
+
+        $presentLookup = array_flip($presentUserIds);
+
+        $staff = User::query()
+            ->where('is_active', true)
+            ->where(function ($q) {
+                if (method_exists(User::class, 'role')) {
+                    $q->whereHas('roles', function ($rq) {
+                        $rq->whereIn('name', ['super-admin', 'staff', 'student-staff', 'unit-head']);
+                    })->orWhere('type', 'Staf');
+                } else {
+                    $q->where('type', 'Staf');
+                }
+            })
+            ->withCount(['assignedTickets as active_tickets_count' => function ($q) {
+                $q->whereIn('status', ['open', 'in_progress']);
+            }])
+            ->orderBy('name', 'asc')
+            ->get();
+
+        $staff->each(function (User $user) use ($presentLookup): void {
+            $user->setAttribute('is_present_today', isset($presentLookup[$user->id]));
+        });
+
+        /** @var Collection<int, User> $sorted */
+        $sorted = $staff->sortBy([
+            fn (User $u): int => $u->getAttribute('is_present_today') ? 0 : 1,
+            fn (User $u): int => (int) ($u->getAttribute('active_tickets_count') ?? 0),
+            fn (User $u): string => strtolower((string) $u->name),
+        ])->values();
+
+        return $sorted;
     }
 }

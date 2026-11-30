@@ -121,28 +121,159 @@
         <!-- Main 2-Column Layout -->
         <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
 
-            <!-- Left/Main Column: Conversation Thread (2 Cols) -->
+            <!-- Left/Main Column: Complaint Card + Conversation Thread (2 Cols) -->
             <div class="lg:col-span-2 space-y-6">
+                @php
+                    $lunaMessages = $ticket->messages->where('sender_type', 'ai_luna')->values();
+                    $normalizedComplaint = trim((string) $ticket->description);
+                    $firstComplaintMsg = $ticket->messages->first(function ($m) use ($normalizedComplaint): bool {
+                        return $m->sender_type === 'user' && trim((string) $m->message) === $normalizedComplaint;
+                    });
+                    $initialComplaintMessageId = $firstComplaintMsg?->id;
 
-                <!-- Thread Container -->
+                    $chatMessages = $ticket->messages
+                        ->reject(function ($m) use ($initialComplaintMessageId, $isStaff): bool {
+                            if ($m->sender_type === 'ai_luna') {
+                                return true;
+                            }
+                            if ($initialComplaintMessageId !== null && $m->id === $initialComplaintMessageId) {
+                                return true;
+                            }
+                            if ($m->is_internal && !$isStaff) {
+                                return true;
+                            }
+
+                            return false;
+                        })
+                        ->values();
+
+                    $sourceChannelLabel = match ($ticket->source_channel) {
+                        'whatsapp_luna' => 'WhatsApp Luna',
+                        default => 'Web Portal',
+                    };
+                    $viewerIsReporter = auth()->id() === $ticket->user_id && auth()->id() !== $ticket->assigned_to;
+                @endphp
+
+                <!-- Card #1: Detail Keluhan & Laporan (includes Luna AI intake triage) -->
+                <div
+                    class="bg-white dark:bg-gray-900 rounded-3xl border border-gray-200 dark:border-gray-800 p-6 shadow-sm space-y-5">
+                    <div
+                        class="border-b border-gray-100 dark:border-gray-800 pb-4 flex flex-wrap items-start justify-between gap-3">
+                        <div class="space-y-1">
+                            <div class="flex flex-wrap items-center gap-2">
+                                <span
+                                    class="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-telkom-600 dark:text-telkom-400">
+                                    <i data-lucide="file-text" class="w-4 h-4"></i>
+                                    <span>Detail Keluhan & Laporan</span>
+                                </span>
+                                <span
+                                    class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300 border border-gray-200 dark:border-gray-700">
+                                    <i data-lucide="{{ $ticket->source_channel === 'whatsapp_luna' ? 'message-circle' : 'globe' }}"
+                                        class="w-3 h-3"></i>
+                                    <span>{{ $sourceChannelLabel }}</span>
+                                </span>
+                            </div>
+                            <h3 class="font-bold text-base text-gray-900 dark:text-white leading-snug">
+                                {{ $ticket->title }}
+                            </h3>
+                        </div>
+
+                        <div class="text-right text-[11px] text-gray-500 dark:text-gray-400">
+                            <p class="font-semibold text-gray-800 dark:text-gray-200">{{ $ticket->reporter_display_name }}
+                            </p>
+                            <p>{{ $ticket->created_at->translatedFormat('d M Y, H:i') }}</p>
+                        </div>
+                    </div>
+
+                    <div class="space-y-3">
+                        <div class="flex flex-wrap items-center gap-2 text-[11px]">
+                            <span
+                                class="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-gray-50 dark:bg-gray-800/80 border border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-300 font-semibold">
+                                <i data-lucide="folder" class="w-3 h-3 text-gray-400"></i>
+                                {{ $ticket->category }}
+                            </span>
+                            <span
+                                class="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-gray-50 dark:bg-gray-800/80 border border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-300 font-medium">
+                                <i data-lucide="tag" class="w-3 h-3 text-gray-400"></i>
+                                {{ $ticket->service_item }}
+                            </span>
+                        </div>
+
+                        <div
+                            class="p-4 rounded-2xl bg-gray-50 dark:bg-gray-800/60 border border-gray-200/80 dark:border-gray-700/60 text-sm text-gray-800 dark:text-gray-200 leading-relaxed">
+                            {!! nl2br(e($ticket->description)) !!}
+                        </div>
+
+                        @if ($ticket->attachment)
+                            <div>
+                                <a href="{{ asset('storage/' . $ticket->attachment) }}" target="_blank"
+                                    class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-telkom-50 dark:bg-telkom-950/40 text-telkom-700 dark:text-telkom-300 border border-telkom-200 dark:border-telkom-900 text-xs font-semibold hover:bg-telkom-100 dark:hover:bg-telkom-900/50 transition">
+                                    <i data-lucide="paperclip" class="w-3.5 h-3.5"></i>
+                                    <span>Lihat Lampiran Keluhan</span>
+                                </a>
+                            </div>
+                        @endif
+                    </div>
+
+                    @if ($lunaMessages->isNotEmpty())
+                        <!-- Embedded Luna AI Triage / Intake Box inside Complaint Card -->
+                        <div class="pt-4 border-t border-gray-100 dark:border-gray-800 space-y-3">
+                            <div class="flex items-center gap-2">
+                                <div
+                                    class="w-7 h-7 rounded-xl bg-telkom-50 dark:bg-telkom-950/60 text-telkom-600 dark:text-telkom-400 flex items-center justify-center border border-telkom-200 dark:border-telkom-900 shrink-0">
+                                    <i data-lucide="bot" class="w-4 h-4"></i>
+                                </div>
+                                <span class="font-bold text-xs text-telkom-700 dark:text-telkom-300">Analisis & Respon Awal
+                                    Luna AI</span>
+                                <span
+                                    class="text-[9px] px-1.5 py-0.5 rounded bg-telkom-100 dark:bg-telkom-900 text-telkom-700 dark:text-telkom-300 font-semibold">Asisten
+                                    Virtual</span>
+                            </div>
+
+                            @foreach ($lunaMessages as $lunaMsg)
+                                <div
+                                    class="p-4 rounded-2xl bg-telkom-50/40 dark:bg-telkom-950/20 border border-telkom-200/70 dark:border-telkom-900/60 text-xs text-gray-800 dark:text-gray-200 leading-relaxed space-y-1">
+                                    <div>{!! $lunaMsg->formatted_message !!}</div>
+                                    <span
+                                        class="block text-[10px] text-gray-400 pt-1">{{ $lunaMsg->created_at->format('d M Y, H:i') }}</span>
+                                </div>
+                            @endforeach
+                        </div>
+                    @endif
+                </div>
+
+                <!-- Card #2: Human-to-Human Conversation Thread (Pelapor <-> Teknisi PIC) -->
                 <div
                     class="bg-white dark:bg-gray-900 rounded-3xl border border-gray-200 dark:border-gray-800 p-6 shadow-sm space-y-6">
-                    <div class="border-b border-gray-100 dark:border-gray-800 pb-4 flex items-center justify-between">
-                        <h3 class="font-bold text-base text-gray-900 dark:text-white flex items-center gap-2">
-                            <i data-lucide="messages-square" class="w-5 h-5 text-telkom-600 dark:text-telkom-400"></i>
-                            <span>Percakapan & Histori Penanganan</span>
-                        </h3>
-                        <span class="text-xs text-gray-400">{{ $ticket->messages->count() }} aktivitas</span>
+                    <div
+                        class="border-b border-gray-100 dark:border-gray-800 pb-4 flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                            <h3 class="font-bold text-base text-gray-900 dark:text-white flex items-center gap-2">
+                                <i data-lucide="messages-square" class="w-5 h-5 text-telkom-600 dark:text-telkom-400"></i>
+                                <span>Percakapan Pelapor & Teknisi</span>
+                            </h3>
+                            <p
+                                class="text-[11px] text-gray-500 dark:text-gray-400 mt-1 flex flex-wrap items-center gap-1.5">
+                                <span
+                                    class="font-semibold text-gray-700 dark:text-gray-200">{{ $ticket->reporter_display_name }}</span>
+                                <span class="text-gray-400">&harr;</span>
+                                <span
+                                    class="font-semibold {{ $ticket->assignee ? 'text-purple-600 dark:text-purple-400' : 'text-amber-600 dark:text-amber-400' }}">
+                                    {{ $ticket->assignee?->name ?? 'Belum Ditugaskan' }}
+                                </span>
+                            </p>
+                        </div>
+                        <span class="text-xs text-gray-400">{{ $chatMessages->count() }} aktivitas</span>
                     </div>
 
                     <!-- Messages List -->
                     <div class="space-y-4">
-                        @foreach ($ticket->messages as $msg)
+                        @forelse ($chatMessages as $msg)
                             @if ($msg->sender_type === 'system')
                                 <!-- System Log Message -->
                                 <div
                                     class="my-3 px-4 py-2.5 rounded-2xl bg-gray-50 dark:bg-gray-850/60 border border-gray-200/60 dark:border-gray-800 text-xs text-gray-600 dark:text-gray-400 text-center font-medium">
-                                    {!! nl2br(e($msg->message)) !!}
+                                    {!! $msg->formatted_message !!}
                                     <span
                                         class="block text-[10px] text-gray-400 mt-0.5">{{ $msg->created_at->format('d M Y, H:i') }}</span>
                                 </div>
@@ -161,104 +292,138 @@
                                                 class="font-normal text-amber-600 dark:text-amber-400 text-[10px]">{{ $msg->created_at->diffForHumans() }}</span>
                                         </div>
                                         <p class="text-xs text-amber-900 dark:text-amber-200 leading-relaxed">
-                                            {!! nl2br(e($msg->message)) !!}</p>
+                                            {!! $msg->formatted_message !!}</p>
                                     </div>
                                 @endif
-                            @elseif($msg->sender_type === 'ai_luna')
-                                <!-- Luna AI Message -->
-                                <div class="flex items-start gap-3 max-w-[88%]">
-                                    <div
-                                        class="w-9 h-9 rounded-2xl bg-telkom-50 dark:bg-telkom-950/60 text-telkom-600 dark:text-telkom-400 flex items-center justify-center shrink-0 border border-telkom-200 dark:border-telkom-900 shadow-sm mt-0.5">
-                                        <i data-lucide="bot" class="w-5 h-5"></i>
-                                    </div>
-                                    <div
-                                        class="bg-gray-50 dark:bg-gray-800/80 p-4 rounded-3xl rounded-tl-sm border border-gray-200 dark:border-gray-700/60 text-sm text-gray-800 dark:text-gray-200 leading-relaxed shadow-sm">
-                                        <div class="flex items-center gap-2 mb-1">
-                                            <span class="font-bold text-xs text-telkom-600 dark:text-telkom-400">Luna
-                                                AI</span>
-                                            <span
-                                                class="text-[9px] px-1.5 py-0.5 rounded bg-telkom-100 dark:bg-telkom-900 text-telkom-700 dark:text-telkom-300 font-semibold">Asisten
-                                                Virtual</span>
-                                            <span
-                                                class="text-[10px] text-gray-400 ml-auto">{{ $msg->created_at->format('H:i') }}</span>
-                                        </div>
-                                        <div class="text-xs space-y-1">
-                                            {!! nl2br(e($msg->message)) !!}
-                                        </div>
-                                    </div>
-                                </div>
-                            @elseif($msg->sender_type === 'staff')
-                                <!-- Staff Technician Message -->
-                                <div class="flex items-start gap-3 max-w-[88%]">
-                                    <div
-                                        class="w-9 h-9 rounded-2xl bg-purple-50 dark:bg-purple-950/60 text-purple-600 dark:text-purple-400 flex items-center justify-center shrink-0 border border-purple-200 dark:border-purple-900 shadow-sm mt-0.5">
-                                        <i data-lucide="user-check" class="w-5 h-5"></i>
-                                    </div>
-                                    <div
-                                        class="bg-purple-50/50 dark:bg-purple-950/20 p-4 rounded-3xl rounded-tl-sm border border-purple-200 dark:border-purple-900 text-sm text-gray-800 dark:text-gray-200 leading-relaxed shadow-sm">
-                                        <div class="flex items-center gap-2 mb-1">
-                                            <span
-                                                class="font-bold text-xs text-purple-700 dark:text-purple-300">{{ $msg->user?->name ?? 'Teknisi PuTI' }}</span>
-                                            <span
-                                                class="text-[9px] px-1.5 py-0.5 rounded bg-purple-100 dark:bg-purple-900 text-purple-700 dark:text-purple-300 font-semibold">Teknisi
-                                                PuTI</span>
-                                            <span
-                                                class="text-[10px] text-gray-400 ml-auto">{{ $msg->created_at->format('H:i') }}</span>
-                                        </div>
-                                        <p class="text-xs text-gray-700 dark:text-gray-300 leading-relaxed">
-                                            {!! nl2br(e($msg->message)) !!}</p>
-                                        @if ($msg->attachment)
-                                            <div class="mt-2 pt-2 border-t border-purple-100 dark:border-purple-900/60">
-                                                <a href="{{ asset('storage/' . $msg->attachment) }}" target="_blank"
-                                                    class="inline-flex items-center gap-1.5 text-xs text-purple-600 dark:text-purple-400 hover:underline">
-                                                    <i data-lucide="paperclip" class="w-3.5 h-3.5"></i> Lihat Lampiran
-                                                </a>
-                                            </div>
-                                        @endif
-                                    </div>
-                                </div>
                             @else
-                                <!-- User Message -->
-                                <div class="flex items-start justify-end gap-3 max-w-[88%] ml-auto">
-                                    <div
-                                        class="bg-telkom-600 text-white p-4 rounded-3xl rounded-tr-sm text-sm leading-relaxed shadow-md">
+                                @php
+                                    $isStaffSender = $msg->sender_type === 'staff';
+                                    $isOwnSide = $viewerIsReporter
+                                        ? !$isStaffSender
+                                        : ($isStaff
+                                            ? $isStaffSender
+                                            : !$isStaffSender);
+                                    $senderName = $isStaffSender
+                                        ? $msg->user?->name ?? 'Teknisi PuTI'
+                                        : $ticket->reporter_display_name;
+                                    $senderRoleBadge = $isStaffSender
+                                        ? ($msg->user_id === $ticket->assigned_to
+                                            ? 'Teknisi PIC'
+                                            : 'Teknisi PuTI')
+                                        : 'Pelapor';
+                                @endphp
+
+                                @if ($isOwnSide)
+                                    <!-- Viewer's Own Side (Aligned Right) -->
+                                    <div class="flex items-start justify-end gap-3 max-w-[88%] ml-auto">
                                         <div
-                                            class="flex items-center justify-between gap-4 mb-1 text-telkom-100 text-[10px]">
-                                            <span class="font-bold">{{ $ticket->reporter_display_name }}</span>
-                                            <span>{{ $msg->created_at->format('H:i') }}</span>
-                                        </div>
-                                        <p class="text-xs text-white leading-relaxed">{!! nl2br(e($msg->message)) !!}</p>
-                                        @if ($msg->attachment)
-                                            <div class="mt-2 pt-2 border-t border-telkom-500">
-                                                <a href="{{ asset('storage/' . $msg->attachment) }}" target="_blank"
-                                                    class="inline-flex items-center gap-1.5 text-xs text-telkom-100 hover:text-white underline">
-                                                    <i data-lucide="paperclip" class="w-3.5 h-3.5"></i> Unduh Lampiran
-                                                </a>
+                                            class="{{ $isStaffSender ? 'bg-purple-600 text-white' : 'bg-telkom-600 text-white' }} p-4 rounded-3xl rounded-tr-sm text-sm leading-relaxed shadow-md">
+                                            <div
+                                                class="flex items-center justify-between gap-3 mb-1 {{ $isStaffSender ? 'text-purple-100' : 'text-telkom-100' }} text-[10px]">
+                                                <span class="font-bold flex items-center gap-1.5">
+                                                    <span>{{ $senderName }}</span>
+                                                    <span
+                                                        class="text-[9px] px-1.5 py-0.5 rounded bg-white/20 text-white font-semibold">{{ $senderRoleBadge }}</span>
+                                                </span>
+                                                <span>{{ $msg->created_at->format('H:i') }}</span>
                                             </div>
-                                        @endif
+                                            <p class="text-xs text-white leading-relaxed">{!! $msg->formatted_message !!}</p>
+                                            @if ($msg->attachment)
+                                                <div
+                                                    class="mt-2 pt-2 border-t {{ $isStaffSender ? 'border-purple-500' : 'border-telkom-500' }}">
+                                                    <a href="{{ asset('storage/' . $msg->attachment) }}" target="_blank"
+                                                        class="inline-flex items-center gap-1.5 text-xs text-white/90 hover:text-white underline">
+                                                        <i data-lucide="paperclip" class="w-3.5 h-3.5"></i> Unduh Lampiran
+                                                    </a>
+                                                </div>
+                                            @endif
+                                        </div>
+                                        <div
+                                            class="w-9 h-9 rounded-2xl {{ $isStaffSender ? 'bg-purple-50 dark:bg-purple-950/60 text-purple-600 dark:text-purple-400 border border-purple-200 dark:border-purple-900' : 'bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300' }} flex items-center justify-center shrink-0 mt-0.5">
+                                            <i data-lucide="{{ $isStaffSender ? 'user-check' : 'user' }}"
+                                                class="w-5 h-5"></i>
+                                        </div>
                                     </div>
-                                    <div
-                                        class="w-9 h-9 rounded-2xl bg-gray-100 dark:bg-gray-800 flex items-center justify-center text-gray-600 dark:text-gray-300 shrink-0 mt-0.5">
-                                        <i data-lucide="user" class="w-5 h-5"></i>
+                                @else
+                                    <!-- Counterparty Message (Aligned Left) -->
+                                    <div class="flex items-start gap-3 max-w-[88%]">
+                                        <div
+                                            class="w-9 h-9 rounded-2xl {{ $isStaffSender ? 'bg-purple-50 dark:bg-purple-950/60 text-purple-600 dark:text-purple-400 border border-purple-200 dark:border-purple-900' : 'bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300 border border-gray-200 dark:border-gray-700' }} flex items-center justify-center shrink-0 shadow-sm mt-0.5">
+                                            <i data-lucide="{{ $isStaffSender ? 'user-check' : 'user' }}"
+                                                class="w-5 h-5"></i>
+                                        </div>
+                                        <div
+                                            class="{{ $isStaffSender ? 'bg-purple-50/50 dark:bg-purple-950/20 border-purple-200 dark:border-purple-900' : 'bg-gray-50 dark:bg-gray-800/80 border-gray-200 dark:border-gray-700' }} p-4 rounded-3xl rounded-tl-sm border text-sm text-gray-800 dark:text-gray-200 leading-relaxed shadow-sm">
+                                            <div class="flex items-center gap-2 mb-1">
+                                                <span
+                                                    class="font-bold text-xs {{ $isStaffSender ? 'text-purple-700 dark:text-purple-300' : 'text-gray-900 dark:text-white' }}">{{ $senderName }}</span>
+                                                <span
+                                                    class="text-[9px] px-1.5 py-0.5 rounded {{ $isStaffSender ? 'bg-purple-100 dark:bg-purple-900 text-purple-700 dark:text-purple-300' : 'bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-200' }} font-semibold">{{ $senderRoleBadge }}</span>
+                                                <span
+                                                    class="text-[10px] text-gray-400 ml-auto">{{ $msg->created_at->format('H:i') }}</span>
+                                            </div>
+                                            <p class="text-xs text-gray-700 dark:text-gray-300 leading-relaxed">
+                                                {!! $msg->formatted_message !!}</p>
+                                            @if ($msg->attachment)
+                                                <div
+                                                    class="mt-2 pt-2 border-t {{ $isStaffSender ? 'border-purple-100 dark:border-purple-900/60' : 'border-gray-200 dark:border-gray-700' }}">
+                                                    <a href="{{ asset('storage/' . $msg->attachment) }}" target="_blank"
+                                                        class="inline-flex items-center gap-1.5 text-xs {{ $isStaffSender ? 'text-purple-600 dark:text-purple-400' : 'text-telkom-600 dark:text-telkom-400' }} hover:underline">
+                                                        <i data-lucide="paperclip" class="w-3.5 h-3.5"></i> Lihat Lampiran
+                                                    </a>
+                                                </div>
+                                            @endif
+                                        </div>
                                     </div>
-                                </div>
+                                @endif
                             @endif
-                        @endforeach
+                        @empty
+                            <div class="py-8 text-center text-xs text-gray-400 dark:text-gray-500">
+                                @if ($ticket->assignee)
+                                    Belum ada percakapan antara pelapor dan teknisi PIC. Mulai diskusi di bawah.
+                                @else
+                                    Belum ada percakapan. Diskusi akan terbuka setelah tiket ditugaskan ke teknisi PIC.
+                                @endif
+                            </div>
+                        @endforelse
                     </div>
 
-                    <!-- Reply Box Form -->
-                    @if (!$ticket->isFinalStatus())
+                    <!-- Reply Box Form (Gated by Post-Assignment Rule) -->
+                    @if ($ticket->isFinalStatus())
+                        <div class="p-4 rounded-2xl bg-gray-100 dark:bg-gray-800 text-center text-xs text-gray-500">
+                            Tiket ini telah {{ $ticket->status === 'finished' ? 'selesai ditangani' : 'dibatalkan' }}.
+                            Tidak dapat menambahkan balasan baru.
+                        </div>
+                    @elseif (!$canReplyToChat)
+                        <div
+                            class="p-4 rounded-2xl bg-amber-50/80 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900 text-xs text-amber-800 dark:text-amber-300 flex items-start gap-3">
+                            <i data-lucide="lock" class="w-4 h-4 shrink-0 mt-0.5 text-amber-600 dark:text-amber-400"></i>
+                            <div class="space-y-0.5">
+                                <p class="font-bold">Percakapan Belum Tersedia</p>
+                                <p class="leading-relaxed">
+                                    Percakapan antara pelapor dan teknisi baru dapat dimulai setelah tiket ditugaskan ke
+                                    <strong>Teknisi PIC</strong>.
+                                    @if ($canAssignTicket)
+                                        Silakan tentukan Teknisi PIC melalui panel <strong>Penugasan Teknisi (PIC)</strong>
+                                        di samping kanan.
+                                    @endif
+                                </p>
+                            </div>
+                        </div>
+                    @else
                         <div class="pt-6 border-t border-gray-100 dark:border-gray-800">
                             <form action="{{ route('ticket.reply', $ticket) }}" method="POST"
-                                enctype="multipart/form-data" class="space-y-4">
+                                enctype="multipart/form-data" class="space-y-4" x-data="{ submitting: false }"
+                                @submit="if (submitting) { $event.preventDefault(); return; } submitting = true; setTimeout(() => submitting = false, 8000);">
                                 @csrf
 
                                 <div>
                                     <label for="message"
                                         class="block text-xs font-bold text-gray-700 dark:text-gray-300 mb-1.5">
-                                        Kirim Balasan / Tanggapan
+                                        {{ $ticket->needsClarification() && !$ticket->assignee ? 'Kirim Klarifikasi Kendala' : 'Kirim Balasan / Tanggapan' }}
                                     </label>
-                                    <textarea name="message" id="message" rows="3" required placeholder="Ketik tanggapan Anda di sini..."
+                                    <textarea name="message" id="message" rows="3" required
+                                        placeholder="{{ $ticket->needsClarification() && !$ticket->assignee ? 'Jelaskan lokasi atau detail tambahan kendala Anda...' : 'Ketik tanggapan Anda di sini...' }}"
                                         class="w-full px-4 py-3 rounded-2xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 text-sm focus:outline-none focus:ring-2 focus:ring-telkom-500 transition leading-relaxed"></textarea>
                                 </div>
 
@@ -272,7 +437,7 @@
                                                 accept=".jpg,.jpeg,.png,.webp,.heic,.heif,.pdf">
                                         </label>
 
-                                        @if ($isStaff)
+                                        @if ($isStaff && $ticket->assignee)
                                             <label
                                                 class="inline-flex items-center gap-1.5 text-xs text-amber-700 dark:text-amber-400 font-semibold cursor-pointer">
                                                 <input type="checkbox" name="is_internal" value="1"
@@ -282,18 +447,15 @@
                                         @endif
                                     </div>
 
-                                    <button type="submit"
-                                        class="inline-flex items-center justify-center gap-2 px-6 py-2.5 rounded-2xl bg-telkom-600 hover:bg-telkom-700 text-white text-xs font-semibold shadow-md transition">
+                                    <button type="submit" :disabled="submitting"
+                                        class="inline-flex items-center justify-center gap-2 px-6 py-2.5 rounded-2xl bg-telkom-600 hover:bg-telkom-700 disabled:opacity-60 disabled:cursor-not-allowed text-white text-xs font-semibold shadow-md active:scale-[0.98] transition duration-150">
                                         <i data-lucide="send" class="w-3.5 h-3.5"></i>
-                                        <span>Kirim Pesan</span>
+                                        <span x-text="submitting ? 'Mengirim...' : @js($ticket->needsClarification() && !$ticket->assignee ? 'Kirim Klarifikasi' : 'Kirim Pesan')">
+                                            {{ $ticket->needsClarification() && !$ticket->assignee ? 'Kirim Klarifikasi' : 'Kirim Pesan' }}
+                                        </span>
                                     </button>
                                 </div>
                             </form>
-                        </div>
-                    @else
-                        <div class="p-4 rounded-2xl bg-gray-100 dark:bg-gray-800 text-center text-xs text-gray-500">
-                            Tiket ini telah {{ $ticket->status === 'finished' ? 'selesai ditangani' : 'dibatalkan' }}.
-                            Tidak dapat menambahkan balasan baru.
                         </div>
                     @endif
 
@@ -378,7 +540,8 @@
                         @if ($linkedAssets->isNotEmpty())
                             <div class="pt-3 border-t border-gray-100 dark:border-gray-800 space-y-2">
                                 <div class="flex items-center justify-between">
-                                    <span class="text-gray-500">Aset Inventaris Tertaut ({{ $linkedAssets->count() }}):</span>
+                                    <span class="text-gray-500">Aset Inventaris Tertaut
+                                        ({{ $linkedAssets->count() }}):</span>
                                 </div>
                                 <div class="space-y-2">
                                     @foreach ($linkedAssets as $linkedAsset)
@@ -403,7 +566,8 @@
                         <!-- Pelapor -->
                         <div class="pt-3 border-t border-gray-100 dark:border-gray-800 flex items-center justify-between">
                             <span class="text-gray-500">Pelapor:</span>
-                            <span class="font-semibold text-gray-900 dark:text-white">{{ $ticket->reporter_display_name }}</span>
+                            <span
+                                class="font-semibold text-gray-900 dark:text-white">{{ $ticket->reporter_display_name }}</span>
                         </div>
 
                         <!-- Teknisi -->
@@ -418,7 +582,7 @@
                         @if ($ticket->sla_due_at)
                             <div class="pt-3 border-t border-gray-100 dark:border-gray-800">
                                 <div class="flex items-center justify-between">
-                                    <span class="text-gray-500">Target SLA:</span>
+                                    <span class="text-gray-500">Target Sesuai SLA:</span>
                                     <span
                                         class="font-semibold {{ $ticket->sla_due_at->isPast() && !in_array($ticket->status, ['finished', 'canceled', 'failed']) ? 'text-red-500' : 'text-gray-700 dark:text-gray-300' }}">
                                         {{ $ticket->sla_due_at->format('d M, H:i') }}
@@ -460,6 +624,58 @@
                             <span>Kontrol Teknisi PuTI</span>
                         </h3>
 
+                        @if ($canAssignTicket && !$ticket->isFinalStatus())
+                            <!-- Manual Technician Assignment Form (Permission: assign-ticket) -->
+                            <div class="pb-4 border-b border-gray-100 dark:border-gray-800 space-y-2.5">
+                                <form action="{{ route('ticket.assign', $ticket) }}" method="POST" class="space-y-2.5"
+                                    x-data="{ submitting: false }"
+                                    @submit="if (submitting) { $event.preventDefault(); return; } submitting = true; setTimeout(() => submitting = false, 8000);">
+                                    @csrf
+                                    @method('PATCH')
+                                    <div class="space-y-1">
+                                        <label for="assigned_to"
+                                            class="block text-xs font-semibold text-gray-700 dark:text-gray-300">
+                                            Penugasan Teknisi (PIC)
+                                        </label>
+                                        <select name="assigned_to" id="assigned_to" placeholder="Pilih teknisi PIC..."
+                                            class="w-full px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 text-xs">
+                                            <option value="">-- Belum Ditugaskan --</option>
+                                            @foreach ($assignableStaff ?? [] as $tech)
+                                                <option value="{{ $tech->id }}"
+                                                    data-selection-label="{{ $tech->name }}"
+                                                    {{ (int) old('assigned_to', $ticket->assigned_to) === (int) $tech->id ? 'selected' : '' }}>
+                                                    {{ $tech->name }} —
+                                                    {{ $tech->is_present_today ? 'Hadir Hari Ini' : 'Belum Absen' }}
+                                                    ({{ $tech->active_tickets_count }} aktif)
+                                                </option>
+                                            @endforeach
+                                        </select>
+                                    </div>
+                                    <button type="submit" :disabled="submitting"
+                                        class="w-full py-2 rounded-xl bg-telkom-600 hover:bg-telkom-700 disabled:opacity-60 disabled:cursor-not-allowed text-white font-semibold text-xs shadow-sm active:scale-[0.98] transition duration-150">
+                                        <span x-text="submitting ? 'Menyimpan...' : 'Simpan Teknisi PIC'">Simpan Teknisi
+                                            PIC</span>
+                                    </button>
+                                </form>
+
+                                @if (auth()->id() !== $ticket->assigned_to)
+                                    <form action="{{ route('ticket.assign', $ticket) }}" method="POST"
+                                        x-data="{ submitting: false }"
+                                        @submit="if (submitting) { $event.preventDefault(); return; } submitting = true; setTimeout(() => submitting = false, 8000);">
+                                        @csrf
+                                        @method('PATCH')
+                                        <input type="hidden" name="assigned_to" value="{{ auth()->id() }}">
+                                        <button type="submit" :disabled="submitting"
+                                            class="w-full py-1.5 rounded-xl border border-telkom-200 dark:border-telkom-800 text-telkom-700 dark:text-telkom-300 hover:bg-telkom-50 dark:hover:bg-telkom-950/40 disabled:opacity-60 disabled:cursor-not-allowed text-xs font-semibold active:scale-[0.98] transition duration-150 flex items-center justify-center gap-1.5">
+                                            <i data-lucide="user-check" class="w-3.5 h-3.5"></i>
+                                            <span x-text="submitting ? 'Memproses...' : 'Ambil Sendiri'">Ambil
+                                                Sendiri</span>
+                                        </button>
+                                    </form>
+                                @endif
+                            </div>
+                        @endif
+
                         @if (empty($nextStatuses))
                             <p class="text-xs text-gray-500 dark:text-gray-400">
                                 Tiket berstatus <strong>{{ $ticket->user_status_label }}</strong> bersifat final dan tidak
@@ -481,7 +697,8 @@
                                         class="w-full px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 text-xs font-medium">
                                         @foreach ($nextStatuses as $nextStatus)
                                             <option value="{{ $nextStatus->value }}">{{ $nextStatus->label() }}
-                                                ({{ ucfirst(str_replace('_', ' ', $nextStatus->value)) }})</option>
+                                                ({{ ucfirst(str_replace('_', ' ', $nextStatus->value)) }})
+                                            </option>
                                         @endforeach
                                     </select>
                                 </div>

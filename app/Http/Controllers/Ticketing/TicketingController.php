@@ -288,7 +288,25 @@ class TicketingController extends Controller
             ->orderBy('asset_code')
             ->get();
 
-        return view('pages.ticketing.show', compact('ticket', 'isStaff', 'inventoryItems'));
+        $canAssignTicket = $user->can('assign-ticket');
+        $assignableStaff = $canAssignTicket
+            ? $this->assignmentService->eligibleTechnicians()
+            : collect();
+
+        $hasAssignee = $ticket->assigned_to !== null && $ticket->assignee !== null;
+        $canReplyToChat = ! $ticket->isFinalStatus() && (
+            $hasAssignee
+            || ($ticket->needsClarification() && $ticket->user_id === $user->id)
+        );
+
+        return view('pages.ticketing.show', compact(
+            'ticket',
+            'isStaff',
+            'inventoryItems',
+            'canAssignTicket',
+            'assignableStaff',
+            'canReplyToChat',
+        ));
     }
 
     /**
@@ -309,70 +327,174 @@ class TicketingController extends Controller
             ]);
         }
 
+        $hasAssignee = $ticket->assigned_to !== null && $ticket->assignee !== null;
+        $isReporterClarifying = $ticket->needsClarification() && $ticket->user_id === $user->id;
+        if (! $hasAssignee && ! $isReporterClarifying) {
+            throw ValidationException::withMessages([
+                'message' => 'Percakapan baru dapat dimulai setelah tiket ditugaskan ke teknisi PIC.',
+            ]);
+        }
+
         $validated = $request->validate([
             'message' => 'required|string|min:2',
             'attachment' => 'nullable|file|mimes:jpeg,png,jpg,webp,heic,heif,pdf|max:10240',
             'is_internal' => 'nullable|boolean',
         ]);
 
+        $trimmedMessage = trim($validated['message']);
+        $isInternal = $isStaff && $hasAssignee && $request->boolean('is_internal');
+
+        if (! $request->hasFile('attachment')) {
+            $recentDuplicate = TicketMessage::where('ticket_id', $ticket->id)
+                ->where('user_id', $user->id)
+                ->where('is_internal', $isInternal)
+                ->whereNull('attachment')
+                ->where('message', $trimmedMessage)
+                ->where('created_at', '>=', now()->subSeconds(10))
+                ->exists();
+
+            if ($recentDuplicate) {
+                return back()->with('success', 'Balasan berhasil dikirim.');
+            }
+        }
+
         $attachmentPath = null;
         if ($request->hasFile('attachment')) {
             $attachmentPath = $request->file('attachment')->store('tickets/attachments', 'public');
         }
 
-        $senderType = $isStaff ? 'staff' : 'user';
-        $isInternal = $isStaff && $request->boolean('is_internal');
+        $isActingAsReporter = ($ticket->user_id === $user->id)
+            && ($ticket->assigned_to !== $user->id)
+            && ! $isInternal;
+        $senderType = ($isStaff && ! $isActingAsReporter) ? 'staff' : 'user';
 
-        TicketMessage::create([
-            'ticket_id' => $ticket->id,
-            'user_id' => $user->id,
-            'sender_type' => $senderType,
-            'message' => $validated['message'],
-            'attachment' => $attachmentPath,
-            'is_internal' => $isInternal,
-        ]);
-
-        // If user replies while ticket was waiting for clarification, resume SLA and activate ticket
-        if (! $isStaff && $ticket->needsClarification()) {
-            $now = now();
-            $pausedMinutes = 0;
-
-            if ($ticket->sla_paused_at) {
-                $pausedMinutes = (int) $ticket->sla_paused_at->diffInMinutes($now);
-            }
-
-            // Close active SLA pause log
-            $activeLog = $ticket->slaLogs()->whereNull('resumed_at')->latest()->first();
-            if ($activeLog) {
-                $activeLog->update([
-                    'resumed_at' => $now,
-                    'duration_minutes' => $pausedMinutes,
-                ]);
-            }
-
-            // Push SLA due date forward
-            $newDueAt = $ticket->sla_due_at ? $ticket->sla_due_at->copy()->addMinutes($pausedMinutes) : $now->copy()->addHours(24);
-
-            // Auto-assign if not assigned
-            $assigneeId = $ticket->assigned_to ?: $this->assignmentService->assignTechnician()?->id;
-
-            $ticket->update([
-                'status' => TicketStatus::Open->value,
-                'scope' => 'internal_surabaya',
-                'assigned_to' => $assigneeId,
-                'sla_due_at' => $newDueAt,
-                'sla_paused_at' => null,
-            ]);
-
+        DB::transaction(function () use ($ticket, $user, $senderType, $trimmedMessage, $attachmentPath, $isInternal): void {
             TicketMessage::create([
                 'ticket_id' => $ticket->id,
-                'user_id' => null,
-                'sender_type' => 'system',
-                'message' => 'ℹ️ **Sistem:** Pelapor telah memberikan informasi tambahan. Tiket aktif kembali dan SLA dilanjutkan.',
+                'user_id' => $user->id,
+                'sender_type' => $senderType,
+                'message' => $trimmedMessage,
+                'attachment' => $attachmentPath,
+                'is_internal' => $isInternal,
+            ]);
+
+            // If reporter replies while ticket was waiting for clarification, resume SLA and activate ticket
+            if ($senderType === 'user' && $ticket->needsClarification()) {
+                $now = now();
+                $pausedMinutes = 0;
+
+                if ($ticket->sla_paused_at) {
+                    $pausedMinutes = (int) $ticket->sla_paused_at->diffInMinutes($now);
+                }
+
+                // Close active SLA pause log
+                $activeLog = $ticket->slaLogs()->whereNull('resumed_at')->latest()->first();
+                if ($activeLog) {
+                    $activeLog->update([
+                        'resumed_at' => $now,
+                        'duration_minutes' => $pausedMinutes,
+                    ]);
+                }
+
+                // Push SLA due date forward
+                $newDueAt = $ticket->sla_due_at ? $ticket->sla_due_at->copy()->addMinutes($pausedMinutes) : $now->copy()->addHours(24);
+
+                // Auto-assign if not assigned
+                $assigneeId = $ticket->assigned_to ?: $this->assignmentService->assignTechnician()?->id;
+
+                $ticket->update([
+                    'status' => TicketStatus::Open->value,
+                    'scope' => 'internal_surabaya',
+                    'assigned_to' => $assigneeId,
+                    'sla_due_at' => $newDueAt,
+                    'sla_paused_at' => null,
+                ]);
+
+                TicketMessage::create([
+                    'ticket_id' => $ticket->id,
+                    'user_id' => null,
+                    'sender_type' => 'system',
+                    'message' => 'ℹ️ **Sistem:** Pelapor telah memberikan informasi tambahan. Tiket aktif kembali dan SLA dilanjutkan.',
+                ]);
+            }
+        });
+
+        return back()->with('success', 'Balasan berhasil dikirim.');
+    }
+
+    /**
+     * Manually assign, reassign, or unassign a technician (Permission: assign-ticket)
+     */
+    public function assign(Request $request, Ticket $ticket): RedirectResponse
+    {
+        $user = $this->currentUser();
+
+        if (! $user->can('assign-ticket')) {
+            abort(403, 'Anda tidak memiliki izin untuk menugaskan teknisi pada tiket.');
+        }
+
+        if ($ticket->isFinalStatus()) {
+            throw ValidationException::withMessages([
+                'assigned_to' => 'Tiket yang sudah selesai atau dibatalkan tidak dapat diubah penugasannya.',
             ]);
         }
 
-        return back()->with('success', 'Balasan berhasil dikirim.');
+        $validated = $request->validate([
+            'assigned_to' => [
+                'nullable',
+                'integer',
+                Rule::exists('users', 'id')->whereNull('deleted_at'),
+            ],
+        ]);
+
+        $newAssigneeId = isset($validated['assigned_to']) ? (int) $validated['assigned_to'] : null;
+        $newAssignee = null;
+
+        if ($newAssigneeId !== null) {
+            $newAssignee = User::find($newAssigneeId);
+
+            if (! $newAssignee || ! $newAssignee->is_active || ! $newAssignee->isTicketingStaff()) {
+                throw ValidationException::withMessages([
+                    'assigned_to' => 'Teknisi yang dipilih harus merupakan akun staf PuTI yang aktif.',
+                ]);
+            }
+        }
+
+        $currentAssigneeId = $ticket->assigned_to !== null ? (int) $ticket->assigned_to : null;
+        if ($currentAssigneeId === $newAssigneeId) {
+            return back()->with('success', 'Penugasan teknisi PIC tidak berubah.');
+        }
+
+        $previousAssigneeName = $ticket->assignee()->withTrashed()->first()?->name;
+
+        DB::transaction(function () use ($ticket, $newAssigneeId, $newAssignee, $previousAssigneeName, $user): void {
+            $ticket->update([
+                'assigned_to' => $newAssigneeId,
+            ]);
+
+            if ($newAssignee && $previousAssigneeName) {
+                $logMessage = "👤 **Penugasan Teknisi:** PIC dialihkan dari **{$previousAssigneeName}** kepada **{$newAssignee->name}** oleh **{$user->name}**.";
+            } elseif ($newAssignee) {
+                $logMessage = "👤 **Penugasan Teknisi:** Tiket ditugaskan kepada **{$newAssignee->name}** oleh **{$user->name}**.";
+            } elseif ($previousAssigneeName) {
+                $logMessage = "👤 **Penugasan Teknisi:** Penugasan teknisi (**{$previousAssigneeName}**) dilepas oleh **{$user->name}**.";
+            } else {
+                $logMessage = "👤 **Penugasan Teknisi:** Penugasan teknisi dilepas oleh **{$user->name}**.";
+            }
+
+            TicketMessage::create([
+                'ticket_id' => $ticket->id,
+                'user_id' => $user->id,
+                'sender_type' => 'system',
+                'message' => $logMessage,
+            ]);
+        });
+
+        $flashMessage = $newAssignee
+            ? "Tiket berhasil ditugaskan kepada {$newAssignee->name}."
+            : 'Penugasan teknisi PIC berhasil dilepas.';
+
+        return back()->with('success', $flashMessage);
     }
 
     /**

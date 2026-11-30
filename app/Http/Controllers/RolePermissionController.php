@@ -78,6 +78,9 @@ class RolePermissionController extends Controller
             'create-inventory' => ['app' => 'SIMASS Inventaris', 'label' => 'Tambah & Import Aset', 'desc' => 'Menambahkan data aset baru dan import massal Excel'],
             'manage-inventory' => ['app' => 'SIMASS Inventaris', 'label' => 'Kelola Aset & Mutasi', 'desc' => 'Mengubah, menghapus, mutasi lokasi, serta kelola kategori & data master'],
             'manage-maintenance' => ['app' => 'SIMASS Inventaris', 'label' => 'Kelola Maintenance', 'desc' => 'Menjadwalkan, mencatat, dan menyelesaikan pemeliharaan rutin maupun bulk'],
+
+            // e-Ticket PuTI
+            'assign-ticket' => ['app' => 'e-Ticket PuTI', 'label' => 'Tugaskan Teknisi Tiket', 'desc' => 'Menugaskan, mengalihkan, dan melepas teknisi PIC secara manual pada tiket'],
         ];
 
         $allPermissions = Permission::orderBy('name')->get();

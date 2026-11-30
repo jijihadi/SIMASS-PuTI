@@ -34,4 +34,15 @@ class TicketMessage extends Model
     {
         return $this->belongsTo(User::class);
     }
+
+    /**
+     * Format message safely: escape HTML first, then convert **bold** to <strong> and newlines to <br>.
+     */
+    public function getFormattedMessageAttribute(): string
+    {
+        $escaped = e((string) $this->message);
+        $formatted = preg_replace('/\*\*([^*\r\n]+?)\*\*/', '<strong>$1</strong>', $escaped) ?? $escaped;
+
+        return nl2br($formatted, false);
+    }
 }
