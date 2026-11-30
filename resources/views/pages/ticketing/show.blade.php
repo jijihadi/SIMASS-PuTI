@@ -142,7 +142,7 @@
                                 <!-- System Log Message -->
                                 <div
                                     class="my-3 px-4 py-2.5 rounded-2xl bg-gray-50 dark:bg-gray-850/60 border border-gray-200/60 dark:border-gray-800 text-xs text-gray-600 dark:text-gray-400 text-center font-medium">
-                                    {!! nl2br(e($msg->message)) !!}
+                                    {{ $msg->formattedMessage() }}
                                     <span
                                         class="block text-[10px] text-gray-400 mt-0.5">{{ $msg->created_at->format('d M Y, H:i') }}</span>
                                 </div>
@@ -161,7 +161,7 @@
                                                 class="font-normal text-amber-600 dark:text-amber-400 text-[10px]">{{ $msg->created_at->diffForHumans() }}</span>
                                         </div>
                                         <p class="text-xs text-amber-900 dark:text-amber-200 leading-relaxed">
-                                            {!! nl2br(e($msg->message)) !!}</p>
+                                            {{ $msg->formattedMessage() }}</p>
                                     </div>
                                 @endif
                             @elseif($msg->sender_type === 'ai_luna')
@@ -183,7 +183,7 @@
                                                 class="text-[10px] text-gray-400 ml-auto">{{ $msg->created_at->format('H:i') }}</span>
                                         </div>
                                         <div class="text-xs space-y-1">
-                                            {!! nl2br(e($msg->message)) !!}
+                                            {{ $msg->formattedMessage() }}
                                         </div>
                                     </div>
                                 </div>
@@ -206,7 +206,7 @@
                                                 class="text-[10px] text-gray-400 ml-auto">{{ $msg->created_at->format('H:i') }}</span>
                                         </div>
                                         <p class="text-xs text-gray-700 dark:text-gray-300 leading-relaxed">
-                                            {!! nl2br(e($msg->message)) !!}</p>
+                                            {{ $msg->formattedMessage() }}</p>
                                         @if ($msg->attachment)
                                             <div class="mt-2 pt-2 border-t border-purple-100 dark:border-purple-900/60">
                                                 <a href="{{ asset('storage/' . $msg->attachment) }}" target="_blank"
@@ -227,7 +227,7 @@
                                             <span class="font-bold">{{ $ticket->reporter_display_name }}</span>
                                             <span>{{ $msg->created_at->format('H:i') }}</span>
                                         </div>
-                                        <p class="text-xs text-white leading-relaxed">{!! nl2br(e($msg->message)) !!}</p>
+                                        <p class="text-xs text-white leading-relaxed">{{ $msg->formattedMessage() }}</p>
                                         @if ($msg->attachment)
                                             <div class="mt-2 pt-2 border-t border-telkom-500">
                                                 <a href="{{ asset('storage/' . $msg->attachment) }}" target="_blank"
