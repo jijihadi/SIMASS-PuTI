@@ -3,6 +3,9 @@
 use App\Enums\InventoryCondition;
 use App\Enums\MaintenanceStatus;
 use App\Enums\TicketStatus;
+use App\Events\TicketCreated;
+use App\Events\TicketMessagePosted;
+use App\Events\TicketStatusUpdated;
 use App\Models\InventoryHistory;
 use App\Models\InventoryItem;
 use App\Models\InventoryMaintenance;
@@ -10,6 +13,7 @@ use App\Models\Presence;
 use App\Models\Ticket;
 use App\Models\User;
 use App\Services\InventorySyncService;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\File;
 use Tests\TestCase;
 
@@ -24,7 +28,9 @@ afterEach(function (): void {
     }
 });
 
-test('tiket masuk dengan 4 aset kerja otomatis ter-assign, tersimpan ke pivot, dan tampil di NOC serta detail aset', function (): void {
+test('tiket masuk dengan 4 aset kerja otomatis ter-assign, tersimpan ke pivot, ter-broadcast, dan tampil di NOC serta detail aset', function (): void {
+    Event::fake([TicketCreated::class]);
+
     $reporter = User::factory()->create(['is_active' => true, 'type' => 'Mahasiswa']);
     $technician = User::factory()->create(['is_active' => true, 'type' => 'Staf', 'name' => 'Teknisi On Duty']);
 
@@ -59,6 +65,8 @@ test('tiket masuk dengan 4 aset kerja otomatis ter-assign, tersimpan ke pivot, d
     expect($ticket->inventoryItems()->count())->toBe(4);
     expect($ticket->messages()->where('sender_type', 'user')->count())->toBe(1);
 
+    Event::assertDispatched(TicketCreated::class, fn (TicketCreated $e): bool => $e->ticket->id === $ticket->id);
+
     // Visible on NOC tasks board and ticket detail page with all 4 asset codes
     $this->actingAs($technician)
         ->get('/ticket/tasks')
@@ -81,6 +89,8 @@ test('tiket masuk dengan 4 aset kerja otomatis ter-assign, tersimpan ke pivot, d
 });
 
 test('tiket dikerjakan dari open ke in_progress hingga finished memperbaiki 4 aset sekaligus', function (): void {
+    Event::fake([TicketStatusUpdated::class, TicketMessagePosted::class]);
+
     $reporter = User::factory()->create(['is_active' => true, 'type' => 'Mahasiswa']);
     $staff = User::factory()->create(['is_active' => true, 'type' => 'Staf']);
     $assets = InventoryItem::factory()->count(4)->create([
@@ -106,6 +116,8 @@ test('tiket dikerjakan dari open ke in_progress hingga finished memperbaiki 4 as
     expect($ticket->status)->toBe(TicketStatus::InProgress->value);
     expect($ticket->assigned_to)->toBe($staff->id);
 
+    Event::assertDispatched(TicketStatusUpdated::class);
+
     foreach ($assets as $asset) {
         $asset->refresh();
         expect($asset->condition)->toBe(InventoryCondition::Maintenance->value);
@@ -127,7 +139,11 @@ test('tiket dikerjakan dari open ke in_progress hingga finished memperbaiki 4 as
         ])
         ->assertRedirect();
 
+    Event::assertDispatched(TicketMessagePosted::class);
+
     // 3. Teknisi menyelesaikan tiket (in_progress -> finished)
+    Event::fake([TicketStatusUpdated::class]);
+
     $this->actingAs($staff)
         ->patch("/ticket/{$ticket->id}/status", [
             'status' => TicketStatus::Finished->value,
@@ -138,6 +154,7 @@ test('tiket dikerjakan dari open ke in_progress hingga finished memperbaiki 4 as
     $ticket->refresh();
     expect($ticket->status)->toBe(TicketStatus::Finished->value);
     expect($ticket->resolved_at)->not->toBeNull();
+    Event::assertDispatched(TicketStatusUpdated::class);
 
     foreach ($assets as $asset) {
         $asset->refresh();
@@ -317,3 +334,4 @@ test('luna whatsapp api supports linking 4 assets via asset_codes and returns in
     $ticket = Ticket::where('ticket_number', $response->json('data.ticket_number'))->firstOrFail();
     expect($ticket->inventoryItems()->count())->toBe(4);
 });
+
