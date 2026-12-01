@@ -25,4 +25,6 @@ Route::prefix('ticket')->name('ticket.')->group(function () {
     Route::patch('/{ticket}/cancel', [TicketingController::class, 'cancel'])->name('cancel');
     Route::patch('/{ticket}/override-scope', [TicketingController::class, 'overrideScope'])->name('override-scope');
     Route::patch('/{ticket}/link-inventory', [TicketingController::class, 'linkInventory'])->name('link-inventory');
+    Route::patch('/{ticket}/inventory/{inventoryItem}/outcome', [TicketingController::class, 'updateAssetOutcome'])
+        ->name('update-asset-outcome');
 });

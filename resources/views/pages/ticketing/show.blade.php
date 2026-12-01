@@ -223,8 +223,9 @@
                                     class="w-7 h-7 rounded-xl bg-telkom-50 dark:bg-telkom-950/60 text-telkom-600 dark:text-telkom-400 flex items-center justify-center border border-telkom-200 dark:border-telkom-900 shrink-0">
                                     <i data-lucide="bot" class="w-4 h-4"></i>
                                 </div>
-                                <span class="font-bold text-xs text-telkom-700 dark:text-telkom-300">Analisis & Respon Awal
-                                    Luna AI</span>
+                                <span class="font-bold text-xs text-telkom-700 dark:text-telkom-300">
+                                    Analisis & Respon Awal Luna AI
+                                </span>
                                 <span
                                     class="text-[9px] px-1.5 py-0.5 rounded bg-telkom-100 dark:bg-telkom-900 text-telkom-700 dark:text-telkom-300 font-semibold">Asisten
                                     Virtual</span>
@@ -540,23 +541,122 @@
                         @if ($linkedAssets->isNotEmpty())
                             <div class="pt-3 border-t border-gray-100 dark:border-gray-800 space-y-2">
                                 <div class="flex items-center justify-between">
-                                    <span class="text-gray-500">Aset Inventaris Tertaut
-                                        ({{ $linkedAssets->count() }}):</span>
+                                    <span class="text-gray-500">
+                                        Aset Inventaris Tertaut ({{ $linkedAssets->count() }}):
+                                    </span>
                                 </div>
                                 <div class="space-y-2">
                                     @foreach ($linkedAssets as $linkedAsset)
+                                        @php
+                                            $resAction = $linkedAsset->pivot?->resolution_action
+                                                ? \App\Enums\TicketAssetResolution::tryFrom(
+                                                    $linkedAsset->pivot->resolution_action,
+                                                )
+                                                : null;
+                                            $replacementItem = $linkedAsset->pivot?->replacement_inventory_item_id
+                                                ? $replacementAssetsMap[
+                                                        $linkedAsset->pivot->replacement_inventory_item_id
+                                                    ] ?? null
+                                                : null;
+                                        @endphp
                                         <div
-                                            class="p-2.5 rounded-xl bg-gray-50 dark:bg-gray-800/60 border border-gray-100 dark:border-gray-800 space-y-1">
+                                            class="p-2.5 rounded-xl bg-gray-50 dark:bg-gray-800/60 border border-gray-100 dark:border-gray-800 space-y-1.5">
                                             <div class="flex items-center justify-between gap-2">
                                                 <a href="{{ route('inventory.show', $linkedAsset) }}"
                                                     class="font-mono font-bold text-purple-600 dark:text-purple-400 hover:underline">
                                                     {{ $linkedAsset->asset_code }}
                                                 </a>
                                                 <span
-                                                    class="font-semibold text-gray-800 dark:text-gray-200">{{ $linkedAsset->condition_label }}</span>
+                                                    class="inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-semibold border {{ $linkedAsset->condition_badge_class }}">
+                                                    {{ $linkedAsset->condition_label }}
+                                                </span>
                                             </div>
                                             <p class="font-semibold text-gray-900 dark:text-white leading-snug">
                                                 {{ $linkedAsset->name }}</p>
+                                            <div class="flex flex-wrap items-center gap-1.5 pt-0.5">
+                                                <span
+                                                    class="inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-semibold border {{ $linkedAsset->status_badge_class }}">
+                                                    {{ $linkedAsset->status_label }}
+                                                </span>
+                                                @if ($resAction)
+                                                    <span
+                                                        class="inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-semibold border {{ $resAction->badgeClass() }}">
+                                                        {{ $resAction->shortLabel() }}
+                                                    </span>
+                                                @endif
+                                            </div>
+                                            @if ($replacementItem)
+                                                <p class="text-[11px] text-blue-700 dark:text-blue-300 font-medium pt-0.5">
+                                                    Diganti oleh:
+                                                    <a href="{{ route('inventory.show', $replacementItem) }}"
+                                                        class="font-mono font-bold underline hover:text-blue-900 dark:hover:text-blue-100">
+                                                        {{ $replacementItem->asset_code }}
+                                                    </a>
+                                                    ({{ $replacementItem->name }})
+                                                </p>
+                                            @endif
+
+                                            @if ($isStaff && !$ticket->isFinalStatus())
+                                                @php
+                                                    $currentAssetAction = $linkedAsset->pivot?->resolution_action
+                                                        ?: ($linkedAsset->condition === \App\Enums\InventoryCondition::Maintenance->value ? 'in_progress' : 'damaged');
+                                                @endphp
+                                                <div class="pt-1.5 border-t border-gray-200/70 dark:border-gray-700/60"
+                                                    x-data="{ open: false, action: @js($currentAssetAction), submitting: false }">
+                                                    <button type="button" @click="open = !open"
+                                                        class="inline-flex items-center gap-1 text-[11px] font-semibold text-purple-600 dark:text-purple-400 hover:underline">
+                                                        <i data-lucide="sliders-horizontal" class="w-3 h-3"></i>
+                                                        <span x-text="open ? 'Tutup Ubah Status Aset' : 'Ubah Status Aset'">Ubah Status Aset</span>
+                                                    </button>
+
+                                                    <form x-show="open" x-cloak
+                                                        action="{{ route('ticket.update-asset-outcome', [$ticket, $linkedAsset]) }}"
+                                                        method="POST"
+                                                        class="mt-2 space-y-2 pt-2 border-t border-dashed border-gray-200 dark:border-gray-700"
+                                                        @submit="if (submitting) { $event.preventDefault(); return; } submitting = true; setTimeout(() => submitting = false, 8000);">
+                                                        @csrf
+                                                        @method('PATCH')
+
+                                                        <div>
+                                                            <select name="action" data-no-select2 x-model="action"
+                                                                class="w-full px-2.5 py-1.5 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 text-[11px] font-medium">
+                                                                <option value="in_progress">Dalam Perbaikan (Maintenance)</option>
+                                                                <option value="repaired">Diperbaiki (Normal Kembali)</option>
+                                                                <option value="damaged">Rusak / Bermasalah</option>
+                                                                <option value="needs_procurement">Rusak — Perlu Pengadaan / Beli Baru</option>
+                                                                <option value="replaced">Diganti Aset Inventaris Lain</option>
+                                                            </select>
+                                                        </div>
+
+                                                        <div x-show="action === 'replaced'" x-cloak>
+                                                            <select name="replacement_inventory_item_id"
+                                                                :disabled="action !== 'replaced'"
+                                                                placeholder="Pilih aset pengganti..."
+                                                                class="w-full px-2.5 py-1.5 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 text-[11px]">
+                                                                <option value="">-- Pilih Aset Pengganti --</option>
+                                                                @foreach ($replacementCandidates ?? [] as $candidate)
+                                                                    @if ($candidate->id !== $linkedAsset->id)
+                                                                        <option value="{{ $candidate->id }}"
+                                                                            data-selection-label="{{ $candidate->asset_code }}"
+                                                                            {{ (int) ($linkedAsset->pivot?->replacement_inventory_item_id ?? 0) === (int) $candidate->id ? 'selected' : '' }}>
+                                                                            {{ $candidate->asset_code }} — {{ $candidate->name }} ({{ $candidate->status_label }})
+                                                                        </option>
+                                                                    @endif
+                                                                @endforeach
+                                                            </select>
+                                                        </div>
+
+                                                        <input type="text" name="note" maxlength="500"
+                                                            placeholder="Catatan singkat (opsional)..."
+                                                            class="w-full px-2.5 py-1.5 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 text-[11px]">
+
+                                                        <button type="submit" :disabled="submitting"
+                                                            class="w-full py-1.5 rounded-lg bg-purple-600 hover:bg-purple-700 disabled:opacity-60 text-white text-[11px] font-semibold active:scale-[0.98] transition duration-150">
+                                                            <span x-text="submitting ? 'Menyimpan...' : 'Simpan Status Aset'">Simpan Status Aset</span>
+                                                        </button>
+                                                    </form>
+                                                </div>
+                                            @endif
                                         </div>
                                     @endforeach
                                 </div>
@@ -608,6 +708,17 @@
                             </button>
                         </div>
                     @endif
+
+
+                    <!-- Manual Override Trigger -->
+                    <div class="pt-3 border-t border-gray-100 dark:border-gray-800 space-y-2">
+                        <button type="button"
+                            onclick="document.getElementById('modalOverride').classList.remove('hidden')"
+                            class="w-full py-2 rounded-xl border border-amber-300 dark:border-amber-800 text-amber-700 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/40 text-xs font-semibold transition flex items-center justify-center gap-1.5">
+                            <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+                            <span>Manual Override Wewenang</span>
+                        </button>
+                    </div>
                 </div>
 
                 <!-- Technician Actions (Staff Only) -->
@@ -684,7 +795,8 @@
                         @else
                             <!-- Update Status Form -->
                             <form action="{{ route('ticket.update-status', $ticket) }}" method="POST" class="space-y-3"
-                                x-data="{ selectedStatus: '{{ old('status', $defaultNext) }}', cancelReason: '{{ old('cancel_reason', 'transferred_unit') }}' }">
+                                x-data="{ selectedStatus: '{{ old('status', $defaultNext) }}', cancelReason: '{{ old('cancel_reason', 'transferred_unit') }}', submitting: false }"
+                                @submit="if (submitting) { $event.preventDefault(); return; } submitting = true; setTimeout(() => submitting = false, 8000);">
                                 @csrf
                                 @method('PATCH')
 
@@ -741,6 +853,98 @@
                                     </div>
                                 </div>
 
+                                @if ($linkedAssets->isNotEmpty())
+                                    <!-- Per-Asset Resolution Outcomes when Finishing or Failing Ticket -->
+                                    <div x-show="selectedStatus === 'finished' || selectedStatus === 'failed'" x-cloak
+                                        class="p-3 rounded-2xl bg-gray-50 dark:bg-gray-800/70 border border-gray-200 dark:border-gray-700 space-y-3">
+                                        <p
+                                            class="text-[11px] font-bold uppercase tracking-wider text-purple-700 dark:text-purple-300">
+                                            Tindak Lanjut Aset Inventaris
+                                        </p>
+
+                                        @foreach ($linkedAssets as $linkedAsset)
+                                            @php
+                                                $oldAction = old(
+                                                    "asset_outcomes.{$linkedAsset->id}.action",
+                                                    $linkedAsset->pivot?->resolution_action,
+                                                );
+                                                $oldReplacementId = old(
+                                                    "asset_outcomes.{$linkedAsset->id}.replacement_inventory_item_id",
+                                                    $linkedAsset->pivot?->replacement_inventory_item_id,
+                                                );
+                                            @endphp
+                                            <div class="p-2.5 rounded-xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 space-y-2"
+                                                x-data="{
+                                                    action: @js($oldAction ?: ''),
+                                                    manualPicked: @js((bool) $oldAction),
+                                                    init() {
+                                                        if (!this.action) {
+                                                            this.action = this.selectedStatus === 'failed' ? 'needs_procurement' : 'repaired';
+                                                        }
+                                                        this.$watch('selectedStatus', (val) => {
+                                                            if (!this.manualPicked) {
+                                                                this.action = val === 'failed' ? 'needs_procurement' : 'repaired';
+                                                            }
+                                                        });
+                                                    }
+                                                }">
+                                                <div class="flex items-center justify-between gap-2 text-[11px]">
+                                                    <span class="font-mono font-bold text-purple-600 dark:text-purple-400">
+                                                        {{ $linkedAsset->asset_code }}
+                                                    </span>
+                                                    <span class="text-gray-600 dark:text-gray-300 truncate font-medium">
+                                                        {{ $linkedAsset->name }}
+                                                    </span>
+                                                </div>
+
+                                                <div>
+                                                    <label for="asset_outcome_action_{{ $linkedAsset->id }}"
+                                                        class="block text-[11px] font-semibold text-gray-600 dark:text-gray-300 mb-1">
+                                                        Keputusan Akhir Aset
+                                                    </label>
+                                                    <select name="asset_outcomes[{{ $linkedAsset->id }}][action]"
+                                                        id="asset_outcome_action_{{ $linkedAsset->id }}" data-no-select2
+                                                        x-model="action" @change="manualPicked = true"
+                                                        :disabled="selectedStatus !== 'finished' && selectedStatus !== 'failed'"
+                                                        class="w-full px-2.5 py-1.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 text-xs">
+                                                        @foreach (\App\Enums\TicketAssetResolution::cases() as $resolutionCase)
+                                                            <option value="{{ $resolutionCase->value }}">
+                                                                {{ $resolutionCase->label() }}</option>
+                                                        @endforeach
+                                                    </select>
+                                                </div>
+
+                                                <div x-show="action === 'replaced'" x-cloak class="space-y-1">
+                                                    <label for="asset_outcome_replacement_{{ $linkedAsset->id }}"
+                                                        class="block text-[11px] font-semibold text-blue-700 dark:text-blue-300">
+                                                        Pilih Aset Pengganti <span class="text-red-500">*</span>
+                                                    </label>
+                                                    <select
+                                                        name="asset_outcomes[{{ $linkedAsset->id }}][replacement_inventory_item_id]"
+                                                        id="asset_outcome_replacement_{{ $linkedAsset->id }}"
+                                                        placeholder="Pilih aset cadangan / tersedia..."
+                                                        :disabled="(selectedStatus !== 'finished' &&
+                                                            selectedStatus !== 'failed') || action !== 'replaced'"
+                                                        class="w-full px-2.5 py-1.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 text-xs">
+                                                        <option value="">-- Pilih Aset Pengganti --</option>
+                                                        @foreach ($replacementCandidates ?? [] as $candidate)
+                                                            @if ($candidate->id !== $linkedAsset->id)
+                                                                <option value="{{ $candidate->id }}"
+                                                                    data-selection-label="{{ $candidate->asset_code }}"
+                                                                    {{ (string) $oldReplacementId === (string) $candidate->id ? 'selected' : '' }}>
+                                                                    {{ $candidate->asset_code }} —
+                                                                    {{ $candidate->name }}
+                                                                    ({{ $candidate->status_label }})
+                                                                </option>
+                                                            @endif
+                                                        @endforeach
+                                                    </select>
+                                                </div>
+                                            </div>
+                                        @endforeach
+                                    </div>
+                                @endif
+
                                 <!-- Status Note (Required for Failed, Optional for others) -->
                                 <div>
                                     <label for="status_note"
@@ -753,21 +957,12 @@
                                         class="w-full px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 text-xs">{{ old('status_note') }}</textarea>
                                 </div>
 
-                                <button type="submit"
-                                    class="w-full py-2 rounded-xl bg-purple-600 hover:bg-purple-700 text-white font-semibold text-xs shadow-sm transition">
-                                    Simpan Perubahan Status
+                                <button type="submit" :disabled="submitting"
+                                    class="w-full py-2 rounded-xl bg-purple-600 hover:bg-purple-700 disabled:opacity-60 disabled:cursor-not-allowed text-white font-semibold text-xs shadow-sm active:scale-[0.98] transition duration-150">
+                                    <span x-text="submitting ? 'Menyimpan...' : 'Simpan Perubahan Status'">Simpan Perubahan
+                                        Status</span>
                                 </button>
                             </form>
-
-                            <!-- Manual Override Trigger -->
-                            <div class="pt-3 border-t border-gray-100 dark:border-gray-800 space-y-2">
-                                <button type="button"
-                                    onclick="document.getElementById('modalOverride').classList.remove('hidden')"
-                                    class="w-full py-2 rounded-xl border border-amber-300 dark:border-amber-800 text-amber-700 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/40 text-xs font-semibold transition flex items-center justify-center gap-1.5">
-                                    <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
-                                    <span>Manual Override Wewenang</span>
-                                </button>
-                            </div>
                         @endif
 
                         <!-- Link Inventory Asset Form -->
