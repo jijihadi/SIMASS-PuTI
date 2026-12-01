@@ -525,3 +525,19 @@ test('realtime:health artisan command outputs valid json health report', functio
         ->assertSuccessful()
         ->expectsOutputToContain('"broadcast_driver"');
 });
+
+test('reverb rate limit config stays numeric when env supplies strings', function (): void {
+    putenv('REVERB_APP_RATE_LIMIT_MAX_ATTEMPTS=60');
+    putenv('REVERB_APP_RATE_LIMIT_DECAY_SECONDS=60');
+
+    try {
+        $limits = (require config_path('reverb.php'))['apps']['apps'][0]['rate_limiting'];
+    } finally {
+        putenv('REVERB_APP_RATE_LIMIT_MAX_ATTEMPTS');
+        putenv('REVERB_APP_RATE_LIMIT_DECAY_SECONDS');
+    }
+
+    // String di sini membuat Carbon::addSeconds() melempar TypeError di server Reverb.
+    expect($limits['max_attempts'])->toBe(60)
+        ->and($limits['decay_seconds'])->toBe(60);
+});

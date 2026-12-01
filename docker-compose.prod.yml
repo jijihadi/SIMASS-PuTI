@@ -69,8 +69,7 @@ services:
       context: .
       dockerfile: Dockerfile.prod
     restart: unless-stopped
-    # ponytail: --debug sementara untuk melacak subscribe yang gagal; cabut setelah ketemu (log memuat isi pesan)
-    command: ["php", "/var/www/html/artisan", "reverb:start", "--host=0.0.0.0", "--port=8080", "--debug"]
+    command: ["php", "/var/www/html/artisan", "reverb:start", "--host=0.0.0.0", "--port=8080"]
     stop_signal: SIGTERM
     expose:
       - "8080"
