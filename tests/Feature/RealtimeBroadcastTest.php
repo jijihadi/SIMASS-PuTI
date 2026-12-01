@@ -15,20 +15,10 @@ use App\Models\User;
 use Illuminate\Broadcasting\PrivateChannel;
 use Illuminate\Support\Facades\Broadcast;
 use Illuminate\Support\Facades\Event;
-use Illuminate\Support\Facades\File;
 use Spatie\Permission\Models\Role;
 use Tests\TestCase;
 
 /** @var TestCase $this */
-beforeEach(function (): void {
-    $this->testKbPath = storage_path('framework/testing/luna-kb-realtime-'.uniqid());
-});
-
-afterEach(function (): void {
-    if (isset($this->testKbPath) && File::isDirectory($this->testKbPath)) {
-        File::deleteDirectory($this->testKbPath);
-    }
-});
 
 /**
  * @param  list<PrivateChannel>  $channels
@@ -93,18 +83,13 @@ test('creating ticket via whatsapp luna api dispatches TicketCreated event', fun
     config([
         'services.luna.api_key' => 'test-secret-luna-key',
         'services.luna.allowed_wa_number' => '081234567890',
-        'services.luna.kb_path' => $this->testKbPath,
     ]);
 
-    User::factory()->create([
-        'type' => 'Staf',
-        'phone' => '081234567890',
-        'is_active' => true,
-    ]);
-
+    // `phone` = nomor bot (dicek ke allowed_wa_number), `reporter_phone` = nomor pelapor asli.
     $this->withToken('test-secret-luna-key')
         ->postJson('/api/v1/luna/tickets', [
             'phone' => '081234567890',
+            'reporter_phone' => '081299998888',
             'description' => 'Jaringan LAN ruang lab komputer gedung B mati total sejak pagi.',
             'location' => 'Gedung B Lab 1',
             'priority' => 'high',
@@ -114,8 +99,11 @@ test('creating ticket via whatsapp luna api dispatches TicketCreated event', fun
     Event::assertDispatched(TicketCreated::class, function (TicketCreated $event): bool {
         $payload = $event->broadcastWith();
 
+        $channels = channelNames($event->broadcastOn());
+
         return $payload['source_channel'] === 'whatsapp_luna'
-            && in_array('private-noc.tickets', channelNames($event->broadcastOn()), true);
+            && in_array('private-noc.tickets', $channels, true)
+            && in_array('private-luna.tickets', $channels, true);
     });
 });
 
