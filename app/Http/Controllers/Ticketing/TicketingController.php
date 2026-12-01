@@ -2,6 +2,9 @@
 
 namespace App\Http\Controllers\Ticketing;
 
+use App\Enums\InventoryCondition;
+use App\Enums\InventoryStatus;
+use App\Enums\TicketAssetResolution;
 use App\Enums\TicketStatus;
 use App\Http\Controllers\Controller;
 use App\Models\InventoryItem;
@@ -288,7 +291,46 @@ class TicketingController extends Controller
             ->orderBy('asset_code')
             ->get();
 
-        return view('pages.ticketing.show', compact('ticket', 'isStaff', 'inventoryItems'));
+        $canAssignTicket = $user->can('assign-ticket');
+        $assignableStaff = $canAssignTicket
+            ? $this->assignmentService->eligibleTechnicians()
+            : collect();
+
+        $hasAssignee = $ticket->assigned_to !== null && $ticket->assignee !== null;
+        $canReplyToChat = ! $ticket->isFinalStatus() && (
+            $hasAssignee
+            || ($ticket->needsClarification() && $ticket->user_id === $user->id)
+        );
+
+        $linkedAssets = $ticket->linkedInventoryItems();
+        $replacementIds = $linkedAssets
+            ->map(static fn (InventoryItem $asset): ?int => $asset->pivot?->replacement_inventory_item_id ? (int) $asset->pivot->replacement_inventory_item_id : null)
+            ->filter()
+            ->unique()
+            ->values()
+            ->all();
+
+        $replacementAssetsMap = ! empty($replacementIds)
+            ? InventoryItem::whereIn('id', $replacementIds)->get()->keyBy('id')
+            : collect();
+
+        $replacementCandidates = $isStaff
+            ? InventoryItem::where('condition', InventoryCondition::Good->value)
+                ->whereIn('status', [InventoryStatus::Spare->value, InventoryStatus::Active->value])
+                ->orderBy('asset_code')
+                ->get()
+            : collect();
+
+        return view('pages.ticketing.show', compact(
+            'ticket',
+            'isStaff',
+            'inventoryItems',
+            'canAssignTicket',
+            'assignableStaff',
+            'canReplyToChat',
+            'replacementAssetsMap',
+            'replacementCandidates',
+        ));
     }
 
     /**
@@ -309,70 +351,174 @@ class TicketingController extends Controller
             ]);
         }
 
+        $hasAssignee = $ticket->assigned_to !== null && $ticket->assignee !== null;
+        $isReporterClarifying = $ticket->needsClarification() && $ticket->user_id === $user->id;
+        if (! $hasAssignee && ! $isReporterClarifying) {
+            throw ValidationException::withMessages([
+                'message' => 'Percakapan baru dapat dimulai setelah tiket ditugaskan ke teknisi PIC.',
+            ]);
+        }
+
         $validated = $request->validate([
             'message' => 'required|string|min:2',
             'attachment' => 'nullable|file|mimes:jpeg,png,jpg,webp,heic,heif,pdf|max:10240',
             'is_internal' => 'nullable|boolean',
         ]);
 
+        $trimmedMessage = trim($validated['message']);
+        $isInternal = $isStaff && $hasAssignee && $request->boolean('is_internal');
+
+        if (! $request->hasFile('attachment')) {
+            $recentDuplicate = TicketMessage::where('ticket_id', $ticket->id)
+                ->where('user_id', $user->id)
+                ->where('is_internal', $isInternal)
+                ->whereNull('attachment')
+                ->where('message', $trimmedMessage)
+                ->where('created_at', '>=', now()->subSeconds(10))
+                ->exists();
+
+            if ($recentDuplicate) {
+                return back()->with('success', 'Balasan berhasil dikirim.');
+            }
+        }
+
         $attachmentPath = null;
         if ($request->hasFile('attachment')) {
             $attachmentPath = $request->file('attachment')->store('tickets/attachments', 'public');
         }
 
-        $senderType = $isStaff ? 'staff' : 'user';
-        $isInternal = $isStaff && $request->boolean('is_internal');
+        $isActingAsReporter = ($ticket->user_id === $user->id)
+            && ($ticket->assigned_to !== $user->id)
+            && ! $isInternal;
+        $senderType = ($isStaff && ! $isActingAsReporter) ? 'staff' : 'user';
 
-        TicketMessage::create([
-            'ticket_id' => $ticket->id,
-            'user_id' => $user->id,
-            'sender_type' => $senderType,
-            'message' => $validated['message'],
-            'attachment' => $attachmentPath,
-            'is_internal' => $isInternal,
-        ]);
-
-        // If user replies while ticket was waiting for clarification, resume SLA and activate ticket
-        if (! $isStaff && $ticket->needsClarification()) {
-            $now = now();
-            $pausedMinutes = 0;
-
-            if ($ticket->sla_paused_at) {
-                $pausedMinutes = (int) $ticket->sla_paused_at->diffInMinutes($now);
-            }
-
-            // Close active SLA pause log
-            $activeLog = $ticket->slaLogs()->whereNull('resumed_at')->latest()->first();
-            if ($activeLog) {
-                $activeLog->update([
-                    'resumed_at' => $now,
-                    'duration_minutes' => $pausedMinutes,
-                ]);
-            }
-
-            // Push SLA due date forward
-            $newDueAt = $ticket->sla_due_at ? $ticket->sla_due_at->copy()->addMinutes($pausedMinutes) : $now->copy()->addHours(24);
-
-            // Auto-assign if not assigned
-            $assigneeId = $ticket->assigned_to ?: $this->assignmentService->assignTechnician()?->id;
-
-            $ticket->update([
-                'status' => TicketStatus::Open->value,
-                'scope' => 'internal_surabaya',
-                'assigned_to' => $assigneeId,
-                'sla_due_at' => $newDueAt,
-                'sla_paused_at' => null,
-            ]);
-
+        DB::transaction(function () use ($ticket, $user, $senderType, $trimmedMessage, $attachmentPath, $isInternal): void {
             TicketMessage::create([
                 'ticket_id' => $ticket->id,
-                'user_id' => null,
-                'sender_type' => 'system',
-                'message' => 'ℹ️ **Sistem:** Pelapor telah memberikan informasi tambahan. Tiket aktif kembali dan SLA dilanjutkan.',
+                'user_id' => $user->id,
+                'sender_type' => $senderType,
+                'message' => $trimmedMessage,
+                'attachment' => $attachmentPath,
+                'is_internal' => $isInternal,
+            ]);
+
+            // If reporter replies while ticket was waiting for clarification, resume SLA and activate ticket
+            if ($senderType === 'user' && $ticket->needsClarification()) {
+                $now = now();
+                $pausedMinutes = 0;
+
+                if ($ticket->sla_paused_at) {
+                    $pausedMinutes = (int) $ticket->sla_paused_at->diffInMinutes($now);
+                }
+
+                // Close active SLA pause log
+                $activeLog = $ticket->slaLogs()->whereNull('resumed_at')->latest()->first();
+                if ($activeLog) {
+                    $activeLog->update([
+                        'resumed_at' => $now,
+                        'duration_minutes' => $pausedMinutes,
+                    ]);
+                }
+
+                // Push SLA due date forward
+                $newDueAt = $ticket->sla_due_at ? $ticket->sla_due_at->copy()->addMinutes($pausedMinutes) : $now->copy()->addHours(24);
+
+                // Auto-assign if not assigned
+                $assigneeId = $ticket->assigned_to ?: $this->assignmentService->assignTechnician()?->id;
+
+                $ticket->update([
+                    'status' => TicketStatus::Open->value,
+                    'scope' => 'internal_surabaya',
+                    'assigned_to' => $assigneeId,
+                    'sla_due_at' => $newDueAt,
+                    'sla_paused_at' => null,
+                ]);
+
+                TicketMessage::create([
+                    'ticket_id' => $ticket->id,
+                    'user_id' => null,
+                    'sender_type' => 'system',
+                    'message' => 'ℹ️ **Sistem:** Pelapor telah memberikan informasi tambahan. Tiket aktif kembali dan SLA dilanjutkan.',
+                ]);
+            }
+        });
+
+        return back()->with('success', 'Balasan berhasil dikirim.');
+    }
+
+    /**
+     * Manually assign, reassign, or unassign a technician (Permission: assign-ticket)
+     */
+    public function assign(Request $request, Ticket $ticket): RedirectResponse
+    {
+        $user = $this->currentUser();
+
+        if (! $user->can('assign-ticket')) {
+            abort(403, 'Anda tidak memiliki izin untuk menugaskan teknisi pada tiket.');
+        }
+
+        if ($ticket->isFinalStatus()) {
+            throw ValidationException::withMessages([
+                'assigned_to' => 'Tiket yang sudah selesai atau dibatalkan tidak dapat diubah penugasannya.',
             ]);
         }
 
-        return back()->with('success', 'Balasan berhasil dikirim.');
+        $validated = $request->validate([
+            'assigned_to' => [
+                'nullable',
+                'integer',
+                Rule::exists('users', 'id')->whereNull('deleted_at'),
+            ],
+        ]);
+
+        $newAssigneeId = isset($validated['assigned_to']) ? (int) $validated['assigned_to'] : null;
+        $newAssignee = null;
+
+        if ($newAssigneeId !== null) {
+            $newAssignee = User::find($newAssigneeId);
+
+            if (! $newAssignee || ! $newAssignee->is_active || ! $newAssignee->isTicketingStaff()) {
+                throw ValidationException::withMessages([
+                    'assigned_to' => 'Teknisi yang dipilih harus merupakan akun staf PuTI yang aktif.',
+                ]);
+            }
+        }
+
+        $currentAssigneeId = $ticket->assigned_to !== null ? (int) $ticket->assigned_to : null;
+        if ($currentAssigneeId === $newAssigneeId) {
+            return back()->with('success', 'Penugasan teknisi PIC tidak berubah.');
+        }
+
+        $previousAssigneeName = $ticket->assignee()->withTrashed()->first()?->name;
+
+        DB::transaction(function () use ($ticket, $newAssigneeId, $newAssignee, $previousAssigneeName, $user): void {
+            $ticket->update([
+                'assigned_to' => $newAssigneeId,
+            ]);
+
+            if ($newAssignee && $previousAssigneeName) {
+                $logMessage = "👤 **Penugasan Teknisi:** PIC dialihkan dari **{$previousAssigneeName}** kepada **{$newAssignee->name}** oleh **{$user->name}**.";
+            } elseif ($newAssignee) {
+                $logMessage = "👤 **Penugasan Teknisi:** Tiket ditugaskan kepada **{$newAssignee->name}** oleh **{$user->name}**.";
+            } elseif ($previousAssigneeName) {
+                $logMessage = "👤 **Penugasan Teknisi:** Penugasan teknisi (**{$previousAssigneeName}**) dilepas oleh **{$user->name}**.";
+            } else {
+                $logMessage = "👤 **Penugasan Teknisi:** Penugasan teknisi dilepas oleh **{$user->name}**.";
+            }
+
+            TicketMessage::create([
+                'ticket_id' => $ticket->id,
+                'user_id' => $user->id,
+                'sender_type' => 'system',
+                'message' => $logMessage,
+            ]);
+        });
+
+        $flashMessage = $newAssignee
+            ? "Tiket berhasil ditugaskan kepada {$newAssignee->name}."
+            : 'Penugasan teknisi PIC berhasil dilepas.';
+
+        return back()->with('success', $flashMessage);
     }
 
     /**
@@ -394,6 +540,10 @@ class TicketingController extends Controller
             'cancel_reason' => ['exclude_unless:status,canceled', 'required', 'in:user_withdrawn,transferred_unit'],
             'transferred_unit' => ['exclude_unless:status,canceled', 'nullable', 'required_if:cancel_reason,transferred_unit', 'string', 'max:150'],
             'status_note' => ['nullable', 'required_if:status,failed', 'string', 'min:5', 'max:1000'],
+            'asset_outcomes' => ['nullable', 'array'],
+            'asset_outcomes.*.action' => ['required_with:asset_outcomes', Rule::enum(TicketAssetResolution::class)],
+            'asset_outcomes.*.replacement_inventory_item_id' => ['nullable', 'integer', 'exists:inventory_items,id'],
+            'asset_outcomes.*.note' => ['nullable', 'string', 'max:500'],
         ]);
 
         $currentEnum = $ticket->statusEnum() ?? TicketStatus::Open;
@@ -403,6 +553,62 @@ class TicketingController extends Controller
             throw ValidationException::withMessages([
                 'status' => "Perubahan status dari {$currentEnum->label()} ke {$newEnum->label()} tidak diizinkan.",
             ]);
+        }
+
+        $normalizedOutcomes = [];
+        if (in_array($newEnum, [TicketStatus::Finished, TicketStatus::Failed], true) && ! empty($validated['asset_outcomes'])) {
+            $linkedIds = $ticket->linkedInventoryItems()->pluck('id')->all();
+            $claimedReplacements = [];
+
+            foreach ($validated['asset_outcomes'] as $rawItemId => $outcome) {
+                $itemId = (int) $rawItemId;
+                if (! in_array($itemId, $linkedIds, true)) {
+                    continue;
+                }
+
+                $action = (string) ($outcome['action'] ?? '');
+                $replacementId = ! empty($outcome['replacement_inventory_item_id'])
+                    ? (int) $outcome['replacement_inventory_item_id']
+                    : null;
+
+                if ($action === TicketAssetResolution::Replaced->value) {
+                    if ($replacementId === null) {
+                        throw ValidationException::withMessages([
+                            "asset_outcomes.{$itemId}.replacement_inventory_item_id" => 'Aset pengganti wajib dipilih ketika status aset adalah Diganti Aset Lain.',
+                        ]);
+                    }
+
+                    if ($replacementId === $itemId) {
+                        throw ValidationException::withMessages([
+                            "asset_outcomes.{$itemId}.replacement_inventory_item_id" => 'Aset pengganti tidak boleh sama dengan aset yang rusak.',
+                        ]);
+                    }
+
+                    if (in_array($replacementId, $claimedReplacements, true)) {
+                        throw ValidationException::withMessages([
+                            "asset_outcomes.{$itemId}.replacement_inventory_item_id" => 'Satu aset pengganti hanya dapat menggantikan satu aset rusak dalam tiket yang sama.',
+                        ]);
+                    }
+
+                    $replacement = InventoryItem::find($replacementId);
+                    if (! $replacement
+                        || $replacement->status === InventoryStatus::Retired->value
+                        || in_array($replacement->condition, [InventoryCondition::Retired->value, InventoryCondition::Damaged->value], true)
+                    ) {
+                        throw ValidationException::withMessages([
+                            "asset_outcomes.{$itemId}.replacement_inventory_item_id" => 'Aset pengganti harus berada dalam kondisi baik dan bukan aset rusak atau afkir.',
+                        ]);
+                    }
+
+                    $claimedReplacements[] = $replacementId;
+                }
+
+                $normalizedOutcomes[$itemId] = [
+                    'action' => $action,
+                    'replacement_inventory_item_id' => $replacementId,
+                    'note' => isset($outcome['note']) ? trim((string) $outcome['note']) : null,
+                ];
+            }
         }
 
         $now = now();
@@ -436,34 +642,6 @@ class TicketingController extends Controller
         }
 
         // SLA Handling based on transition
-        if ($newEnum->pausesSla() && ! $ticket->sla_paused_at) {
-            $updateData['sla_paused_at'] = $now;
-
-            TicketSlaLog::create([
-                'ticket_id' => $ticket->id,
-                'paused_at' => $now,
-                'reason' => 'Koordinasi Sistem Terpusat',
-                'created_by' => $user->id,
-            ]);
-        } elseif (! $newEnum->pausesSla() && $ticket->sla_paused_at) {
-            $duration = (int) $ticket->sla_paused_at->diffInMinutes($now);
-            if ($ticket->sla_due_at && ! $newEnum->stopsSla()) {
-                $updateData['sla_due_at'] = $ticket->sla_due_at->copy()->addMinutes($duration);
-            } elseif (! $ticket->sla_due_at && $newEnum === TicketStatus::InProgress) {
-                $updateData['sla_due_at'] = $now->copy()->addHours(24);
-            }
-
-            $activeLog = $ticket->slaLogs()->whereNull('resumed_at')->latest()->first();
-            if ($activeLog) {
-                $activeLog->update([
-                    'resumed_at' => $now,
-                    'duration_minutes' => $duration,
-                ]);
-            }
-
-            $updateData['sla_paused_at'] = null;
-        }
-
         if ($newEnum->stopsSla()) {
             $updateData['resolved_at'] = $now;
         } elseif ($currentEnum === TicketStatus::Failed && $newEnum === TicketStatus::InProgress) {
@@ -475,27 +653,73 @@ class TicketingController extends Controller
             $updateData['assigned_to'] = $user->id;
         }
 
-        $ticket->update($updateData);
-        $this->inventorySync->syncFromTicket($ticket, $user, $validated['status_note'] ?? null);
+        DB::transaction(function () use (
+            $ticket,
+            $user,
+            $newEnum,
+            $now,
+            $validated,
+            $updateData,
+            $normalizedOutcomes
+        ): void {
+            if ($newEnum->pausesSla() && ! $ticket->sla_paused_at) {
+                $updateData['sla_paused_at'] = $now;
 
-        $detailNote = '';
-        if ($newEnum === TicketStatus::Canceled) {
-            if ($ticket->cancel_reason === 'transferred_unit' && $ticket->transferred_unit) {
-                $detailNote = " (Dialihkan ke unit kampus: **{$ticket->transferred_unit}**)";
-            } else {
-                $detailNote = ' (Dibatalkan / diselesaikan mandiri oleh pelapor)';
+                TicketSlaLog::create([
+                    'ticket_id' => $ticket->id,
+                    'paused_at' => $now,
+                    'reason' => 'Koordinasi Sistem Terpusat',
+                    'created_by' => $user->id,
+                ]);
+            } elseif (! $newEnum->pausesSla() && $ticket->sla_paused_at) {
+                $duration = (int) $ticket->sla_paused_at->diffInMinutes($now);
+                if ($ticket->sla_due_at && ! $newEnum->stopsSla()) {
+                    $updateData['sla_due_at'] = $ticket->sla_due_at->copy()->addMinutes($duration);
+                } elseif (! $ticket->sla_due_at && $newEnum === TicketStatus::InProgress) {
+                    $updateData['sla_due_at'] = $now->copy()->addHours(24);
+                }
+
+                $activeLog = $ticket->slaLogs()->whereNull('resumed_at')->latest()->first();
+                if ($activeLog) {
+                    $activeLog->update([
+                        'resumed_at' => $now,
+                        'duration_minutes' => $duration,
+                    ]);
+                }
+
+                $updateData['sla_paused_at'] = null;
             }
-        }
-        if (! empty($validated['status_note'])) {
-            $detailNote .= "\n\n*Catatan:* {$validated['status_note']}";
-        }
 
-        TicketMessage::create([
-            'ticket_id' => $ticket->id,
-            'user_id' => $user->id,
-            'sender_type' => 'system',
-            'message' => "ℹ️ **Status Diperbarui:** Status tiket diubah menjadi **{$ticket->user_status_label}** oleh **{$user->name}**{$detailNote}.",
-        ]);
+            $ticket->update($updateData);
+            $assetSummaries = $this->inventorySync->syncFromTicket(
+                $ticket,
+                $user,
+                $validated['status_note'] ?? null,
+                $normalizedOutcomes
+            );
+
+            $detailNote = '';
+            if ($newEnum === TicketStatus::Canceled) {
+                if ($ticket->cancel_reason === 'transferred_unit' && $ticket->transferred_unit) {
+                    $detailNote = " (Dialihkan ke unit kampus: **{$ticket->transferred_unit}**)";
+                } else {
+                    $detailNote = ' (Dibatalkan / diselesaikan mandiri oleh pelapor)';
+                }
+            }
+            if (! empty($validated['status_note'])) {
+                $detailNote .= "\n\n*Catatan:* {$validated['status_note']}";
+            }
+            if (! empty($assetSummaries) && in_array($newEnum, [TicketStatus::Finished, TicketStatus::Failed], true)) {
+                $detailNote .= "\n\n**Ringkasan Aset:**\n• ".implode("\n• ", $assetSummaries);
+            }
+
+            TicketMessage::create([
+                'ticket_id' => $ticket->id,
+                'user_id' => $user->id,
+                'sender_type' => 'system',
+                'message' => "ℹ️ **Status Diperbarui:** Status tiket diubah menjadi **{$ticket->user_status_label}** oleh **{$user->name}**{$detailNote}.",
+            ]);
+        });
 
         return back()->with('success', 'Status tiket berhasil diperbarui.');
     }
@@ -678,13 +902,17 @@ class TicketingController extends Controller
         )));
 
         DB::transaction(function () use ($ticket, $newIds, $user): void {
-            $previousIds = $ticket->linkedInventoryItems()->pluck('id')->all();
+            $previousAssets = $ticket->linkedInventoryItems();
+            $previousIds = $previousAssets->pluck('id')->all();
+            $previousStatusesByItemId = $previousAssets
+                ->mapWithKeys(static fn (InventoryItem $asset): array => [$asset->id => $asset->pivot?->previous_status])
+                ->all();
             $detachedIds = array_values(array_diff($previousIds, $newIds));
 
             $ticket->syncInventoryItems($newIds);
 
             if (! empty($detachedIds)) {
-                $this->inventorySync->detachAssetsFromTicket($ticket, $detachedIds, $user);
+                $this->inventorySync->detachAssetsFromTicket($ticket, $detachedIds, $user, $previousStatusesByItemId);
             }
 
             if (! empty($newIds)) {
@@ -713,6 +941,91 @@ class TicketingController extends Controller
         });
 
         return back()->with('success', 'Tautan aset inventaris berhasil diperbarui.');
+    }
+
+    /**
+     * Update a single linked asset's status/condition directly from the ticket (mid-ticket).
+     */
+    public function updateAssetOutcome(Request $request, Ticket $ticket, InventoryItem $inventoryItem): RedirectResponse
+    {
+        $user = $this->currentUser();
+        if (! $user->isTicketingStaff()) {
+            abort(403, 'Hanya staf yang dapat memperbarui status aset pada tiket.');
+        }
+
+        if ($ticket->isFinalStatus()) {
+            throw ValidationException::withMessages([
+                'action' => 'Tiket yang sudah final tidak dapat mengubah status aset tertaut.',
+            ]);
+        }
+
+        $linkedIds = $ticket->linkedInventoryItems()->pluck('id')->all();
+        if (! in_array($inventoryItem->id, $linkedIds, true)) {
+            abort(404, 'Aset inventaris tidak tertaut pada tiket ini.');
+        }
+
+        $validated = $request->validate([
+            'action' => ['required', 'in:in_progress,repaired,replaced,needs_procurement,damaged'],
+            'replacement_inventory_item_id' => ['nullable', 'integer', 'exists:inventory_items,id'],
+            'note' => ['nullable', 'string', 'max:500'],
+        ]);
+
+        $action = (string) $validated['action'];
+        $replacementId = ! empty($validated['replacement_inventory_item_id'])
+            ? (int) $validated['replacement_inventory_item_id']
+            : null;
+        $note = isset($validated['note']) && trim((string) $validated['note']) !== ''
+            ? trim((string) $validated['note'])
+            : null;
+
+        if ($action === TicketAssetResolution::Replaced->value) {
+            if ($replacementId === null) {
+                throw ValidationException::withMessages([
+                    'replacement_inventory_item_id' => 'Aset pengganti wajib dipilih ketika status aset adalah Diganti Aset Lain.',
+                ]);
+            }
+
+            if ($replacementId === $inventoryItem->id) {
+                throw ValidationException::withMessages([
+                    'replacement_inventory_item_id' => 'Aset pengganti tidak boleh sama dengan aset yang rusak.',
+                ]);
+            }
+
+            $replacement = InventoryItem::find($replacementId);
+            if (! $replacement
+                || $replacement->status === InventoryStatus::Retired->value
+                || in_array($replacement->condition, [InventoryCondition::Retired->value, InventoryCondition::Damaged->value], true)
+            ) {
+                throw ValidationException::withMessages([
+                    'replacement_inventory_item_id' => 'Aset pengganti harus berada dalam kondisi baik dan bukan aset rusak atau afkir.',
+                ]);
+            }
+        }
+
+        DB::transaction(function () use ($ticket, $inventoryItem, $action, $replacementId, $note, $user): void {
+            if ($action === 'in_progress') {
+                $summary = $this->inventorySync->markAssetInProgress($ticket, $inventoryItem, $user, $note);
+            } else {
+                $summary = $this->inventorySync->applyAssetResolution(
+                    $ticket,
+                    $inventoryItem,
+                    TicketAssetResolution::from($action),
+                    $user,
+                    $replacementId,
+                    $note
+                );
+            }
+
+            $noteSuffix = $note ? "\n\n*Catatan:* {$note}" : '';
+            TicketMessage::create([
+                'ticket_id' => $ticket->id,
+                'user_id' => $user->id,
+                'sender_type' => 'system',
+                'message' => "📦 **Update Status Aset:** {$summary} oleh **{$user->name}**{$noteSuffix}.",
+            ]);
+        });
+
+        return back()->with('success', "Status aset {$inventoryItem->asset_code} berhasil diperbarui.");
     }
 
     /**

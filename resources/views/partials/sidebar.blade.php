@@ -32,7 +32,8 @@
             'color_hover' => 'rgba(5, 150, 105, 0.08)',
             'shadow_hex' => 'rgba(5, 150, 105, 0.35)',
             'dot' => 'bg-emerald-600',
-            'back_hover' => 'hover:text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 dark:hover:text-emerald-400',
+            'back_hover' =>
+                'hover:text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 dark:hover:text-emerald-400',
             'avatar_ring' => 'ring-emerald-100 dark:ring-emerald-900',
             'avatar_text' => 'text-emerald-600 dark:text-emerald-400',
             'avatar_bg' => 'bg-emerald-50 dark:bg-emerald-950/50',
@@ -45,7 +46,8 @@
             'color_hover' => 'rgba(124, 58, 237, 0.08)',
             'shadow_hex' => 'rgba(124, 58, 237, 0.35)',
             'dot' => 'bg-purple-600',
-            'back_hover' => 'hover:text-purple-600 hover:bg-purple-50 dark:hover:bg-purple-950/40 dark:hover:text-purple-400',
+            'back_hover' =>
+                'hover:text-purple-600 hover:bg-purple-50 dark:hover:bg-purple-950/40 dark:hover:text-purple-400',
             'avatar_ring' => 'ring-purple-100 dark:ring-purple-900',
             'avatar_text' => 'text-purple-600 dark:text-purple-400',
             'avatar_bg' => 'bg-purple-50 dark:bg-purple-950/50',
@@ -71,10 +73,30 @@
     $menuGroups = [
         'Admin' => [
             ['icon' => 'layout-dashboard', 'item' => 'Dashboard', 'route' => 'admin.dashboard'],
-            ['icon' => 'layout-grid', 'item' => 'Modul Portal', 'route' => 'admin.modules.index', 'active' => ['admin.modules.*']],
-            ['icon' => 'users', 'item' => 'Manajemen Akun', 'route' => 'admin.users.index', 'active' => ['admin.users.*']],
-            ['icon' => 'database', 'item' => 'Data Master & SLA', 'route' => 'admin.master-data.index', 'active' => ['admin.master-data.*']],
-            ['icon' => 'history', 'item' => 'Audit Log', 'route' => 'admin.audit-logs.index', 'active' => ['admin.audit-logs.*']],
+            [
+                'icon' => 'layout-grid',
+                'item' => 'Modul Portal',
+                'route' => 'admin.modules.index',
+                'active' => ['admin.modules.*'],
+            ],
+            [
+                'icon' => 'users',
+                'item' => 'Manajemen Akun',
+                'route' => 'admin.users.index',
+                'active' => ['admin.users.*'],
+            ],
+            [
+                'icon' => 'database',
+                'item' => 'Data Master & SLA',
+                'route' => 'admin.master-data.index',
+                'active' => ['admin.master-data.*'],
+            ],
+            [
+                'icon' => 'history',
+                'item' => 'Audit Log',
+                'route' => 'admin.audit-logs.index',
+                'active' => ['admin.audit-logs.*'],
+            ],
         ],
         'Presensi' => [
             [
@@ -127,19 +149,74 @@
             ],
         ],
         'Ticketing' => [
-            ['icon' => 'ticket', 'item' => 'Daftar Tiket', 'route' => 'ticket.index', 'active' => ['ticket.index', 'ticket.show']],
-            ['icon' => 'plus-circle', 'item' => 'Pengajuan Tiket', 'route' => 'ticket.create', 'active' => ['ticket.create']],
-            ['icon' => 'user-check', 'item' => 'Tiket Saya', 'route' => 'ticket.my-tickets', 'active' => ['ticket.my-tickets']],
-            ['icon' => 'clipboard-list', 'item' => 'Task Management', 'route' => 'ticket.tasks', 'active' => ['ticket.tasks']],
-            ['icon' => 'history', 'item' => 'History Tiket', 'route' => 'ticket.history', 'active' => ['ticket.history']],
+            [
+                'icon' => 'ticket',
+                'item' => 'Daftar Tiket',
+                'route' => 'ticket.index',
+                'active' => ['ticket.index', 'ticket.show'],
+            ],
+            [
+                'icon' => 'plus-circle',
+                'item' => 'Pengajuan Tiket',
+                'route' => 'ticket.create',
+                'active' => ['ticket.create'],
+            ],
+            [
+                'icon' => 'user-check',
+                'item' => 'Tiket Saya',
+                'route' => 'ticket.my-tickets',
+                'active' => ['ticket.my-tickets'],
+            ],
+            [
+                'icon' => 'clipboard-list',
+                'item' => 'Task Management',
+                'route' => 'ticket.tasks',
+                'active' => ['ticket.tasks'],
+            ],
+            [
+                'icon' => 'history',
+                'item' => 'History Tiket',
+                'route' => 'ticket.history',
+                'active' => ['ticket.history'],
+            ],
             ['icon' => 'bot', 'item' => 'Luna AI', 'route' => 'ticket.luna', 'active' => ['ticket.luna']],
         ],
         'Inventaris' => [
-            ['icon' => 'package', 'item' => 'Daftar Inventaris', 'route' => 'inventory.index', 'active' => ['inventory.index', 'inventory.show'], 'permission' => 'view-inventory'],
-            ['icon' => 'table', 'item' => 'Bulk Input Aset', 'route' => 'inventory.bulk-input', 'active' => ['inventory.bulk-input', 'inventory.template'], 'permission' => 'create-inventory'],
-            ['icon' => 'arrow-right-left', 'item' => 'Mutasi Lokasi', 'route' => 'inventory.mutations.index', 'active' => ['inventory.mutations.*'], 'permission' => 'manage-inventory'],
-            ['icon' => 'wrench', 'item' => 'Maintenance & Bulk', 'route' => 'inventory.maintenances.index', 'active' => ['inventory.maintenances.*', 'inventory.bulk.*'], 'permission' => 'manage-maintenance'],
-            ['icon' => 'database', 'item' => 'Kategori & Data Master', 'route' => 'inventory.master-data', 'active' => ['inventory.master-data'], 'permission' => 'manage-inventory'],
+            [
+                'icon' => 'package',
+                'item' => 'Daftar Inventaris',
+                'route' => 'inventory.index',
+                'active' => ['inventory.index', 'inventory.show'],
+                'permission' => 'view-inventory',
+            ],
+            [
+                'icon' => 'table',
+                'item' => 'Bulk Input Aset',
+                'route' => 'inventory.bulk-input',
+                'active' => ['inventory.bulk-input', 'inventory.template'],
+                'permission' => 'create-inventory',
+            ],
+            [
+                'icon' => 'arrow-right-left',
+                'item' => 'Mutasi Lokasi',
+                'route' => 'inventory.mutations.index',
+                'active' => ['inventory.mutations.*'],
+                'permission' => 'manage-inventory',
+            ],
+            [
+                'icon' => 'wrench',
+                'item' => 'Maintenance & Bulk',
+                'route' => 'inventory.maintenances.index',
+                'active' => ['inventory.maintenances.*', 'inventory.bulk.*'],
+                'permission' => 'manage-maintenance',
+            ],
+            [
+                'icon' => 'database',
+                'item' => 'Kategori & Data Master',
+                'route' => 'inventory.master-data',
+                'active' => ['inventory.master-data'],
+                'permission' => 'manage-inventory',
+            ],
         ],
         'Lainnya' => [
             [
@@ -154,8 +231,7 @@
     ];
 @endphp
 
-<aside id="sidebar"
-    data-module="{{ $currentTheme['key'] }}"
+<aside id="sidebar" data-module="{{ $currentTheme['key'] }}"
     style="--sidebar-accent: {{ $currentTheme['color_hex'] }}; --sidebar-accent-shadow: {{ $currentTheme['shadow_hex'] }}; --sidebar-accent-hover: {{ $currentTheme['color_hover'] }};"
     class="hidden lg:flex fixed inset-y-0 left-0 w-64 bg-white dark:bg-gray-900 border-r border-gray-200 dark:border-gray-800 flex-col z-40 transition-colors duration-200">
 
@@ -165,9 +241,11 @@
             color: #ffffff !important;
             box-shadow: 0 4px 14px -3px var(--sidebar-accent-shadow, rgba(182, 37, 42, 0.35)) !important;
         }
+
         #sidebar .nav-item.active svg {
             color: #ffffff !important;
         }
+
         #sidebar .nav-item:not(.active):hover {
             background-color: var(--sidebar-accent-hover, rgba(0, 0, 0, 0.04));
         }
@@ -176,7 +254,8 @@
     <!-- Logo & Module Brand -->
     <div class="px-6 py-5 border-b border-gray-100 dark:border-gray-800">
         <div class="flex items-center gap-3">
-            <div class="w-10 h-10 rounded-xl bg-white dark:bg-gray-800 p-1.5 flex items-center justify-center shrink-0 shadow-sm border border-gray-100 dark:border-gray-700/60">
+            <div
+                class="w-10 h-10 rounded-xl bg-white dark:bg-gray-800 p-1.5 flex items-center justify-center shrink-0 shadow-sm border border-gray-100 dark:border-gray-700/60">
                 <img src="{{ asset('logo-puti.webp') }}" class="w-full h-full object-contain" alt="PuTI Logo">
             </div>
             <div class="min-w-0 flex-1">
@@ -184,7 +263,8 @@
                     <p class="font-bold text-sm leading-tight text-gray-900 dark:text-white truncate">
                         {{ $currentTheme['title'] }}
                     </p>
-                    <span class="w-2 h-2 rounded-full shrink-0 {{ $currentTheme['dot'] }}" title="{{ $currentTheme['title'] }}"></span>
+                    <span class="w-2 h-2 rounded-full shrink-0 {{ $currentTheme['dot'] }}"
+                        title="{{ $currentTheme['title'] }}"></span>
                 </div>
                 <p class="text-xs text-gray-500 dark:text-gray-400 mt-0.5">Kampus Surabaya</p>
             </div>

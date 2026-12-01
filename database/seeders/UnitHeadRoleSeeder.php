@@ -23,6 +23,7 @@ class UnitHeadRoleSeeder extends Seeder
             'view-holiday',
             'view-settings',
             'view-inventory',
+            'assign-ticket',
         ];
 
         foreach ($permissions as $name) {

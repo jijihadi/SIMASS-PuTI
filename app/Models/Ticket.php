@@ -98,6 +98,12 @@ class Ticket extends Model
     public function inventoryItems(): BelongsToMany
     {
         return $this->belongsToMany(InventoryItem::class, 'ticket_inventory_item')
+            ->withPivot([
+                'previous_status',
+                'resolution_action',
+                'replacement_inventory_item_id',
+                'resolution_note',
+            ])
             ->withTimestamps()
             ->orderBy('inventory_items.asset_code');
     }

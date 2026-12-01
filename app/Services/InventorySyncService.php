@@ -3,7 +3,9 @@
 namespace App\Services;
 
 use App\Enums\InventoryCondition;
+use App\Enums\InventoryStatus;
 use App\Enums\MaintenanceStatus;
+use App\Enums\TicketAssetResolution;
 use App\Enums\TicketStatus;
 use App\Models\BulkMaintenanceBatch;
 use App\Models\InventoryItem;
@@ -11,6 +13,8 @@ use App\Models\InventoryMaintenance;
 use App\Models\Ticket;
 use App\Models\TicketMessage;
 use App\Models\User;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 
 class InventorySyncService
 {
@@ -20,24 +24,325 @@ class InventorySyncService
 
     /**
      * Synchronize all linked InventoryItems and InventoryMaintenance logs when a Ticket changes.
+     *
+     * @param  array<int, array{action: string, replacement_inventory_item_id?: ?int, note?: ?string}>  $assetOutcomes
+     * @return list<string>
      */
-    public function syncFromTicket(Ticket $ticket, ?User $actor = null, ?string $note = null): void
-    {
+    public function syncFromTicket(
+        Ticket $ticket,
+        ?User $actor = null,
+        ?string $note = null,
+        array $assetOutcomes = []
+    ): array {
         $items = $ticket->linkedInventoryItems();
         if ($items->isEmpty()) {
-            return;
+            return [];
         }
 
+        $summaries = [];
         foreach ($items as $item) {
-            $this->syncSingleAssetFromTicket($ticket, $item, $actor, $note);
+            $summary = $this->syncSingleAssetFromTicket(
+                $ticket,
+                $item,
+                $actor,
+                $note,
+                $assetOutcomes[$item->id] ?? null
+            );
+
+            if ($summary !== null) {
+                $summaries[] = $summary;
+            }
         }
+
+        return $summaries;
+    }
+
+    /**
+     * Update a single linked asset back to maintenance/in-progress mid-ticket.
+     */
+    public function markAssetInProgress(
+        Ticket $ticket,
+        InventoryItem $item,
+        ?User $actor = null,
+        ?string $note = null
+    ): string {
+        $now = now();
+        $performerId = $actor?->id ?? $ticket->assigned_to ?? $ticket->user_id;
+
+        $oldState = [
+            'location' => $item->display_location,
+            'status' => $item->status,
+            'condition' => $item->condition,
+        ];
+
+        $pivotRow = DB::table('ticket_inventory_item')
+            ->where('ticket_id', $ticket->id)
+            ->where('inventory_item_id', $item->id)
+            ->first();
+
+        if ($pivotRow) {
+            $pivotUpdates = [
+                'resolution_action' => null,
+                'replacement_inventory_item_id' => null,
+                'resolution_note' => $note,
+                'updated_at' => $now,
+            ];
+            if ($pivotRow->previous_status === null && $item->status !== InventoryStatus::Maintenance->value) {
+                $pivotUpdates['previous_status'] = $item->status;
+            }
+            DB::table('ticket_inventory_item')->where('id', $pivotRow->id)->update($pivotUpdates);
+        }
+
+        $item->update([
+            'condition' => InventoryCondition::Maintenance->value,
+            'status' => InventoryStatus::Maintenance->value,
+        ]);
+        $item->recordHistory(
+            changeType: 'ticket_sync',
+            oldState: $oldState,
+            notes: "Aset ditandai Dalam Perbaikan pada Tiket #{$ticket->ticket_number}: ".($note ?: 'Sedang diperiksa teknisi.'),
+            userId: $performerId
+        );
+
+        $maintenance = InventoryMaintenance::where('ticket_id', $ticket->id)
+            ->where('inventory_item_id', $item->id)
+            ->latest('id')
+            ->first();
+
+        if (! $maintenance) {
+            InventoryMaintenance::create([
+                'maintenance_code' => InventoryMaintenance::generateMaintenanceCode(),
+                'inventory_item_id' => $item->id,
+                'ticket_id' => $ticket->id,
+                'type' => 'corrective',
+                'status' => MaintenanceStatus::InProgress->value,
+                'performed_by' => $performerId,
+                'title' => "Perbaikan Tiket #{$ticket->ticket_number}: {$ticket->title}",
+                'action_notes' => $note,
+                'started_at' => $now,
+            ]);
+        } else {
+            $maintenance->update([
+                'status' => MaintenanceStatus::InProgress->value,
+                'performed_by' => $performerId,
+                'action_notes' => $note ?: $maintenance->action_notes,
+                'completed_at' => null,
+            ]);
+        }
+
+        return "{$item->asset_code} ({$item->name}): Dalam Perbaikan";
+    }
+
+    /**
+     * Apply a specific resolution outcome to a single linked asset (usable mid-ticket or at closure).
+     */
+    public function applyAssetResolution(
+        Ticket $ticket,
+        InventoryItem $item,
+        TicketAssetResolution $resolution,
+        ?User $actor = null,
+        ?int $replacementId = null,
+        ?string $note = null
+    ): string {
+        $now = now();
+        $performerId = $actor?->id ?? $ticket->assigned_to ?? $ticket->user_id;
+
+        $oldState = [
+            'location' => $item->display_location,
+            'status' => $item->status,
+            'condition' => $item->condition,
+        ];
+
+        $pivotRow = DB::table('ticket_inventory_item')
+            ->where('ticket_id', $ticket->id)
+            ->where('inventory_item_id', $item->id)
+            ->first();
+
+        if ($pivotRow && $pivotRow->previous_status === null && $item->status !== InventoryStatus::Maintenance->value) {
+            DB::table('ticket_inventory_item')
+                ->where('id', $pivotRow->id)
+                ->update(['previous_status' => $item->status, 'updated_at' => $now]);
+            $pivotRow->previous_status = $item->status;
+        }
+
+        $maintenance = InventoryMaintenance::where('ticket_id', $ticket->id)
+            ->where('inventory_item_id', $item->id)
+            ->latest('id')
+            ->first();
+
+        $assetNote = $note ?: $ticket->status_note;
+        $restoredStatus = $this->resolveRestoredStatus($item, $pivotRow?->previous_status);
+
+        if ($resolution === TicketAssetResolution::Repaired) {
+            $item->update([
+                'condition' => InventoryCondition::Good->value,
+                'status' => $restoredStatus,
+                'last_maintained_at' => $now,
+            ]);
+            $item->recordHistory(
+                changeType: 'ticket_sync',
+                oldState: $oldState,
+                notes: 'Kondisi aset pulih ke Normal: '.($assetNote ?? 'Kendala berhasil diperbaiki.'),
+                userId: $performerId
+            );
+
+            $this->upsertTerminalMaintenance(
+                $maintenance,
+                $ticket,
+                $item,
+                MaintenanceStatus::Completed,
+                InventoryCondition::Good,
+                $performerId,
+                $assetNote ?? 'Kendala pada aset berhasil diperbaiki.',
+                $now
+            );
+
+            $this->updatePivotResolution($ticket->id, $item->id, $resolution->value, null, $assetNote, $now);
+
+            return "{$item->asset_code} ({$item->name}): Diperbaiki — {$item->status_label}";
+        }
+
+        if ($resolution === TicketAssetResolution::Replaced) {
+            $resolvedReplacementId = $replacementId ?: (int) ($pivotRow?->replacement_inventory_item_id ?? 0);
+            $replacement = InventoryItem::findOrFail($resolvedReplacementId);
+
+            // Idempotent guard: if this exact replacement was already applied mid-ticket, avoid double mutation
+            $alreadyReplacedBySame = $pivotRow?->resolution_action === TicketAssetResolution::Replaced->value
+                && (int) ($pivotRow?->replacement_inventory_item_id ?? 0) === $replacement->id;
+
+            if ($alreadyReplacedBySame) {
+                return "{$item->asset_code} ({$item->name}): Rusak — diganti oleh {$replacement->asset_code} ({$replacement->name})";
+            }
+
+            $oldLocationIds = [
+                'building_id' => $item->building_id,
+                'floor_id' => $item->floor_id,
+                'campus_location_id' => $item->campus_location_id,
+                'location_detail' => $item->location_detail,
+            ];
+
+            $item->update([
+                'condition' => InventoryCondition::Damaged->value,
+                'status' => InventoryStatus::Retired->value,
+            ]);
+            $item->recordHistory(
+                changeType: 'ticket_sync',
+                oldState: $oldState,
+                notes: "Aset rusak pada Tiket #{$ticket->ticket_number} dan diganti dengan {$replacement->asset_code} ({$replacement->name}).",
+                userId: $performerId
+            );
+
+            $this->upsertTerminalMaintenance(
+                $maintenance,
+                $ticket,
+                $item,
+                MaintenanceStatus::Failed,
+                InventoryCondition::Damaged,
+                $performerId,
+                $assetNote ?? "Diganti oleh aset {$replacement->asset_code} ({$replacement->name}).",
+                $now
+            );
+
+            $this->updatePivotResolution($ticket->id, $item->id, $resolution->value, $replacement->id, $assetNote, $now);
+
+            $repOldState = [
+                'location' => $replacement->display_location,
+                'status' => $replacement->status,
+                'condition' => $replacement->condition,
+            ];
+
+            $replacementUpdates = [
+                'condition' => InventoryCondition::Good->value,
+                'status' => InventoryStatus::InUse->value,
+            ];
+            if (! empty(array_filter($oldLocationIds, static fn ($val): bool => $val !== null && $val !== ''))) {
+                $replacementUpdates = array_merge($replacementUpdates, $oldLocationIds);
+            }
+
+            $replacement->update($replacementUpdates);
+            $replacement->load(['building', 'floor', 'campusLocation']);
+            $replacement->recordHistory(
+                changeType: 'mutation',
+                oldState: $repOldState,
+                notes: "Dipasang sebagai pengganti aset rusak {$item->asset_code} ({$item->name}) melalui Tiket #{$ticket->ticket_number}.",
+                userId: $performerId
+            );
+
+            return "{$item->asset_code} ({$item->name}): Rusak — diganti oleh {$replacement->asset_code} ({$replacement->name})";
+        }
+
+        if ($resolution === TicketAssetResolution::NeedsProcurement) {
+            $item->update([
+                'condition' => InventoryCondition::Damaged->value,
+                'status' => InventoryStatus::NeedsProcurement->value,
+            ]);
+            $item->recordHistory(
+                changeType: 'ticket_sync',
+                oldState: $oldState,
+                notes: 'Aset rusak dan memerlukan pengadaan / pembelian baru: '.($assetNote ?? 'Perlu pengadaan unit baru.'),
+                userId: $performerId
+            );
+
+            $this->upsertTerminalMaintenance(
+                $maintenance,
+                $ticket,
+                $item,
+                MaintenanceStatus::Failed,
+                InventoryCondition::Damaged,
+                $performerId,
+                $assetNote ?? 'Rusak — memerlukan pengadaan / pembelian unit baru.',
+                $now
+            );
+
+            $this->updatePivotResolution($ticket->id, $item->id, $resolution->value, null, $assetNote, $now);
+
+            return "{$item->asset_code} ({$item->name}): Rusak — Perlu Pengadaan / Beli Baru";
+        }
+
+        // TicketAssetResolution::Damaged
+        $damagedStatus = $item->status === InventoryStatus::Maintenance->value
+            ? $restoredStatus
+            : $item->status;
+
+        $item->update([
+            'condition' => InventoryCondition::Damaged->value,
+            'status' => $damagedStatus,
+        ]);
+        $item->recordHistory(
+            changeType: 'ticket_sync',
+            oldState: $oldState,
+            notes: 'Aset ditandai Rusak/Bermasalah pada tiket: '.($assetNote ?? 'Perbaikan belum berhasil.'),
+            userId: $performerId
+        );
+
+        $this->upsertTerminalMaintenance(
+            $maintenance,
+            $ticket,
+            $item,
+            MaintenanceStatus::Failed,
+            InventoryCondition::Damaged,
+            $performerId,
+            $assetNote,
+            $now
+        );
+
+        $this->updatePivotResolution($ticket->id, $item->id, $resolution->value, null, $assetNote, $now);
+
+        return "{$item->asset_code} ({$item->name}): Rusak / Belum Diperbaiki";
     }
 
     /**
      * Synchronize a single linked InventoryItem and its InventoryMaintenance log for a Ticket.
+     *
+     * @param  array{action: string, replacement_inventory_item_id?: ?int, note?: ?string}|null  $outcome
      */
-    private function syncSingleAssetFromTicket(Ticket $ticket, InventoryItem $item, ?User $actor = null, ?string $note = null): void
-    {
+    private function syncSingleAssetFromTicket(
+        Ticket $ticket,
+        InventoryItem $item,
+        ?User $actor = null,
+        ?string $note = null,
+        ?array $outcome = null
+    ): ?string {
         $statusEnum = $ticket->statusEnum() ?? TicketStatus::Open;
         $now = now();
         $performerId = $actor?->id ?? $ticket->assigned_to ?? $ticket->user_id;
@@ -48,14 +353,43 @@ class InventorySyncService
             'condition' => $item->condition,
         ];
 
+        $pivotRow = DB::table('ticket_inventory_item')
+            ->where('ticket_id', $ticket->id)
+            ->where('inventory_item_id', $item->id)
+            ->first();
+
         $maintenance = InventoryMaintenance::where('ticket_id', $ticket->id)
             ->where('inventory_item_id', $item->id)
             ->latest('id')
             ->first();
 
         if (in_array($statusEnum, [TicketStatus::InProgress, TicketStatus::Redirected], true)) {
+            if ($pivotRow && in_array($pivotRow->resolution_action, [
+                TicketAssetResolution::Repaired->value,
+                TicketAssetResolution::Replaced->value,
+                TicketAssetResolution::NeedsProcurement->value,
+            ], true)) {
+                return null;
+            }
+
+            if ($pivotRow) {
+                $pivotUpdates = ['updated_at' => $now];
+                if ($pivotRow->resolution_action === TicketAssetResolution::Damaged->value) {
+                    $pivotUpdates['resolution_action'] = null;
+                }
+                if ($pivotRow->previous_status === null && $item->status !== InventoryStatus::Maintenance->value) {
+                    $pivotUpdates['previous_status'] = $item->status;
+                }
+                if (count($pivotUpdates) > 1) {
+                    DB::table('ticket_inventory_item')
+                        ->where('id', $pivotRow->id)
+                        ->update($pivotUpdates);
+                }
+            }
+
             $item->update([
                 'condition' => InventoryCondition::Maintenance->value,
+                'status' => InventoryStatus::Maintenance->value,
             ]);
             $item->recordHistory(
                 changeType: 'ticket_sync',
@@ -85,78 +419,40 @@ class InventorySyncService
                     'completed_at' => null,
                 ]);
             }
-        } elseif ($statusEnum === TicketStatus::Finished) {
-            $item->update([
-                'condition' => InventoryCondition::Good->value,
-                'last_maintained_at' => $now,
-            ]);
-            $item->recordHistory(
-                changeType: 'ticket_sync',
-                oldState: $oldState,
-                notes: 'Tiket diselesaikan. Kondisi aset pulih ke Normal: '.($note ?? $ticket->status_note ?? 'Kendala berhasil diperbaiki.'),
-                userId: $performerId
-            );
 
-            if (! $maintenance) {
-                InventoryMaintenance::create([
-                    'maintenance_code' => InventoryMaintenance::generateMaintenanceCode(),
-                    'inventory_item_id' => $item->id,
-                    'ticket_id' => $ticket->id,
-                    'type' => 'corrective',
-                    'status' => MaintenanceStatus::Completed->value,
-                    'result_condition' => InventoryCondition::Good->value,
-                    'performed_by' => $performerId,
-                    'title' => "Perbaikan Tiket #{$ticket->ticket_number}: {$ticket->title}",
-                    'action_notes' => $note ?? $ticket->status_note ?? 'Kendala pada aset berhasil diperbaiki.',
-                    'started_at' => $ticket->created_at ?? $now,
-                    'completed_at' => $now,
-                ]);
-            } else {
-                $maintenance->update([
-                    'inventory_item_id' => $item->id,
-                    'status' => MaintenanceStatus::Completed->value,
-                    'result_condition' => InventoryCondition::Good->value,
-                    'performed_by' => $performerId,
-                    'action_notes' => $note ?? $ticket->status_note ?? $maintenance->action_notes,
-                    'completed_at' => $now,
-                ]);
-            }
-        } elseif ($statusEnum === TicketStatus::Failed) {
-            $item->update([
-                'condition' => InventoryCondition::Damaged->value,
-            ]);
-            $item->recordHistory(
-                changeType: 'ticket_sync',
-                oldState: $oldState,
-                notes: 'Perbaikan tiket gagal. Aset ditandai Rusak/Bermasalah: '.($note ?? $ticket->status_note ?? 'Perbaikan belum berhasil.'),
-                userId: $performerId
-            );
+            return null;
+        }
 
-            if (! $maintenance) {
-                InventoryMaintenance::create([
-                    'maintenance_code' => InventoryMaintenance::generateMaintenanceCode(),
-                    'inventory_item_id' => $item->id,
-                    'ticket_id' => $ticket->id,
-                    'type' => 'corrective',
-                    'status' => MaintenanceStatus::Failed->value,
-                    'result_condition' => InventoryCondition::Damaged->value,
-                    'performed_by' => $performerId,
-                    'title' => "Perbaikan Tiket #{$ticket->ticket_number}: {$ticket->title}",
-                    'action_notes' => $note ?? $ticket->status_note,
-                    'started_at' => $ticket->created_at ?? $now,
-                    'completed_at' => $now,
-                ]);
+        if (in_array($statusEnum, [TicketStatus::Finished, TicketStatus::Failed], true)) {
+            $defaultResolution = $statusEnum === TicketStatus::Finished
+                ? TicketAssetResolution::Repaired
+                : TicketAssetResolution::Damaged;
+
+            if (isset($outcome['action'])) {
+                $resolution = TicketAssetResolution::tryFrom((string) $outcome['action']) ?? $defaultResolution;
+                $replacementId = isset($outcome['replacement_inventory_item_id']) ? (int) $outcome['replacement_inventory_item_id'] : null;
+                $assetNote = $outcome['note'] ?? $note ?? $ticket->status_note;
+            } elseif ($pivotRow?->resolution_action && ($saved = TicketAssetResolution::tryFrom((string) $pivotRow->resolution_action))) {
+                $resolution = $saved;
+                $replacementId = $pivotRow->replacement_inventory_item_id ? (int) $pivotRow->replacement_inventory_item_id : null;
+                $assetNote = $pivotRow->resolution_note ?: ($note ?? $ticket->status_note);
             } else {
-                $maintenance->update([
-                    'inventory_item_id' => $item->id,
-                    'status' => MaintenanceStatus::Failed->value,
-                    'result_condition' => InventoryCondition::Damaged->value,
-                    'performed_by' => $performerId,
-                    'action_notes' => $note ?? $ticket->status_note ?? $maintenance->action_notes,
-                    'completed_at' => $now,
-                ]);
+                $resolution = $defaultResolution;
+                $replacementId = null;
+                $assetNote = $note ?? $ticket->status_note;
             }
-        } elseif ($statusEnum === TicketStatus::Canceled) {
+
+            return $this->applyAssetResolution(
+                $ticket,
+                $item,
+                $resolution,
+                $actor,
+                $replacementId,
+                $assetNote
+            );
+        }
+
+        if ($statusEnum === TicketStatus::Canceled) {
             if ($maintenance) {
                 $maintenance->update([
                     'status' => MaintenanceStatus::Canceled->value,
@@ -169,27 +465,118 @@ class InventorySyncService
                 ->where('status', MaintenanceStatus::InProgress->value)
                 ->exists();
 
-            if (! $hasOtherActiveMaintenance && $item->condition === InventoryCondition::Maintenance->value) {
-                $item->update([
-                    'condition' => InventoryCondition::Good->value,
-                ]);
-                $item->recordHistory(
-                    changeType: 'ticket_sync',
-                    oldState: $oldState,
-                    notes: 'Tiket dibatalkan. Kondisi aset dikembalikan ke Normal.',
-                    userId: $performerId
-                );
+            if (! $hasOtherActiveMaintenance) {
+                $updates = [];
+                if ($item->condition === InventoryCondition::Maintenance->value) {
+                    $updates['condition'] = InventoryCondition::Good->value;
+                }
+                if ($item->status === InventoryStatus::Maintenance->value) {
+                    $updates['status'] = $this->resolveRestoredStatus($item, $pivotRow?->previous_status);
+                }
+
+                if ($updates !== []) {
+                    $item->update($updates);
+                    $item->recordHistory(
+                        changeType: 'ticket_sync',
+                        oldState: $oldState,
+                        notes: 'Tiket dibatalkan. Kondisi dan status aset dikembalikan ke kondisi sebelumnya.',
+                        userId: $performerId
+                    );
+                }
             }
         }
+
+        return null;
+    }
+
+    private function resolveRestoredStatus(InventoryItem $item, ?string $previousStatus): string
+    {
+        $nonOperational = [
+            InventoryStatus::Maintenance->value,
+            InventoryStatus::Retired->value,
+            InventoryStatus::NeedsProcurement->value,
+        ];
+
+        if ($previousStatus !== null && ! in_array($previousStatus, $nonOperational, true) && InventoryStatus::tryFrom($previousStatus) !== null) {
+            return $previousStatus;
+        }
+
+        $hasPhysicalLocation = $item->building_id !== null
+            || $item->campus_location_id !== null
+            || ($item->location_detail !== null && trim($item->location_detail) !== '');
+
+        return $hasPhysicalLocation ? InventoryStatus::InUse->value : InventoryStatus::Active->value;
+    }
+
+    private function upsertTerminalMaintenance(
+        ?InventoryMaintenance $maintenance,
+        Ticket $ticket,
+        InventoryItem $item,
+        MaintenanceStatus $status,
+        InventoryCondition $resultCondition,
+        ?int $performerId,
+        ?string $actionNotes,
+        Carbon $now
+    ): void {
+        if (! $maintenance) {
+            InventoryMaintenance::create([
+                'maintenance_code' => InventoryMaintenance::generateMaintenanceCode(),
+                'inventory_item_id' => $item->id,
+                'ticket_id' => $ticket->id,
+                'type' => 'corrective',
+                'status' => $status->value,
+                'result_condition' => $resultCondition->value,
+                'performed_by' => $performerId,
+                'title' => "Perbaikan Tiket #{$ticket->ticket_number}: {$ticket->title}",
+                'action_notes' => $actionNotes,
+                'started_at' => $ticket->created_at ?? $now,
+                'completed_at' => $now,
+            ]);
+
+            return;
+        }
+
+        $maintenance->update([
+            'inventory_item_id' => $item->id,
+            'status' => $status->value,
+            'result_condition' => $resultCondition->value,
+            'performed_by' => $performerId,
+            'action_notes' => $actionNotes ?? $maintenance->action_notes,
+            'completed_at' => $now,
+        ]);
+    }
+
+    private function updatePivotResolution(
+        int $ticketId,
+        int $itemId,
+        string $action,
+        ?int $replacementId,
+        ?string $note,
+        Carbon $now
+    ): void {
+        DB::table('ticket_inventory_item')
+            ->where('ticket_id', $ticketId)
+            ->where('inventory_item_id', $itemId)
+            ->update([
+                'resolution_action' => $action,
+                'replacement_inventory_item_id' => $replacementId,
+                'resolution_note' => $note,
+                'updated_at' => $now,
+            ]);
     }
 
     /**
-     * Cancel in-progress maintenances and restore condition for assets detached from a ticket.
+     * Cancel in-progress maintenances and restore condition/status for assets detached from a ticket.
      *
      * @param  list<int>  $detachedItemIds
+     * @param  array<int, ?string>  $previousStatusesByItemId
      */
-    public function detachAssetsFromTicket(Ticket $ticket, array $detachedItemIds, ?User $actor = null): void
-    {
+    public function detachAssetsFromTicket(
+        Ticket $ticket,
+        array $detachedItemIds,
+        ?User $actor = null,
+        array $previousStatusesByItemId = []
+    ): void {
         if ($detachedItemIds === []) {
             return;
         }
@@ -222,16 +609,24 @@ class InventorySyncService
                 ->where('status', MaintenanceStatus::InProgress->value)
                 ->exists();
 
-            if (! $hasOtherActiveMaintenance && $item->condition === InventoryCondition::Maintenance->value) {
-                $item->update([
-                    'condition' => InventoryCondition::Good->value,
-                ]);
-                $item->recordHistory(
-                    changeType: 'ticket_sync',
-                    oldState: $oldState,
-                    notes: "Tautan tiket #{$ticket->ticket_number} dilepas. Kondisi aset dikembalikan ke Normal.",
-                    userId: $actorId
-                );
+            if (! $hasOtherActiveMaintenance) {
+                $updates = [];
+                if ($item->condition === InventoryCondition::Maintenance->value) {
+                    $updates['condition'] = InventoryCondition::Good->value;
+                }
+                if ($item->status === InventoryStatus::Maintenance->value) {
+                    $updates['status'] = $this->resolveRestoredStatus($item, $previousStatusesByItemId[$item->id] ?? null);
+                }
+
+                if ($updates !== []) {
+                    $item->update($updates);
+                    $item->recordHistory(
+                        changeType: 'ticket_sync',
+                        oldState: $oldState,
+                        notes: "Tautan tiket #{$ticket->ticket_number} dilepas. Kondisi & status aset dipulihkan.",
+                        userId: $actorId
+                    );
+                }
             }
         }
     }
