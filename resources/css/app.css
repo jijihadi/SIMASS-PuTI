@@ -143,6 +143,35 @@ details > summary::-webkit-details-marker {
     display: none;
 }
 
+.wa-chat-bg {
+    position: relative;
+    background-color: #efeae2;
+    background-image: url('/images/wa-bg-light.jpg');
+    background-size: 320px auto;
+    background-repeat: repeat;
+}
+
+html.dark .wa-chat-bg {
+    background-color: #0b141a;
+    background-image: none;
+}
+
+html.dark .wa-chat-bg::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background-image: url('/images/wa-bg-dark.png');
+    background-size: 320px auto;
+    background-repeat: repeat;
+    opacity: 0.12;
+    pointer-events: none;
+}
+
+html.dark .wa-chat-bg > * {
+    position: relative;
+    z-index: 1;
+}
+
 /* Respect user accessibility preference */
 @media (prefers-reduced-motion: reduce) {
     *,

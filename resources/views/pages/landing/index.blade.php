@@ -19,30 +19,23 @@
     <link
         href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Inter+Tight:wght@600;700;800&display=swap"
         rel="stylesheet">
-    <script>
-        (function() {
-            var stored = localStorage.getItem('theme');
-            var shouldUseDark = stored === 'dark';
-            if (shouldUseDark) {
-                document.documentElement.classList.add('dark');
-            } else {
-                document.documentElement.classList.remove('dark');
-            }
-            document.documentElement.style.colorScheme = shouldUseDark ? 'dark' : 'light';
-        })();
-    </script>
+    @include('helpers.darkmode')
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    @vite(['resources/css/app.css', 'resources/js/app.js', 'resources/js/landing.js'])
     <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
-    @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
 
 @php
     $waUrl = (string) ($snapshot['wa_url'] ?? '');
+    $generalWaHref = $snapshot['wa_general_href'] ?? null;
+    $waDisplayLabel = 'Hotline PuTI Surabaya';
+
     $serviceHours = $snapshot['service_hours'] ?? [];
     $isOpen = (bool) ($serviceHours['is_open'] ?? false);
     $hoursLabel = (string) ($serviceHours['hours_label'] ?? 'Senin s.d. Jumat, 08:00-16:00 WIB');
     $locationLabel = (string) ($serviceHours['location'] ?? 'Direktorat PuTI, Telkom University Surabaya');
     $openHour = (string) ($serviceHours['open'] ?? '08:00');
+
     $overall = $snapshot['overall'] ?? [
         'status' => 'operational',
         'code' => 'ok',
@@ -55,35 +48,40 @@
     $activeAdvisories = $snapshot['active_advisories'] ?? [];
     $slaRate = $snapshot['sla_summary']['compliance_rate'] ?? null;
     $firstService = $servicesList[0] ?? null;
+    $defaultPreviewMessage = $firstService['wa_message'] ?? 'Halo PuTI, saya ingin melaporkan kendala IT.';
 
-    $buildWaHref = static function (?array $svc = null) use ($waUrl): ?string {
-        if ($waUrl === '') {
-            return null;
-        }
+    $navItems = [
+        ['href' => '#katalog', 'label' => 'Katalog'],
+        ['href' => '#alur', 'label' => 'Cara Lapor'],
+        ['href' => '#laporan', 'label' => 'Laporan Jaringan'],
+        ['href' => '#faq', 'label' => 'FAQ'],
+    ];
 
-        if ($svc === null) {
-            return $waUrl;
-        }
+    $quickChips = [
+        ['term' => 'wifi', 'label' => 'Wi-Fi tidak tersambung'],
+        ['term' => 'sandi', 'label' => 'Lupa kata sandi SSO'],
+        ['term' => 'lan', 'label' => 'Port LAN mati'],
+        ['term' => 'kelas', 'label' => 'Proyektor kelas'],
+    ];
 
-        $body = implode("\n", [
-            'Halo PuTI, saya ingin melaporkan kendala.',
-            '',
-            'Layanan: ' . $svc['title'],
-            'Nama: [nama lengkap]',
-            'NIM / NIP: [nomor]',
-            'Lokasi: [' . $svc['locationHint'] . ']',
-            'Keterangan: [apa yang terjadi]',
-            '',
-            'Dikirim dari katalog layanan PuTI',
-        ]);
-
-        $sep = str_contains($waUrl, '?') ? '&' : '?';
-
-        return $waUrl . $sep . 'text=' . rawurlencode($body);
-    };
-
-    $generalWaHref = $buildWaHref(null);
-    $waDisplayLabel = $waUrl !== '' ? preg_replace('#^https?://#', '', $waUrl) : 'Belum dikonfigurasi';
+    $reportSteps = [
+        [
+            'num' => '1',
+            'title' => 'Pilih layanan',
+            'desc' => 'WhatsApp terbuka dengan template pesan yang sudah terisi.',
+        ],
+        [
+            'num' => '2',
+            'title' => 'Lengkapi dan kirim',
+            'desc' => 'Isi nama, lokasi, dan keterangan singkat. Sertakan tangkapan layar bila ada.',
+        ],
+        [
+            'num' => '3',
+            'title' => 'Tim PuTI akan menindaklanjuti laporan Anda',
+            'desc' =>
+                'Tim PuTI akan menindaklanjuti laporan Anda dan mengabari perkembangan selanjutnya melalui chat yang sama.',
+        ],
+    ];
 @endphp
 
 <body
@@ -134,16 +132,10 @@
 
             <nav class="hidden lg:flex flex-wrap items-center gap-1 ml-auto text-sm font-medium"
                 aria-label="Navigasi utama">
-                <a href="#katalog"
-                    class="px-3.5 min-h-[44px] inline-flex items-center rounded-full hover:bg-white dark:hover:bg-zinc-900 transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-900 dark:focus-visible:outline-zinc-100">Katalog</a>
-                <a href="#alur"
-                    class="px-3.5 min-h-[44px] inline-flex items-center rounded-full hover:bg-white dark:hover:bg-zinc-900 transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-900 dark:focus-visible:outline-zinc-100">Cara
-                    Lapor</a>
-                <a href="#laporan"
-                    class="px-3.5 min-h-[44px] inline-flex items-center rounded-full hover:bg-white dark:hover:bg-zinc-900 transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-900 dark:focus-visible:outline-zinc-100">Laporan
-                    Jaringan</a>
-                <a href="#faq"
-                    class="px-3.5 min-h-[44px] inline-flex items-center rounded-full hover:bg-white dark:hover:bg-zinc-900 transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-900 dark:focus-visible:outline-zinc-100">FAQ</a>
+                @foreach ($navItems as $item)
+                    <a href="{{ $item['href'] }}"
+                        class="px-3.5 min-h-[44px] inline-flex items-center rounded-full hover:bg-white dark:hover:bg-zinc-900 transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-900 dark:focus-visible:outline-zinc-100">{{ $item['label'] }}</a>
+                @endforeach
             </nav>
 
             <div class="flex items-center gap-2 ml-auto lg:ml-0">
@@ -160,20 +152,14 @@
                     <i x-show="mobileMenuOpen" x-cloak data-lucide="x" class="w-[18px] h-[18px]" aria-hidden="true"></i>
                 </button>
 
-                <a class="hidden sm:inline-flex items-center justify-center gap-2 h-11 px-[18px] rounded-full bg-green-600 dark:bg-green-400 text-zinc-50 dark:text-zinc-950 font-semibold text-sm transition duration-150 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-900 dark:focus-visible:outline-zinc-100 {{ $generalWaHref ? '' : 'opacity-55 cursor-not-allowed' }}"
-                    href="{{ $generalWaHref ?? '#wa-unconfigured' }}"
-                    @if ($generalWaHref) target="_blank" rel="noopener noreferrer" @else aria-disabled="true" tabindex="-1" title="Nomor WhatsApp belum dikonfigurasi" @endif
-                    :href="waLink(null) || '#wa-unconfigured'" :target="waLink(null) ? '_blank' : null"
-                    :rel="waLink(null) ? 'noopener noreferrer' : null" :aria-disabled="waLink(null) ? null : 'true'"
-                    :tabindex="waLink(null) ? null : '-1'"
-                    :title="waLink(null) ? 'Chat Admin PuTI lewat WhatsApp' : 'Nomor WhatsApp belum dikonfigurasi'"
-                    :class="{ 'opacity-55 cursor-not-allowed': !waLink(null) }"
-                    @click="if (!waLink(null)) $event.preventDefault()" aria-label="Chat Admin PuTI lewat WhatsApp">
+                <x-landing.wa-link :href="$generalWaHref" alpine-href="waLink(null)"
+                    aria-label="Chat Admin PuTI lewat WhatsApp"
+                    class="hidden sm:inline-flex items-center justify-center gap-2 h-11 px-[18px] rounded-full bg-green-600 dark:bg-green-400 text-zinc-50 dark:text-zinc-950 font-semibold text-sm transition duration-150 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-900 dark:focus-visible:outline-zinc-100">
                     <i data-lucide="message-circle" class="w-4 h-4" aria-hidden="true"></i>
                     <span x-text="waLink(null) ? 'Chat Admin PuTI' : 'Nomor WhatsApp belum dikonfigurasi'">
                         {{ $generalWaHref ? 'Chat Admin PuTI' : 'Nomor WhatsApp belum dikonfigurasi' }}
                     </span>
-                </a>
+                </x-landing.wa-link>
             </div>
         </div>
 
@@ -183,16 +169,10 @@
             x-transition:leave-end="opacity-0 scale-[0.97]"
             class="lg:hidden bg-white dark:bg-zinc-900 border-b border-zinc-200 dark:border-zinc-800 px-6 py-3"
             aria-label="Menu navigasi seluler">
-            <a href="#katalog" @click="mobileMenuOpen = false"
-                class="flex items-center min-h-[44px] text-[15px] font-medium border-b border-zinc-200 dark:border-zinc-800">Katalog</a>
-            <a href="#alur" @click="mobileMenuOpen = false"
-                class="flex items-center min-h-[44px] text-[15px] font-medium border-b border-zinc-200 dark:border-zinc-800">Cara
-                Lapor</a>
-            <a href="#laporan" @click="mobileMenuOpen = false"
-                class="flex items-center min-h-[44px] text-[15px] font-medium border-b border-zinc-200 dark:border-zinc-800">Laporan
-                Jaringan</a>
-            <a href="#faq" @click="mobileMenuOpen = false"
-                class="flex items-center min-h-[44px] text-[15px] font-medium">FAQ</a>
+            @foreach ($navItems as $item)
+                <a href="{{ $item['href'] }}" @click="mobileMenuOpen = false"
+                    class="flex items-center min-h-[44px] text-[15px] font-medium {{ !$loop->last ? 'border-b border-zinc-200 dark:border-zinc-800' : '' }}">{{ $item['label'] }}</a>
+            @endforeach
         </div>
     </header>
 
@@ -205,7 +185,7 @@
                     Ada kendala IT?<br>Lapor lewat Hotline.
                 </h1>
                 <p class="m-0 max-w-[540px] text-[17px] text-zinc-700 dark:text-zinc-300">
-                    Pilih layanan di bawah. Pesan WhatsApp terisi otomatis, lalu Anda cukup isi lokasi dan kirim.
+                    Pilih layanan di bawah. Lengkapi data laporan lalu kirim.
                 </p>
 
                 <form
@@ -223,18 +203,10 @@
 
                 <div class="flex flex-wrap gap-2 items-center text-[13px]">
                     <span class="text-zinc-600 dark:text-zinc-400">Paling sering:</span>
-                    <a href="#katalog" @click="quickSearch('wifi')"
-                        class="min-h-[36px] px-3 py-1.5 rounded-full bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 hover:border-zinc-900 dark:hover:border-zinc-100 inline-flex items-center transition-colors duration-150">Wi-Fi
-                        tidak tersambung</a>
-                    <a href="#katalog" @click="quickSearch('sandi')"
-                        class="min-h-[36px] px-3 py-1.5 rounded-full bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 hover:border-zinc-900 dark:hover:border-zinc-100 inline-flex items-center transition-colors duration-150">Lupa
-                        kata sandi SSO</a>
-                    <a href="#katalog" @click="quickSearch('lan')"
-                        class="min-h-[36px] px-3 py-1.5 rounded-full bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 hover:border-zinc-900 dark:hover:border-zinc-100 inline-flex items-center transition-colors duration-150">Port
-                        LAN mati</a>
-                    <a href="#katalog" @click="quickSearch('kelas')"
-                        class="min-h-[36px] px-3 py-1.5 rounded-full bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 hover:border-zinc-900 dark:hover:border-zinc-100 inline-flex items-center transition-colors duration-150">Proyektor
-                        kelas</a>
+                    @foreach ($quickChips as $chip)
+                        <a href="#katalog" @click="quickSearch(@js($chip['term']))"
+                            class="min-h-[36px] px-3 py-1.5 rounded-full bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 hover:border-zinc-900 dark:hover:border-zinc-100 inline-flex items-center transition-colors duration-150">{{ $chip['label'] }}</a>
+                    @endforeach
                 </div>
             </div>
 
@@ -254,7 +226,7 @@
                     <span class="text-xs font-semibold px-2.5 py-1 rounded-full inline-flex items-center"
                         :class="badgeClass(snapshot.overall.code)">
                         <span x-text="statusText(snapshot.overall.code)">
-                            {{ $overallCode === 'down' ? 'Gangguan' : ($overallCode === 'warn' ? 'Gangguan ringan' : 'Operasional') }}
+                            {{ $overallCode === 'down' ? 'Gangguan' : ($overallCode === 'warn' ? 'Gangguan Ringan' : 'Beroperasi Baik') }}
                         </span>
                     </span>
                 </div>
@@ -264,37 +236,26 @@
                     {{ $overallCode === 'down' ? 'Gangguan jaringan terdeteksi' : ($overallCode === 'warn' ? 'Sebagian jaringan melambat' : 'Semua layanan berjalan normal') }}
                 </h2>
 
-
-                @if (count($activeAdvisories) > 0)
-                    <div class="bg-telkom-50 dark:bg-telkom-950/40 border border-telkom-600/25 rounded-[14px] px-3.5 py-3 text-xs text-zinc-900 dark:text-zinc-100"
-                        x-show="snapshot.active_advisories.length > 0">
-                        <div class="font-semibold mb-1.5 text-telkom-700 dark:text-telkom-300">Gangguan tercatat saat
-                            ini:</div>
-                        <template x-for="adv in snapshot.active_advisories.slice(0, 3)" :key="adv.id">
-                            <div class="mt-1 leading-snug">
-                                <span class="font-semibold" x-text="adv.area"></span>,
-                                <span class="text-zinc-600 dark:text-zinc-400" x-text="adv.public_status"></span>
-                            </div>
-                        </template>
+                <div class="bg-telkom-50 dark:bg-telkom-950/40 border border-telkom-600/25 rounded-[14px] px-3.5 py-3 text-xs text-zinc-900 dark:text-zinc-100"
+                    x-show="snapshot.active_advisories.length > 0" @if (count($activeAdvisories) === 0)
+                    x-cloak
+                    @endif>
+                    <div class="font-semibold mb-1.5 text-telkom-700 dark:text-telkom-300">Gangguan tercatat saat ini:
+                    </div>
+                    <template x-for="adv in snapshot.active_advisories.slice(0, 3)" :key="adv.id">
+                        <div class="mt-1 leading-snug">
+                            <span class="font-semibold" x-text="adv.area"></span>,
+                            <span class="text-zinc-600 dark:text-zinc-400" x-text="adv.public_status"></span>
+                        </div>
+                    </template>
+                    @if (count($activeAdvisories) > 0)
                         <noscript>
                             @foreach (array_slice($activeAdvisories, 0, 3) as $adv)
                                 <div>{{ $adv['area'] }}, {{ $adv['public_status'] }}</div>
                             @endforeach
                         </noscript>
-                    </div>
-                @else
-                    <div class="bg-telkom-50 dark:bg-telkom-950/40 border border-telkom-600/25 rounded-[14px] px-3.5 py-3 text-xs text-zinc-900 dark:text-zinc-100"
-                        x-show="snapshot.active_advisories.length > 0" x-cloak>
-                        <div class="font-semibold mb-1.5 text-telkom-700 dark:text-telkom-300">Gangguan tercatat saat
-                            ini:</div>
-                        <template x-for="adv in snapshot.active_advisories.slice(0, 3)" :key="adv.id">
-                            <div class="mt-1 leading-snug">
-                                <span class="font-semibold" x-text="adv.area"></span>,
-                                <span class="text-zinc-600 dark:text-zinc-400" x-text="adv.public_status"></span>
-                            </div>
-                        </template>
-                    </div>
-                @endif
+                    @endif
+                </div>
 
                 <div class="flex gap-3">
                     <div
@@ -366,7 +327,7 @@
                 <div class="grid grid-cols-[repeat(auto-fill,minmax(300px,1fr))] gap-4">
                     @foreach ($servicesList as $svc)
                         @php
-                            $svcHref = $buildWaHref($svc);
+                            $svcHref = $svc['wa_href'] ?? null;
                             $svcStatus = (string) ($svc['status'] ?? 'ok');
                             $svcSlaText =
                                 ($svc['slaHours'] ?? null) !== null
@@ -404,14 +365,12 @@
                                 class="mt-auto flex items-center justify-between gap-2.5 border-t border-zinc-200 dark:border-zinc-800 pt-3.5">
                                 <span class="text-xs font-medium text-zinc-600 dark:text-zinc-400"
                                     x-text="serviceStatusLabel(serviceStatus(@js($svc['id']), @js($svcStatus)))">{{ $svcStatusLabel }}</span>
-                                <a class="min-h-[44px] px-3.5 rounded-xl bg-green-600 dark:bg-green-400 text-zinc-50 dark:text-zinc-950 text-[13px] font-semibold inline-flex items-center gap-[7px] transition duration-150 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-900 dark:focus-visible:outline-zinc-100 {{ $svcHref ? '' : 'opacity-55 cursor-not-allowed' }}"
-                                    href="{{ $svcHref ?? '#wa-unconfigured' }}"
-                                    @if ($svcHref) target="_blank" rel="noopener noreferrer" @else aria-disabled="true" tabindex="-1" title="Nomor WhatsApp belum dikonfigurasi" @endif
-                                    @click="if (!waLinkById(@js($svc['id']))) $event.preventDefault()"
-                                    aria-label="Chat admin PuTI tentang {{ $svc['title'] }}">
+                                <x-landing.wa-link :href="$svcHref" :alpine-href="'waLinkById(' . \Illuminate\Support\Js::from($svc['id']) . ')'"
+                                    aria-label="Chat admin PuTI tentang {{ $svc['title'] }}"
+                                    class="min-h-[44px] px-3.5 rounded-xl bg-green-600 dark:bg-green-400 text-zinc-50 dark:text-zinc-950 text-[13px] font-semibold inline-flex items-center gap-[7px] transition duration-150 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-900 dark:focus-visible:outline-zinc-100">
                                     <i data-lucide="message-circle" class="w-[15px] h-[15px]" aria-hidden="true"></i>
                                     <span>{{ $svcHref ? 'Chat admin' : 'Belum aktif' }}</span>
-                                </a>
+                                </x-landing.wa-link>
                             </footer>
                         </article>
                     @endforeach
@@ -449,18 +408,16 @@
 
                 <p x-show="filteredCount() === 0" x-cloak class="mt-5 mb-0 text-zinc-600 dark:text-zinc-400">
                     Tidak ada layanan yang cocok dengan pencarian Anda.
-                    <a href="{{ $generalWaHref ?? '#wa-unconfigured' }}"
-                        @if ($generalWaHref) target="_blank" rel="noopener noreferrer" @else aria-disabled="true" tabindex="-1" title="Nomor WhatsApp belum dikonfigurasi" @endif
-                        @click="if (!waLink(null)) $event.preventDefault()" class="font-semibold underline"
-                        aria-label="Chat admin PuTI tanpa template">Chat admin langsung</a>
+                    <x-landing.wa-link :href="$generalWaHref" alpine-href="waLink(null)"
+                        aria-label="Chat admin PuTI tanpa template" class="font-semibold underline">Chat admin
+                        langsung</x-landing.wa-link>
                 </p>
 
                 <p x-show="filteredCount() > 0" class="mt-5 mb-0 text-[13px] text-zinc-600 dark:text-zinc-400">
                     Layanan tidak ada di daftar?
-                    <a href="{{ $generalWaHref ?? '#wa-unconfigured' }}"
-                        @if ($generalWaHref) target="_blank" rel="noopener noreferrer" @else aria-disabled="true" tabindex="-1" title="Nomor WhatsApp belum dikonfigurasi" @endif
-                        @click="if (!waLink(null)) $event.preventDefault()" class="font-semibold underline"
-                        aria-label="Chat admin PuTI tanpa template">Chat admin langsung</a>
+                    <x-landing.wa-link :href="$generalWaHref" alpine-href="waLink(null)"
+                        aria-label="Chat admin PuTI tanpa template" class="font-semibold underline">Chat admin
+                        langsung</x-landing.wa-link>
                 </p>
             </div>
         </section>
@@ -471,53 +428,19 @@
                 Cara melapor</h2>
             <div class="grid grid-cols-1 lg:grid-cols-2 gap-5 items-stretch">
                 <div class="flex flex-col gap-3">
-                    <div
-                        class="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-[20px] p-5 flex gap-3.5">
-                        <b
-                            class="font-display text-[30px] font-extrabold text-telkom-600 dark:text-telkom-400 leading-none">1</b>
-                        <span>
-                            <b class="block mb-0.5">Pilih layanan</b>
-                            <span class="text-sm text-zinc-700 dark:text-zinc-300">WhatsApp terbuka dengan template
-                                pesan yang sudah terisi.</span>
-                        </span>
-                    </div>
-                    <div
-                        class="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-[20px] p-5 flex gap-3.5">
-                        <b
-                            class="font-display text-[30px] font-extrabold text-telkom-600 dark:text-telkom-400 leading-none">2</b>
-                        <span>
-                            <b class="block mb-0.5">Lengkapi dan kirim</b>
-                            <span class="text-sm text-zinc-700 dark:text-zinc-300">Isi nama, lokasi, dan keterangan
-                                singkat. Sertakan tangkapan layar bila ada.</span>
-                        </span>
-                    </div>
-                    <div
-                        class="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-[20px] p-5 flex gap-3.5">
-                        <b
-                            class="font-display text-[30px] font-extrabold text-telkom-600 dark:text-telkom-400 leading-none">3</b>
-                        <span>
-                            <b class="block mb-0.5">Ditangani teknisi</b>
-                            <span class="text-sm text-zinc-700 dark:text-zinc-300">Teknisi membalas perkembangan dan
-                                konfirmasi selesai di chat yang sama.</span>
-                        </span>
-                    </div>
+                    @foreach ($reportSteps as $step)
+                        <div
+                            class="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-[20px] p-5 flex gap-3.5">
+                            <b
+                                class="font-display text-[30px] font-extrabold text-telkom-600 dark:text-telkom-400 leading-none">{{ $step['num'] }}</b>
+                            <span>
+                                <b class="block mb-0.5">{{ $step['title'] }}</b>
+                                <span class="text-sm text-zinc-700 dark:text-zinc-300">{{ $step['desc'] }}</span>
+                            </span>
+                        </div>
+                    @endforeach
                 </div>
 
-                @php
-                    $defaultPreviewMessage = $firstService
-                        ? implode("\n", [
-                            'Halo PuTI, saya ingin melaporkan kendala.',
-                            '',
-                            'Layanan: ' . $firstService['title'],
-                            'Nama: [nama lengkap]',
-                            'NIM / NIP: [nomor]',
-                            'Lokasi: [' . $firstService['locationHint'] . ']',
-                            'Keterangan: [apa yang terjadi]',
-                            '',
-                            'Dikirim dari katalog layanan PuTI',
-                        ])
-                        : 'Halo PuTI, saya ingin melaporkan kendala IT.';
-                @endphp
                 <div
                     class="bg-zinc-100 dark:bg-[#0f1113] border border-zinc-200 dark:border-zinc-800 rounded-3xl overflow-hidden flex flex-col">
                     <div
@@ -545,7 +468,7 @@
                         </button>
                     </div>
 
-                    <div class="p-4 flex flex-col gap-3 flex-1 bg-zinc-100/80 dark:bg-[#121417]">
+                    <div class="wa-chat-bg p-4 flex flex-col gap-3 flex-1">
                         <div class="flex items-start gap-2 max-w-[85%]">
                             <span
                                 class="w-7 h-7 rounded-full bg-telkom-600 text-white text-xs font-bold flex items-center justify-center shrink-0 mt-0.5"
@@ -557,15 +480,15 @@
                                         PuTI</span>
                                     <span class="text-[11px] text-zinc-500 dark:text-zinc-400">08:00</span>
                                 </div>
-                                <p class="m-0 leading-snug">Lengkapi chat di bawah dengan laporan anda, lalu kirim.</p>
+                                <p class="m-0 leading-snug">Isi bagian dalam kurung siku di bawah, lalu kirim.</p>
                             </div>
                         </div>
 
                         <div class="flex justify-end">
                             <div
                                 class="max-w-[92%] bg-[#dcf8c6] dark:bg-[#005c4b] text-zinc-900 dark:text-zinc-100 border border-emerald-600/20 dark:border-emerald-400/15 rounded-2xl rounded-br-sm px-4 py-3 text-[13px] leading-relaxed">
-                                <div class="whitespace-pre-line select-all cursor-text"
-                                    x-text="formatMessage(previewService)">{{ $defaultPreviewMessage }}</div>
+                                <div class="whitespace-pre-line select-all cursor-text" x-text="previewMessage()">
+                                    {{ $defaultPreviewMessage }}</div>
                                 <div
                                     class="mt-2 flex items-center justify-end gap-1 text-[11px] text-zinc-600 dark:text-emerald-200/80">
                                     <span>08:01</span>
@@ -576,9 +499,9 @@
                     </div>
 
                     <div
-                        class="bg-white dark:bg-zinc-900 border-t border-zinc-200 dark:border-zinc-800 px-3.5 py-2.5 flex items-center justify-between gap-2">
+                        class="bg-white dark:bg-zinc-900 border-t border-zinc-200 dark:border-zinc-800 px-3.5 py-4.5 flex items-center justify-between gap-2">
                         <span class="text-xs text-zinc-500 dark:text-zinc-400 truncate">
-                            Salin pesan lalu kirim lewat WhatsApp
+                            Salin pesan dan kirim langsung lewat WhatsApp
                         </span>
                     </div>
                 </div>
@@ -680,25 +603,16 @@
             <div class="flex-[1_1_280px]">
                 <b class="block font-display text-[22px] text-white">PuTI Surabaya</b>
                 <span class="text-[13px]">Direktorat Pusat Teknologi Informasi, Telkom University Surabaya</span>
-                <div class="mt-3 text-xs">
-                    @auth
-                        <a href="{{ route('portal') }}"
-                            class="text-zinc-400 underline hover:text-zinc-200 transition-colors">Buka Portal Staf</a>
-                    @else
-                        <a href="{{ route('login') }}"
-                            class="text-zinc-400 underline hover:text-zinc-200 transition-colors">Portal Staf</a>
-                    @endauth
-                </div>
             </div>
-            <div class="flex-[1_1_220px] text-sm">
-                <div class="text-xs text-zinc-400">Hotline WhatsApp resmi</div>
+            <div class="flex-[1_1_220px] text-sm ">
+                <div class="text-xs text-zinc-400 mb-2">Hotline WhatsApp resmi</div>
                 @if ($generalWaHref)
                     <a href="{{ $generalWaHref }}" target="_blank" rel="noopener noreferrer"
                         class="text-white font-bold underline">{{ $waDisplayLabel }}</a>
                 @else
                     <b class="text-white">Belum dikonfigurasi</b>
                 @endif
-                <div class="text-xs text-zinc-400 mt-1">Satu-satunya kanal pengajuan</div>
+                <div class="text-xs text-zinc-400 mt-2">Satu-satunya kanal pengajuan</div>
             </div>
             <div class="flex-[1_1_180px] text-sm">
                 <div class="text-xs text-zinc-400">Jam layanan</div>
@@ -713,544 +627,14 @@
 
     <div
         class="block sm:hidden fixed inset-x-0 bottom-0 px-4 pt-2.5 pb-[18px] bg-[#f8f8f8] dark:bg-zinc-950 border-t border-zinc-200 dark:border-zinc-800 z-40">
-        <a class="h-[52px] rounded-2xl bg-telkom-600 hover:bg-telkom-700 text-white font-semibold text-[15px] flex items-center justify-center gap-2 transition duration-150 active:scale-[0.98] {{ $generalWaHref ? '' : 'opacity-55 cursor-not-allowed' }}"
-            href="{{ $generalWaHref ?? '#wa-unconfigured' }}"
-            @if ($generalWaHref) target="_blank" rel="noopener noreferrer" @else aria-disabled="true" tabindex="-1" title="Nomor WhatsApp belum dikonfigurasi" @endif
-            :href="waLink(null) || '#wa-unconfigured'" :target="waLink(null) ? '_blank' : null"
-            :rel="waLink(null) ? 'noopener noreferrer' : null" :aria-disabled="waLink(null) ? null : 'true'"
-            :tabindex="waLink(null) ? null : '-1'"
-            :title="waLink(null) ? 'Chat Admin PuTI lewat WhatsApp' : 'Nomor WhatsApp belum dikonfigurasi'"
-            :class="{ 'opacity-55 cursor-not-allowed': !waLink(null) }"
-            @click="if (!waLink(null)) $event.preventDefault()" aria-label="Chat Admin PuTI lewat WhatsApp">
+        <x-landing.wa-link :href="$generalWaHref" alpine-href="waLink(null)" aria-label="Chat Admin PuTI lewat WhatsApp"
+            class="h-[52px] rounded-2xl bg-green-600 hover:bg-green-700 text-white font-semibold text-[15px] flex items-center justify-center gap-2 transition duration-150 active:scale-[0.98]">
             <i data-lucide="message-circle" class="w-[18px] h-[18px] text-white" aria-hidden="true"></i>
             <span x-text="waLink(null) ? 'Chat Admin PuTI' : 'Nomor WhatsApp belum dikonfigurasi'">
                 {{ $generalWaHref ? 'Chat Admin PuTI' : 'Nomor WhatsApp belum dikonfigurasi' }}
             </span>
-        </a>
+        </x-landing.wa-link>
     </div>
-
-    <script>
-        function putiKatalogApp(initialSnapshot, snapshotUrl) {
-            return {
-                snapshot: initialSnapshot,
-                snapshotUrl: snapshotUrl,
-                activeCategory: 'all',
-                searchQuery: '',
-                page: 1,
-                copiedPreview: false,
-                mobileMenuOpen: false,
-                isDark: document.documentElement.classList.contains('dark'),
-                isMobile: window.innerWidth < 640,
-                isCompactPagination: window.innerWidth < 768,
-                heroChart: null,
-                trendChart: null,
-                previewService: (initialSnapshot.services && initialSnapshot.services.length > 0) ?
-                    initialSnapshot.services[0] : null,
-
-                get perPage() {
-                    return this.isCompactPagination ? 3 : 6;
-                },
-
-                get daily30() {
-                    const days = (this.snapshot.timeline_90_days && this.snapshot.timeline_90_days.days) || [];
-                    return days.slice(-30);
-                },
-
-                avgUptime30() {
-                    const days = this.daily30;
-                    if (!days.length) return '100';
-                    const sum = days.reduce((acc, d) => acc + (typeof d.uptime_pct === 'number' ? d.uptime_pct : 100), 0);
-                    return (sum / days.length).toFixed(2).replace(/\.00$/, '');
-                },
-
-                init() {
-                    const syncViewport = () => {
-                        this.isMobile = window.innerWidth < 640;
-                        this.isCompactPagination = window.innerWidth < 768;
-                        if (this.page > this.totalPages()) {
-                            this.page = this.totalPages();
-                        }
-                    };
-                    window.addEventListener('resize', syncViewport);
-
-                    window.addEventListener('public-network-status-updated', () => {
-                        this.refreshSnapshot();
-                    });
-
-                    this.$watch('activeCategory', () => {
-                        this.page = 1;
-                    });
-                    this.$watch('searchQuery', () => {
-                        this.page = 1;
-                    });
-
-                    setInterval(() => {
-                        if (!document.hidden) {
-                            this.refreshSnapshot();
-                        }
-                    }, 60000);
-
-                    this.$nextTick(() => {
-                        if (window.lucide && typeof window.lucide.createIcons === 'function') {
-                            window.lucide.createIcons();
-                        }
-                        this.renderCharts();
-                    });
-                },
-
-                chartPalette() {
-                    return this.isDark ? {
-                        accent: '#cf343b',
-                        accentFill: 'rgba(207, 52, 59, 0.22)',
-                        barFill: 'rgba(161, 161, 170, 0.35)',
-                        grid: 'rgba(255, 255, 255, 0.08)',
-                        tick: '#a1a1aa',
-                        tooltipBg: '#18181b',
-                        tooltipText: '#f4f4f5',
-                    } : {
-                        accent: '#b6252a',
-                        accentFill: 'rgba(182, 37, 42, 0.14)',
-                        barFill: 'rgba(82, 82, 91, 0.28)',
-                        grid: 'rgba(24, 24, 27, 0.08)',
-                        tick: '#52525b',
-                        tooltipBg: '#18181b',
-                        tooltipText: '#f4f4f5',
-                    };
-                },
-
-                renderCharts() {
-                    if (typeof window.Chart === 'undefined') {
-                        return;
-                    }
-
-                    const days = this.daily30;
-                    const labels = days.map(d => d.label || d.date || '');
-                    const uptimes = days.map(d => (typeof d.uptime_pct === 'number' ? d.uptime_pct : 100));
-                    const incidents = days.map(d => Number(d.incident_count || 0));
-                    const p = this.chartPalette();
-
-                    const heroCanvas = document.getElementById('heroUptimeChart');
-                    if (heroCanvas) {
-                        if (this.heroChart) {
-                            this.heroChart.destroy();
-                        }
-                        this.heroChart = new window.Chart(heroCanvas.getContext('2d'), {
-                            type: 'line',
-                            data: {
-                                labels: labels,
-                                datasets: [{
-                                    label: 'Uptime (%)',
-                                    data: uptimes,
-                                    borderColor: p.accent,
-                                    backgroundColor: p.accentFill,
-                                    borderWidth: 2,
-                                    pointRadius: 0,
-                                    pointHoverRadius: 4,
-                                    fill: true,
-                                    tension: 0.3,
-                                }],
-                            },
-                            options: {
-                                responsive: true,
-                                maintainAspectRatio: false,
-                                animation: false,
-                                plugins: {
-                                    legend: {
-                                        display: false
-                                    },
-                                    tooltip: {
-                                        backgroundColor: p.tooltipBg,
-                                        titleColor: p.tooltipText,
-                                        bodyColor: p.tooltipText,
-                                        callbacks: {
-                                            label: (ctx) => 'Uptime: ' + ctx.parsed.y + '%',
-                                        },
-                                    },
-                                },
-                                scales: {
-                                    x: {
-                                        display: false
-                                    },
-                                    y: {
-                                        min: Math.max(0, Math.floor(Math.min(...uptimes, 95) - 2)),
-                                        max: 100,
-                                        ticks: {
-                                            color: p.tick,
-                                            font: {
-                                                size: 10
-                                            },
-                                            maxTicksLimit: 3,
-                                            callback: (v) => v + '%',
-                                        },
-                                        grid: {
-                                            color: p.grid
-                                        },
-                                        border: {
-                                            display: false
-                                        },
-                                    },
-                                },
-                            },
-                        });
-                    }
-
-                    const trendCanvas = document.getElementById('networkTrendChart');
-                    if (trendCanvas) {
-                        if (this.trendChart) {
-                            this.trendChart.destroy();
-                        }
-                        this.trendChart = new window.Chart(trendCanvas.getContext('2d'), {
-                            data: {
-                                labels: labels,
-                                datasets: [{
-                                        type: 'line',
-                                        label: 'Uptime (%)',
-                                        data: uptimes,
-                                        yAxisID: 'yUptime',
-                                        borderColor: p.accent,
-                                        backgroundColor: p.accentFill,
-                                        borderWidth: 2,
-                                        pointRadius: 1.5,
-                                        pointHoverRadius: 4,
-                                        fill: true,
-                                        tension: 0.25,
-                                    },
-                                    {
-                                        type: 'bar',
-                                        label: 'Insiden',
-                                        data: incidents,
-                                        yAxisID: 'yIncidents',
-                                        backgroundColor: p.barFill,
-                                        borderRadius: 4,
-                                        maxBarThickness: 14,
-                                    },
-                                ],
-                            },
-                            options: {
-                                responsive: true,
-                                maintainAspectRatio: false,
-                                animation: false,
-                                interaction: {
-                                    mode: 'index',
-                                    intersect: false
-                                },
-                                plugins: {
-                                    legend: {
-                                        display: true,
-                                        position: 'top',
-                                        align: 'end',
-                                        labels: {
-                                            color: p.tick,
-                                            boxWidth: 10,
-                                            boxHeight: 10,
-                                            font: {
-                                                size: 11
-                                            },
-                                        },
-                                    },
-                                    tooltip: {
-                                        backgroundColor: p.tooltipBg,
-                                        titleColor: p.tooltipText,
-                                        bodyColor: p.tooltipText,
-                                    },
-                                },
-                                scales: {
-                                    x: {
-                                        ticks: {
-                                            color: p.tick,
-                                            font: {
-                                                size: 10
-                                            },
-                                            maxTicksLimit: 6,
-                                        },
-                                        grid: {
-                                            display: false
-                                        },
-                                        border: {
-                                            display: false
-                                        },
-                                    },
-                                    yUptime: {
-                                        position: 'left',
-                                        min: Math.max(0, Math.floor(Math.min(...uptimes, 95) - 2)),
-                                        max: 100,
-                                        ticks: {
-                                            color: p.tick,
-                                            font: {
-                                                size: 10
-                                            },
-                                            callback: (v) => v + '%',
-                                        },
-                                        grid: {
-                                            color: p.grid
-                                        },
-                                        border: {
-                                            display: false
-                                        },
-                                    },
-                                    yIncidents: {
-                                        position: 'right',
-                                        beginAtZero: true,
-                                        suggestedMax: Math.max(3, ...incidents),
-                                        ticks: {
-                                            color: p.tick,
-                                            font: {
-                                                size: 10
-                                            },
-                                            stepSize: 1,
-                                        },
-                                        grid: {
-                                            display: false
-                                        },
-                                        border: {
-                                            display: false
-                                        },
-                                    },
-                                },
-                            },
-                        });
-                    }
-                },
-
-                async refreshSnapshot() {
-                    try {
-                        const res = await fetch(this.snapshotUrl, {
-                            headers: {
-                                'Accept': 'application/json'
-                            },
-                        });
-                        if (!res.ok) return;
-                        const payload = await res.json();
-                        if (payload && payload.success && payload.data) {
-                            this.snapshot = payload.data;
-                            this.$nextTick(() => this.renderCharts());
-                        }
-                    } catch (_) {
-                        // Keep existing snapshot on transient network errors.
-                    }
-                },
-
-                toggleTheme() {
-                    const root = document.documentElement;
-                    root.classList.add('theme-switching');
-                    this.isDark = !this.isDark;
-                    root.classList.toggle('dark', this.isDark);
-                    root.style.colorScheme = this.isDark ? 'dark' : 'light';
-                    localStorage.setItem('theme', this.isDark ? 'dark' : 'light');
-                    void root.offsetWidth;
-                    requestAnimationFrame(() => {
-                        root.classList.remove('theme-switching');
-                        this.renderCharts();
-                    });
-                },
-
-                formatMessage(svc) {
-                    if (!svc) {
-                        return 'Halo PuTI, saya ingin melaporkan kendala IT.';
-                    }
-                    return [
-                        'Halo PuTI, saya ingin melaporkan kendala.',
-                        '',
-                        'Layanan: ' + svc.title,
-                        'Nama: [nama lengkap]',
-                        'NIM / NIP: [nomor]',
-                        'Lokasi: [' + svc.locationHint + ']',
-                        'Keterangan: [apa yang terjadi]',
-                        '',
-                        'Dikirim dari katalog layanan PuTI',
-                    ].join('\n');
-                },
-
-                async copyPreviewMessage() {
-                    const text = this.formatMessage(this.previewService);
-                    try {
-                        if (navigator.clipboard && window.isSecureContext) {
-                            await navigator.clipboard.writeText(text);
-                        } else {
-                            const ta = document.createElement('textarea');
-                            ta.value = text;
-                            ta.setAttribute('readonly', '');
-                            ta.className = 'sr-only';
-                            document.body.appendChild(ta);
-                            ta.select();
-                            document.execCommand('copy');
-                            document.body.removeChild(ta);
-                        }
-                        this.copiedPreview = true;
-                        setTimeout(() => {
-                            this.copiedPreview = false;
-                        }, 2000);
-                    } catch (_) {
-                        // Ignore clipboard errors in restricted contexts.
-                    }
-                },
-
-                waLink(svc) {
-                    const base = (this.snapshot && this.snapshot.wa_url) ? String(this.snapshot.wa_url).trim() : '';
-                    if (!base) {
-                        return null;
-                    }
-                    if (!svc) {
-                        return base;
-                    }
-                    const sep = base.includes('?') ? '&' : '?';
-                    return base + sep + 'text=' + encodeURIComponent(this.formatMessage(svc));
-                },
-
-                findService(id) {
-                    const list = (this.snapshot && this.snapshot.services) || [];
-                    return list.find(s => String(s.id) === String(id)) || null;
-                },
-
-                selectPreview(id) {
-                    const found = this.findService(id);
-                    if (found) {
-                        this.previewService = found;
-                    }
-                },
-
-                waLinkById(id) {
-                    return this.waLink(this.findService(id));
-                },
-
-                serviceStatus(id, fallback) {
-                    const found = this.findService(id);
-                    return found && found.status ? found.status : fallback;
-                },
-
-                serviceStatusLabel(code) {
-                    if (code === 'down') return 'Gangguan';
-                    if (code === 'warn') return 'Gangguan ringan';
-                    return 'Normal';
-                },
-
-                matchesServiceById(id) {
-                    const svc = this.findService(id);
-                    if (!svc) {
-                        return false;
-                    }
-                    return this.matchesService(svc);
-                },
-
-                matchesService(svc) {
-                    const catOk = this.activeCategory === 'all' || svc.category === this.activeCategory;
-                    const q = this.searchQuery.trim().toLowerCase();
-                    if (!q) {
-                        return catOk;
-                    }
-                    const haystack = (svc.title + ' ' + svc.description + ' ' + svc.categoryLabel + ' ' + svc.needs)
-                        .toLowerCase();
-                    return catOk && haystack.includes(q);
-                },
-
-                categoryCount(catId) {
-                    const list = (this.snapshot && this.snapshot.services) || [];
-                    if (catId === 'all') {
-                        return list.length;
-                    }
-                    return list.filter(s => s.category === catId).length;
-                },
-
-                filteredServices() {
-                    const list = (this.snapshot && this.snapshot.services) || [];
-                    return list.filter(s => this.matchesService(s));
-                },
-
-                filteredCount() {
-                    return this.filteredServices().length;
-                },
-
-                totalPages() {
-                    return Math.max(1, Math.ceil(this.filteredCount() / this.perPage));
-                },
-
-                pageNumbers() {
-                    return Array.from({
-                        length: this.totalPages()
-                    }, (_, i) => i + 1);
-                },
-
-                isVisibleOnPage(id) {
-                    const filtered = this.filteredServices();
-                    const idx = filtered.findIndex(s => String(s.id) === String(id));
-                    if (idx === -1) {
-                        return false;
-                    }
-                    const current = Math.min(this.page, this.totalPages());
-                    const start = (current - 1) * this.perPage;
-                    return idx >= start && idx < start + this.perPage;
-                },
-
-                goToPage(p) {
-                    const next = Math.max(1, Math.min(Number(p) || 1, this.totalPages()));
-                    this.page = next;
-                    const target = document.getElementById('katalog');
-                    if (target && target.getBoundingClientRect().top < 0) {
-                        target.scrollIntoView({
-                            behavior: 'smooth'
-                        });
-                    }
-                },
-
-                pageRangeLabel() {
-                    const total = this.filteredCount();
-                    if (total === 0) {
-                        return '';
-                    }
-                    const current = Math.min(this.page, this.totalPages());
-                    const start = (current - 1) * this.perPage + 1;
-                    const end = Math.min(current * this.perPage, total);
-                    return 'Menampilkan ' + start + '-' + end + ' dari ' + total + ' layanan';
-                },
-
-                submitSearch() {
-                    this.activeCategory = 'all';
-                    const target = document.getElementById('katalog');
-                    if (target) {
-                        target.scrollIntoView({
-                            behavior: 'smooth'
-                        });
-                    }
-                },
-
-                quickSearch(term) {
-                    this.searchQuery = term;
-                    this.activeCategory = 'all';
-                },
-
-                visibleHistoryDays(daily90) {
-                    if (!Array.isArray(daily90)) {
-                        return [];
-                    }
-                    return this.isMobile ? daily90.slice(-30) : daily90;
-                },
-
-                badgeClass(code) {
-                    if (code === 'down') return 'bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-200';
-                    if (code === 'warn') return 'bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-200';
-                    return 'bg-zinc-100 text-zinc-900 dark:bg-zinc-800 dark:text-zinc-100';
-                },
-
-                barBgClass(code) {
-                    if (code === 'down') return 'bg-telkom-600';
-                    if (code === 'warn') return 'bg-amber-500';
-                    return 'bg-emerald-500';
-                },
-
-                statusText(code) {
-                    if (code === 'down') return 'Gangguan';
-                    if (code === 'warn') return 'Gangguan ringan';
-                    return 'Operasional';
-                },
-
-                overallHeadline(code) {
-                    if (code === 'down') return 'Gangguan jaringan terdeteksi';
-                    if (code === 'warn') return 'Sebagian jaringan melambat';
-                    return 'Semua layanan berjalan normal';
-                },
-            };
-        }
-    </script>
 </body>
 
 </html>

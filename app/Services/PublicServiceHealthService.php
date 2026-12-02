@@ -89,7 +89,7 @@ class PublicServiceHealthService
             $waNumber = $this->resolveWaNumber($katalogSeed);
             $waUrl = $this->resolveWaUrl($katalogSeed, $waNumber);
             $serviceHours = $this->buildServiceHours($katalogSeed, $now);
-            $flatServices = $this->buildFlatServices($catalogGroups, $katalogSeed);
+            $flatServices = $this->buildFlatServices($catalogGroups, $katalogSeed, $waUrl);
             $serviceHistories = $this->buildServiceHistories($domainHealth, $timeline90Days);
 
             return [
@@ -115,6 +115,7 @@ class PublicServiceHealthService
                 'recent_resolved' => $recentResolved,
                 'sla_summary' => $slaSummary,
                 'wa_url' => $waUrl,
+                'wa_general_href' => self::buildWhatsAppUrl($waUrl, null),
                 'wa_number' => $waNumber,
                 'service_hours' => $serviceHours,
                 'categories' => $katalogSeed['categories'] ?? [],
@@ -505,11 +506,59 @@ class PublicServiceHealthService
     }
 
     /**
+     * Build the single canonical WhatsApp message template for a service (or general report).
+     *
+     * @param  array<string, mixed>|null  $service
+     */
+    public static function buildWhatsAppMessage(?array $service = null): string
+    {
+        if ($service === null) {
+            return 'Halo PuTI, saya ingin melaporkan kendala IT.';
+        }
+
+        $title = (string) ($service['title'] ?? '');
+        $locationHint = (string) ($service['locationHint'] ?? 'gedung, ruang');
+
+        return implode("\n", [
+            'Halo PuTI, saya ingin melaporkan kendala.',
+            '',
+            'Layanan: '.$title,
+            'Nama: [nama lengkap]',
+            'NIM / NIP: [nomor]',
+            'Lokasi: ['.$locationHint.']',
+            'Keterangan: [apa yang terjadi]',
+            '',
+            'Dikirim dari katalog layanan PuTI',
+        ]);
+    }
+
+    /**
+     * Build a pre-filled WhatsApp action URL, or null when no hotline URL is configured.
+     *
+     * @param  array<string, mixed>|null  $service
+     */
+    public static function buildWhatsAppUrl(string $baseUrl, ?array $service = null): ?string
+    {
+        $base = trim($baseUrl);
+        if ($base === '') {
+            return null;
+        }
+
+        if ($service === null) {
+            return $base;
+        }
+
+        $separator = str_contains($base, '?') ? '&' : '?';
+
+        return $base.$separator.'text='.rawurlencode(self::buildWhatsAppMessage($service));
+    }
+
+    /**
      * @param  list<array<string, mixed>>  $catalogGroups
      * @param  array<string, mixed>  $katalogSeed
      * @return list<array<string, mixed>>
      */
-    private function buildFlatServices(array $catalogGroups, array $katalogSeed): array
+    private function buildFlatServices(array $catalogGroups, array $katalogSeed, string $waUrl): array
     {
         $seedServices = is_array($katalogSeed['services'] ?? null) ? $katalogSeed['services'] : [];
 
@@ -527,10 +576,9 @@ class PublicServiceHealthService
                 $statusByCategory[$this->mapCategoryKey((string) ($group['category'] ?? ''))] = $this->toSpecStatus((string) ($group['status'] ?? 'operational'));
             }
 
-            return array_values(array_map(static function (array $seed) use ($statusByCategory): array {
+            return array_values(array_map(static function (array $seed) use ($statusByCategory, $waUrl): array {
                 $catKey = (string) ($seed['category'] ?? 'etc');
-
-                return [
+                $row = [
                     'id' => (string) ($seed['id'] ?? ''),
                     'category' => $catKey,
                     'categoryLabel' => (string) ($seed['categoryLabel'] ?? 'Lainnya'),
@@ -541,6 +589,10 @@ class PublicServiceHealthService
                     'slaHours' => isset($seed['slaHours']) && $seed['slaHours'] !== null ? (int) $seed['slaHours'] : null,
                     'status' => $statusByCategory[$catKey] ?? 'ok',
                 ];
+                $row['wa_message'] = self::buildWhatsAppMessage($row);
+                $row['wa_href'] = self::buildWhatsAppUrl($waUrl, $row);
+
+                return $row;
             }, $seedServices));
         }
 
@@ -563,7 +615,7 @@ class PublicServiceHealthService
                 $title = (string) ($item['name'] ?? '');
                 $matchedSeed = $seedByTitle[mb_strtolower(trim($title))] ?? null;
 
-                $flat[] = [
+                $row = [
                     'id' => $item['id'] !== null ? 'svc-'.$item['id'] : $categoryKey.'-'.$idx,
                     'category' => $categoryKey,
                     'categoryLabel' => $categoryLabel,
@@ -576,6 +628,10 @@ class PublicServiceHealthService
                         : null,
                     'status' => $specStatus,
                 ];
+                $row['wa_message'] = self::buildWhatsAppMessage($row);
+                $row['wa_href'] = self::buildWhatsAppUrl($waUrl, $row);
+
+                $flat[] = $row;
             }
         }
 

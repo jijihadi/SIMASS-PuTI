@@ -9,6 +9,7 @@
     // Force style flush then re-enable transitions on next frame
     void root.offsetWidth;
     requestAnimationFrame(() => root.classList.remove('theme-switching'));
+    window.dispatchEvent(new CustomEvent('theme-changed', { detail: { isDark } }));
     if (window.statsChart) updateChartTheme();
   }
 
