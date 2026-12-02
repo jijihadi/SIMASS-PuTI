@@ -63,7 +63,7 @@ services:
       db:
         condition: service_healthy
 
-  # Coolify Domain: point ws.simass.<domain> to service `reverb` port 8080
+  # Coolify Domain: point simass-ws.<domain> to service `reverb` port 8080 (satu tingkat: SSL Cloudflare)
   reverb:
     build:
       context: .
