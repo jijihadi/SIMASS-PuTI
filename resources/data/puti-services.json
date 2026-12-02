@@ -1,0 +1,141 @@
+{
+  "waUrl": "https://wa.me/message/GLS2FBCNLC52G1",
+  "waNumber": "",
+  "serviceHours": {
+    "days": [1, 2, 3, 4, 5],
+    "open": "08:00",
+    "close": "16:00",
+    "timezone": "Asia/Jakarta"
+  },
+  "categories": [
+    { "id": "all", "label": "Semua" },
+    { "id": "net", "label": "Jaringan" },
+    { "id": "acc", "label": "Akun & Akses" },
+    { "id": "app", "label": "Aplikasi" },
+    { "id": "lab", "label": "Fasilitas & Lab" },
+    { "id": "etc", "label": "Lainnya" }
+  ],
+  "services": [
+    {
+      "id": "wifi",
+      "category": "net",
+      "categoryLabel": "Jaringan & Internet",
+      "title": "Wi-Fi Kampus (Eduroam / TelU-Guest)",
+      "description": "Gagal login Eduroam, sinyal lemah, atau perangkat tidak tersambung.",
+      "locationHint": "gedung, lantai, ruang",
+      "needs": "gedung, lantai, nama Wi-Fi, jenis perangkat",
+      "slaHours": 4,
+      "status": "ok"
+    },
+    {
+      "id": "lan",
+      "category": "net",
+      "categoryLabel": "Jaringan & Internet",
+      "title": "Jaringan Kabel LAN Ruangan",
+      "description": "Port LAN mati, kabel tidak terdeteksi, atau koneksi putus.",
+      "locationHint": "gedung, nomor ruang",
+      "needs": "gedung, nomor ruang, nomor port bila ada",
+      "slaHours": 4,
+      "status": "ok"
+    },
+    {
+      "id": "sso",
+      "category": "acc",
+      "categoryLabel": "Akun & Akses Terpadu",
+      "title": "Reset Kata Sandi SSO",
+      "description": "Lupa kata sandi atau akun terkunci setelah salah login.",
+      "locationHint": "unit kerja / program studi",
+      "needs": "NIM/NIP, nama lengkap, email terdaftar",
+      "slaHours": null,
+      "status": "ok"
+    },
+    {
+      "id": "email",
+      "category": "acc",
+      "categoryLabel": "Akun & Akses Terpadu",
+      "title": "Email Kampus",
+      "description": "Aktivasi, kuota penuh, atau gagal kirim/terima email.",
+      "locationHint": "unit kerja / program studi",
+      "needs": "alamat email, pesan error",
+      "slaHours": null,
+      "status": "ok"
+    },
+    {
+      "id": "lms",
+      "category": "app",
+      "categoryLabel": "Aplikasi Pembelajaran",
+      "title": "LMS / E-Learning",
+      "description": "Kelas tidak muncul, gagal unggah tugas, atau akses ditolak.",
+      "locationHint": "program studi",
+      "needs": "NIM, kode kelas, tangkapan layar",
+      "slaHours": null,
+      "status": "ok"
+    },
+    {
+      "id": "akademik",
+      "category": "app",
+      "categoryLabel": "Aplikasi Pembelajaran",
+      "title": "Aplikasi Akademik",
+      "description": "Kendala akses atau data pada sistem akademik kampus.",
+      "locationHint": "unit kerja / program studi",
+      "needs": "NIM/NIP, nama menu, tangkapan layar",
+      "slaHours": null,
+      "status": "ok"
+    },
+    {
+      "id": "kelas",
+      "category": "lab",
+      "categoryLabel": "Fasilitas & Lab IT",
+      "title": "Perangkat Kelas",
+      "description": "Proyektor, PC kelas, atau perangkat presentasi bermasalah.",
+      "locationHint": "gedung, nomor ruang",
+      "needs": "gedung, nomor ruang, jam kuliah berikutnya",
+      "slaHours": null,
+      "status": "ok"
+    },
+    {
+      "id": "lab",
+      "category": "lab",
+      "categoryLabel": "Fasilitas & Lab IT",
+      "title": "Lab Komputer",
+      "description": "PC lab rusak atau software praktikum belum terpasang.",
+      "locationHint": "nama lab, nomor PC",
+      "needs": "nama lab, nomor PC, nama software",
+      "slaHours": null,
+      "status": "ok"
+    },
+    {
+      "id": "lainnya",
+      "category": "etc",
+      "categoryLabel": "Lainnya",
+      "title": "Permintaan Layanan Lain",
+      "description": "Kendala atau permintaan IT yang belum terdaftar di katalog.",
+      "locationHint": "unit kerja",
+      "needs": "unit kerja, keterangan kebutuhan",
+      "slaHours": null,
+      "status": "ok"
+    }
+  ],
+  "faq": [
+    {
+      "q": "Kenapa harus lewat WhatsApp?",
+      "a": "Anda tidak perlu membuat akun atau mengisi formulir panjang. Template katalog memastikan data yang dibutuhkan teknisi masuk sejak pesan pertama."
+    },
+    {
+      "q": "Apa itu target SLA?",
+      "a": "Batas waktu penyelesaian resmi tiap layanan, dihitung sejak pesan diterima pada jam layanan PuTI."
+    },
+    {
+      "q": "Saya chat di luar jam layanan, bagaimana?",
+      "a": "Pesan tetap masuk dan admin membalas saat jam layanan berikutnya dibuka. Hitungan SLA dimulai pada waktu tersebut."
+    },
+    {
+      "q": "Bagaimana cara tahu laporan saya diproses?",
+      "a": "Teknisi mengirim semua pembaruan di chat WhatsApp yang sama. Cukup buka kembali percakapan sebelumnya."
+    },
+    {
+      "q": "Kalau laporan melewati SLA?",
+      "a": "Balas di chat WhatsApp yang sama dengan ringkasan kendala. Tim PuTI akan memprioritaskan penanganan Anda."
+    }
+  ]
+}

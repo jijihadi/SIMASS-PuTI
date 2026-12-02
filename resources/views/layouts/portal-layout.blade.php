@@ -28,19 +28,27 @@
         </div>
 
         <!-- Right Controls -->
-        <div class="flex items-center gap-4">
+        <div class="flex items-center gap-3 sm:gap-4">
+            <a href="{{ route('landing') }}" target="_blank"
+                class="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-gray-100 dark:bg-gray-800 hover:bg-gray-200 dark:hover:bg-gray-700 text-xs sm:text-sm font-semibold text-gray-700 dark:text-gray-200 transition active:scale-[0.98]"
+                title="Lihat halaman Katalog Layanan &amp; Status Jaringan">
+                <i data-lucide="globe" class="w-4 h-4 text-telkom-600 dark:text-telkom-400" aria-hidden="true"></i>
+                <span class="hidden sm:inline">Landing Page</span>
+            </a>
+
             <!-- Dark Mode Switcher -->
-            <button type="button" onclick="toggleDark()" title="Beralih tema"
-                class="p-2 rounded-xl bg-gray-100 dark:bg-gray-800 hover:bg-gray-200 dark:hover:bg-gray-750 text-gray-600 dark:text-gray-400 transition flex items-center justify-center">
+            <button type="button" onclick="toggleDark()" title="Beralih tema" aria-label="Beralih tema"
+                class="p-2 rounded-xl bg-gray-100 dark:bg-gray-800 hover:bg-gray-200 dark:hover:bg-gray-700 text-gray-600 dark:text-gray-400 transition active:scale-[0.98] flex items-center justify-center">
                 <i data-lucide="sun" class="w-4 h-4 theme-toggle-sun text-amber-500"></i>
                 <i data-lucide="moon" class="w-4 h-4 theme-toggle-moon text-indigo-400"></i>
             </button>
 
-            <span class="text-sm text-gray-600 dark:text-gray-400 font-medium">{{ auth()->user()->name }}</span>
+            <span
+                class="hidden md:inline text-sm text-gray-600 dark:text-gray-400 font-medium">{{ auth()->user()->name }}</span>
             <form method="POST" action="{{ route('logout') }}">
                 @csrf
                 <button type="submit"
-                    class="text-sm text-red-500 hover:text-red-700 font-medium transition">Logout</button>
+                    class="text-sm text-telkom-600 hover:text-telkom-700 dark:text-telkom-400 dark:hover:text-telkom-300 font-medium transition">Logout</button>
             </form>
         </div>
     </header>

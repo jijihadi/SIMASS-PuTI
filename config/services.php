@@ -45,4 +45,11 @@ return [
         'webhook_secret' => env('NING_WEBHOOK_SECRET'),
     ],
 
+    'puti_hotline' => [
+        'wa_url' => env('PUTI_WA_URL', 'https://wa.me/message/GLS2FBCNLC52G1'),
+        'wa_number' => env('PUTI_WA_NUMBER', ''),
+        'hours_label' => env('PUTI_SERVICE_HOURS_LABEL', 'Senin s.d. Jumat, 08:00-16:00 WIB'),
+        'location' => env('PUTI_LOCATION', 'Direktorat PuTI, Telkom University Surabaya'),
+    ],
+
 ];

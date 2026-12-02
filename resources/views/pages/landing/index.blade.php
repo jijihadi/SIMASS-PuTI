@@ -1,667 +1,1012 @@
 <!DOCTYPE html>
-<html lang="id" class="scroll-smooth" style="overflow-x: clip;">
+<html lang="id" class="scroll-smooth">
 
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="description"
-        content="Etalase resmi Katalog Layanan TI, target SLA, dan laporan status jaringan kampus Direktorat PuTI Telkom University Kampus Surabaya.">
+        content="Katalog Layanan IT dan status jaringan kampus Direktorat PuTI Telkom University Surabaya. Pilih layanan dan lapor langsung lewat Hotline WhatsApp resmi.">
     @if (config('broadcasting.default') === 'reverb' && config('broadcasting.connections.reverb.key'))
         <meta name="reverb-key" content="{{ config('broadcasting.connections.reverb.key') }}">
         <meta name="reverb-host" content="{{ config('broadcasting.connections.reverb.options.host') }}">
         <meta name="reverb-port" content="{{ config('broadcasting.connections.reverb.options.port') }}">
         <meta name="reverb-scheme" content="{{ config('broadcasting.connections.reverb.options.scheme') }}">
     @endif
-    <title>Katalog Layanan &amp; Status Jaringan — PuTI Telkom University Surabaya</title>
+    <title>Katalog Layanan PuTI Surabaya</title>
     <link rel="icon" type="image/webp" href="{{ asset('logo-puti.webp') }}">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+    <link
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Inter+Tight:wght@600;700;800&display=swap"
         rel="stylesheet">
+    <script>
+        (function() {
+            var stored = localStorage.getItem('theme');
+            var shouldUseDark = stored === 'dark';
+            if (shouldUseDark) {
+                document.documentElement.classList.add('dark');
+            } else {
+                document.documentElement.classList.remove('dark');
+            }
+            document.documentElement.style.colorScheme = shouldUseDark ? 'dark' : 'light';
+        })();
+    </script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
     @vite(['resources/css/app.css', 'resources/js/app.js'])
-    <style>
-        :root {
-            --zw-canvas: #ffffff;
-            --zw-surface-subtle: #f8fafc;
-            --zw-surface-card: #ffffff;
-            --zw-surface-track: #f1f5f9;
-            --zw-ink-primary: #0f172a;
-            --zw-ink-secondary: #475569;
-            --zw-ink-muted: #64748b;
-            --zw-accent: #b6252a;
-            --zw-accent-hover: #991b20;
-            --zw-accent-soft: #fff1f2;
-            --zw-hairline: rgba(15, 23, 42, 0.08);
-            --zw-hairline-strong: rgba(15, 23, 42, 0.14);
-            --zw-shadow-shell: 0 1px 2px rgba(15, 23, 42, 0.04), 0 12px 32px -8px rgba(15, 23, 42, 0.07);
-            --zw-shadow-card: 0 1px 2px rgba(15, 23, 42, 0.04), 0 6px 20px -6px rgba(15, 23, 42, 0.06);
-            --zw-shadow-card-hover: 0 2px 6px rgba(15, 23, 42, 0.05), 0 18px 36px -12px rgba(15, 23, 42, 0.12);
-            --zw-shadow-pill: 0 1px 3px rgba(15, 23, 42, 0.09), 0 1px 2px rgba(15, 23, 42, 0.05);
-            --zw-shadow-cta: inset 0 1px 0 rgba(255, 255, 255, 0.24), 0 1px 2px rgba(15, 23, 42, 0.14), 0 10px 24px -8px rgba(182, 37, 42, 0.45);
-        }
-
-        html.dark {
-            --zw-canvas: #090d16;
-            --zw-surface-subtle: #0f1624;
-            --zw-surface-card: #111827;
-            --zw-surface-track: #172033;
-            --zw-ink-primary: #f8fafc;
-            --zw-ink-secondary: #94a3b8;
-            --zw-ink-muted: #64748b;
-            --zw-accent: #e03e44;
-            --zw-accent-hover: #c92d33;
-            --zw-accent-soft: rgba(182, 37, 42, 0.18);
-            --zw-hairline: rgba(248, 250, 252, 0.08);
-            --zw-hairline-strong: rgba(248, 250, 252, 0.16);
-            --zw-shadow-shell: 0 1px 2px rgba(0, 0, 0, 0.35), 0 16px 40px -10px rgba(0, 0, 0, 0.55);
-            --zw-shadow-card: 0 1px 2px rgba(0, 0, 0, 0.3), 0 8px 24px -8px rgba(0, 0, 0, 0.45);
-            --zw-shadow-card-hover: 0 4px 12px rgba(0, 0, 0, 0.4), 0 20px 42px -12px rgba(0, 0, 0, 0.65);
-            --zw-shadow-pill: 0 1px 3px rgba(0, 0, 0, 0.45);
-            --zw-shadow-cta: inset 0 1px 0 rgba(255, 255, 255, 0.2), 0 10px 24px -8px rgba(224, 62, 68, 0.45);
-        }
-
-        [x-cloak] {
-            display: none !important;
-        }
-
-        .zw-body {
-            background-color: var(--zw-canvas);
-            color: var(--zw-ink-primary);
-            overflow-x: clip;
-        }
-
-        .zw-surface-subtle {
-            background-color: var(--zw-surface-subtle);
-        }
-
-        .zw-shell {
-            background-color: var(--zw-surface-subtle);
-            border: 1px solid var(--zw-hairline);
-            box-shadow: var(--zw-shadow-shell);
-        }
-
-        .zw-card {
-            background-color: var(--zw-surface-card);
-            border: 1px solid var(--zw-hairline);
-            box-shadow: var(--zw-shadow-card);
-            transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1),
-                box-shadow 180ms cubic-bezier(0.22, 1, 0.36, 1),
-                border-color 180ms ease;
-        }
-
-        .zw-card-interactive:hover {
-            transform: translateY(-2px);
-            border-color: var(--zw-hairline-strong);
-            box-shadow: var(--zw-shadow-card-hover);
-        }
-
-        .zw-cta-primary {
-            background-color: var(--zw-accent);
-            color: #ffffff;
-            box-shadow: var(--zw-shadow-cta);
-            transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1),
-                background-color 150ms ease,
-                box-shadow 150ms ease;
-        }
-
-        .zw-cta-primary:hover {
-            background-color: var(--zw-accent-hover);
-        }
-
-        .zw-cta-primary:active {
-            transform: scale(0.98);
-        }
-
-        .zw-track {
-            background-color: var(--zw-surface-track);
-            border: 1px solid var(--zw-hairline);
-        }
-
-        .zw-pill-active {
-            background-color: var(--zw-surface-card);
-            color: var(--zw-ink-primary);
-            box-shadow: var(--zw-shadow-pill);
-        }
-
-        .zw-ink-secondary {
-            color: var(--zw-ink-secondary);
-        }
-
-        .zw-ink-muted {
-            color: var(--zw-ink-muted);
-        }
-
-        .zw-hairline-b {
-            border-bottom: 1px solid var(--zw-hairline);
-        }
-
-        .zw-hairline-t {
-            border-top: 1px solid var(--zw-hairline);
-        }
-
-        .zw-focus:focus-visible {
-            outline: 2px solid var(--zw-accent);
-            outline-offset: 2px;
-        }
-
-        @media (prefers-reduced-motion: reduce) {
-            .zw-card-interactive:hover {
-                transform: none;
-            }
-        }
-    </style>
 </head>
 
 @php
-    $overall = $snapshot['overall'];
-    $domains = $snapshot['domains'];
-    $activeAdvisories = $snapshot['active_advisories'];
-    $catalogGroups = $snapshot['catalog_groups'];
-    $timeline = $snapshot['timeline_90_days'];
-    $recentResolved = $snapshot['recent_resolved'];
-    $slaSummary = $snapshot['sla_summary'];
+    $waUrl = (string) ($snapshot['wa_url'] ?? '');
+    $serviceHours = $snapshot['service_hours'] ?? [];
+    $isOpen = (bool) ($serviceHours['is_open'] ?? false);
+    $hoursLabel = (string) ($serviceHours['hours_label'] ?? 'Senin s.d. Jumat, 08:00-16:00 WIB');
+    $locationLabel = (string) ($serviceHours['location'] ?? 'Direktorat PuTI, Telkom University Surabaya');
+    $openHour = (string) ($serviceHours['open'] ?? '08:00');
+    $overall = $snapshot['overall'] ?? [
+        'status' => 'operational',
+        'code' => 'ok',
+        'label' => 'Semua Layanan Operasional',
+    ];
+    $overallCode = (string) ($overall['code'] ?? 'ok');
+    $servicesList = $snapshot['services'] ?? [];
+    $categoriesList = $snapshot['categories'] ?? [];
+    $faqList = $snapshot['faq'] ?? [];
+    $activeAdvisories = $snapshot['active_advisories'] ?? [];
+    $slaRate = $snapshot['sla_summary']['compliance_rate'] ?? null;
+    $firstService = $servicesList[0] ?? null;
 
-    $allCategories = array_values(array_map(static fn (array $g): string => $g['category'], $catalogGroups));
-    $totalActiveServices = collect($catalogGroups)->sum(static fn (array $g): int => count($g['items']));
+    $buildWaHref = static function (?array $svc = null) use ($waUrl): ?string {
+        if ($waUrl === '') {
+            return null;
+        }
 
-    $overallBadgeClasses = match ($overall['status']) {
-        'outage' => 'bg-red-50 text-red-700 ring-1 ring-inset ring-red-600/15 dark:bg-red-950/50 dark:text-red-300 dark:ring-red-400/20',
-        'degraded' => 'bg-amber-50 text-amber-800 ring-1 ring-inset ring-amber-600/20 dark:bg-amber-950/50 dark:text-amber-300 dark:ring-amber-400/20',
-        default => 'bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-600/15 dark:bg-emerald-950/50 dark:text-emerald-300 dark:ring-emerald-400/20',
+        if ($svc === null) {
+            return $waUrl;
+        }
+
+        $body = implode("\n", [
+            'Halo PuTI, saya ingin melaporkan kendala.',
+            '',
+            'Layanan: ' . $svc['title'],
+            'Nama: [nama lengkap]',
+            'NIM / NIP: [nomor]',
+            'Lokasi: [' . $svc['locationHint'] . ']',
+            'Keterangan: [apa yang terjadi]',
+            '',
+            'Dikirim dari katalog layanan PuTI',
+        ]);
+
+        $sep = str_contains($waUrl, '?') ? '&' : '?';
+
+        return $waUrl . $sep . 'text=' . rawurlencode($body);
     };
 
-    $overallIcon = match ($overall['status']) {
-        'outage' => 'alert-octagon',
-        'degraded' => 'alert-triangle',
-        default => 'check-circle-2',
-    };
+    $generalWaHref = $buildWaHref(null);
+    $waDisplayLabel = $waUrl !== '' ? preg_replace('#^https?://#', '', $waUrl) : 'Belum dikonfigurasi';
 @endphp
 
 <body
-    class="zw-body min-h-screen antialiased flex flex-col"
-    x-data="publicServiceLanding(@js([
-        'snapshotUrl' => route('landing.snapshot'),
-        'overall' => $overall,
-        'updatedAtDisplay' => $snapshot['updated_at_display'],
-        'activeAdvisoryCount' => count($activeAdvisories),
-        'categories' => $allCategories,
-    ]))"
-    x-init="init()">
+    class="min-h-screen bg-[#f8f8f8] dark:bg-zinc-950 text-zinc-900 dark:text-zinc-100 font-[var(--font-inter)] text-[15px] leading-relaxed antialiased pb-20 sm:pb-0 selection:bg-telkom-100 selection:text-telkom-800"
+    x-data="putiKatalogApp(@js($snapshot), @js(route('landing.snapshot')))" x-init="init()">
 
-    {{-- Top Navigation --}}
-    <header class="sticky top-0 z-40 w-full zw-hairline-b bg-white/88 dark:bg-[#090d16]/88 backdrop-blur-xl">
-        <div class="max-w-6xl mx-auto px-5 sm:px-8 h-[68px] flex items-center justify-between gap-4">
-            <a href="{{ route('landing') }}" class="flex items-center gap-3 rounded-xl zw-focus">
-                <div class="w-9 h-9 rounded-[11px] bg-white dark:bg-gray-900 border border-slate-200/80 dark:border-gray-800 shadow-xs flex items-center justify-center p-1.5 shrink-0">
-                    <img src="{{ asset('logo-puti.webp') }}" alt="Logo PuTI Telkom University Surabaya"
-                        class="w-full h-full object-contain">
-                </div>
-                <div class="leading-tight">
-                    <span class="font-bold text-[15px] tracking-[-0.02em] block">PuTI Surabaya</span>
-                    <span class="text-xs zw-ink-muted block">Katalog Layanan &amp; Jaringan</span>
-                </div>
+    <div class="bg-zinc-900 dark:bg-[#111113] text-zinc-100 text-[13px] border-b border-zinc-700 dark:border-zinc-800"
+        role="region" aria-label="Ringkasan status layanan">
+        <div
+            class="max-w-[1200px] mx-auto px-4 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+            <span>
+                <span x-text="snapshot.overall.label">{{ $overall['label'] }}</span>,
+                diperbarui <span x-text="snapshot.updated_at_display">{{ $snapshot['updated_at_display'] }}</span>
+            </span>
+            <span class="text-xs text-zinc-400">
+                <template x-if="snapshot.service_hours.is_open">
+                    <span>Admin WhatsApp aktif (<span x-text="snapshot.service_hours.hours_label"></span>)</span>
+                </template>
+                <template x-if="!snapshot.service_hours.is_open">
+                    <span>Di luar jam layanan, dibalas mulai <span x-text="snapshot.service_hours.open"></span>
+                        WIB</span>
+                </template>
+                <noscript>
+                    @if ($isOpen)
+                        Admin WhatsApp aktif ({{ $hoursLabel }})
+                    @else
+                        Di luar jam layanan, dibalas mulai {{ $openHour }} WIB
+                    @endif
+                </noscript>
+            </span>
+        </div>
+    </div>
+
+    <header>
+        <div class="max-w-[1200px] mx-auto px-4 sm:px-6 py-4 flex flex-wrap items-center gap-x-4 gap-y-3">
+            <a href="{{ route('landing') }}"
+                class="inline-flex items-center gap-2.5 min-h-[44px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-900 dark:focus-visible:outline-zinc-100 rounded-xl">
+                <span
+                    class="w-10 h-10 rounded-xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 flex items-center justify-center shrink-0"
+                    aria-hidden="true">
+                    <img src="{{ asset('logo-puti.webp') }}" alt="" class="w-6 h-6 object-contain">
+                </span>
+                <span class="flex flex-col leading-tight">
+                    <b class="font-display text-base font-bold tracking-tight">PuTI Surabaya</b>
+                    <span class="text-xs text-zinc-600 dark:text-zinc-400">Katalog Layanan &amp; Jaringan</span>
+                </span>
             </a>
 
-            <nav class="hidden md:flex items-center gap-1 p-1 rounded-[13px] zw-track" aria-label="Navigasi utama">
+            <nav class="hidden lg:flex flex-wrap items-center gap-1 ml-auto text-sm font-medium"
+                aria-label="Navigasi utama">
                 <a href="#katalog"
-                    class="px-3.5 py-1.5 rounded-[9px] text-[13px] font-medium zw-ink-secondary hover:text-slate-950 dark:hover:text-white transition-colors duration-150 zw-focus">
-                    Katalog Layanan
-                </a>
-                <a href="#jaringan"
-                    class="px-3.5 py-1.5 rounded-[9px] text-[13px] font-medium zw-ink-secondary hover:text-slate-950 dark:hover:text-white transition-colors duration-150 zw-focus">
-                    Laporan Jaringan
-                </a>
-                <a href="#riwayat"
-                    class="px-3.5 py-1.5 rounded-[9px] text-[13px] font-medium zw-ink-secondary hover:text-slate-950 dark:hover:text-white transition-colors duration-150 zw-focus">
-                    Riwayat 90 Hari
-                </a>
+                    class="px-3.5 min-h-[44px] inline-flex items-center rounded-full hover:bg-white dark:hover:bg-zinc-900 transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-900 dark:focus-visible:outline-zinc-100">Katalog</a>
+                <a href="#alur"
+                    class="px-3.5 min-h-[44px] inline-flex items-center rounded-full hover:bg-white dark:hover:bg-zinc-900 transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-900 dark:focus-visible:outline-zinc-100">Cara
+                    Lapor</a>
+                <a href="#laporan"
+                    class="px-3.5 min-h-[44px] inline-flex items-center rounded-full hover:bg-white dark:hover:bg-zinc-900 transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-900 dark:focus-visible:outline-zinc-100">Laporan
+                    Jaringan</a>
+                <a href="#faq"
+                    class="px-3.5 min-h-[44px] inline-flex items-center rounded-full hover:bg-white dark:hover:bg-zinc-900 transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-900 dark:focus-visible:outline-zinc-100">FAQ</a>
             </nav>
 
-            <div class="flex items-center gap-2">
-                <button type="button" onclick="toggleDark()" aria-label="Beralih mode tampilan"
-                    class="w-9 h-9 rounded-[11px] zw-card flex items-center justify-center zw-ink-secondary hover:text-slate-950 dark:hover:text-white active:scale-[0.98] transition-transform duration-150 zw-focus">
-                    <i data-lucide="sun" class="w-4 h-4 theme-toggle-sun"></i>
-                    <i data-lucide="moon" class="w-4 h-4 theme-toggle-moon"></i>
+            <div class="flex items-center gap-2 ml-auto lg:ml-0">
+                <button type="button" @click="toggleTheme()" aria-label="Ganti tema terang atau gelap"
+                    class="w-11 h-11 rounded-full border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 inline-flex items-center justify-center transition duration-150 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-900 dark:focus-visible:outline-zinc-100">
+                    <i x-show="!isDark" data-lucide="moon" class="w-[18px] h-[18px]" aria-hidden="true"></i>
+                    <i x-show="isDark" x-cloak data-lucide="sun" class="w-[18px] h-[18px]" aria-hidden="true"></i>
                 </button>
 
-                @auth
-                    <a href="{{ route('portal') }}"
-                        class="inline-flex items-center gap-1.5 px-4 h-9 rounded-[11px] zw-cta-primary text-[13px] font-semibold zw-focus">
-                        <span>Buka Portal</span>
-                        <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
-                    </a>
-                @else
-                    <a href="{{ route('login') }}"
-                        class="inline-flex items-center gap-1.5 px-4 h-9 rounded-[11px] bg-slate-950 hover:bg-slate-800 dark:bg-white dark:hover:bg-slate-100 text-white dark:text-slate-950 text-[13px] font-semibold active:scale-[0.98] transition-transform duration-150 zw-focus">
-                        <span>Masuk Portal</span>
-                    </a>
-                @endauth
+                <button type="button" @click="mobileMenuOpen = !mobileMenuOpen"
+                    :aria-expanded="mobileMenuOpen.toString()" aria-label="Buka menu navigasi"
+                    class="lg:hidden w-11 h-11 rounded-full border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 inline-flex items-center justify-center transition duration-150 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-900 dark:focus-visible:outline-zinc-100">
+                    <i x-show="!mobileMenuOpen" data-lucide="menu" class="w-[18px] h-[18px]" aria-hidden="true"></i>
+                    <i x-show="mobileMenuOpen" x-cloak data-lucide="x" class="w-[18px] h-[18px]" aria-hidden="true"></i>
+                </button>
+
+                <a class="hidden sm:inline-flex items-center justify-center gap-2 h-11 px-[18px] rounded-full bg-green-600 dark:bg-green-400 text-zinc-50 dark:text-zinc-950 font-semibold text-sm transition duration-150 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-900 dark:focus-visible:outline-zinc-100 {{ $generalWaHref ? '' : 'opacity-55 cursor-not-allowed' }}"
+                    href="{{ $generalWaHref ?? '#wa-unconfigured' }}"
+                    @if ($generalWaHref) target="_blank" rel="noopener noreferrer" @else aria-disabled="true" tabindex="-1" title="Nomor WhatsApp belum dikonfigurasi" @endif
+                    :href="waLink(null) || '#wa-unconfigured'" :target="waLink(null) ? '_blank' : null"
+                    :rel="waLink(null) ? 'noopener noreferrer' : null" :aria-disabled="waLink(null) ? null : 'true'"
+                    :tabindex="waLink(null) ? null : '-1'"
+                    :title="waLink(null) ? 'Chat Admin PuTI lewat WhatsApp' : 'Nomor WhatsApp belum dikonfigurasi'"
+                    :class="{ 'opacity-55 cursor-not-allowed': !waLink(null) }"
+                    @click="if (!waLink(null)) $event.preventDefault()" aria-label="Chat Admin PuTI lewat WhatsApp">
+                    <i data-lucide="message-circle" class="w-4 h-4" aria-hidden="true"></i>
+                    <span x-text="waLink(null) ? 'Chat Admin PuTI' : 'Nomor WhatsApp belum dikonfigurasi'">
+                        {{ $generalWaHref ? 'Chat Admin PuTI' : 'Nomor WhatsApp belum dikonfigurasi' }}
+                    </span>
+                </a>
             </div>
+        </div>
+
+        <div x-show="mobileMenuOpen" x-cloak x-transition:enter="transition ease-out duration-150"
+            x-transition:enter-start="opacity-0 scale-[0.97]" x-transition:enter-end="opacity-100 scale-100"
+            x-transition:leave="transition ease-in duration-150" x-transition:leave-start="opacity-100 scale-100"
+            x-transition:leave-end="opacity-0 scale-[0.97]"
+            class="lg:hidden bg-white dark:bg-zinc-900 border-b border-zinc-200 dark:border-zinc-800 px-6 py-3"
+            aria-label="Menu navigasi seluler">
+            <a href="#katalog" @click="mobileMenuOpen = false"
+                class="flex items-center min-h-[44px] text-[15px] font-medium border-b border-zinc-200 dark:border-zinc-800">Katalog</a>
+            <a href="#alur" @click="mobileMenuOpen = false"
+                class="flex items-center min-h-[44px] text-[15px] font-medium border-b border-zinc-200 dark:border-zinc-800">Cara
+                Lapor</a>
+            <a href="#laporan" @click="mobileMenuOpen = false"
+                class="flex items-center min-h-[44px] text-[15px] font-medium border-b border-zinc-200 dark:border-zinc-800">Laporan
+                Jaringan</a>
+            <a href="#faq" @click="mobileMenuOpen = false"
+                class="flex items-center min-h-[44px] text-[15px] font-medium">FAQ</a>
         </div>
     </header>
 
-    <main class="flex-1">
-        {{-- Hero Stage: Clean White Canvas + Concentric Live Network Shell --}}
-        <section class="zw-hairline-b">
-            <div class="max-w-6xl mx-auto px-5 sm:px-8 py-14 sm:py-20">
-                <div class="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
-                    <div class="lg:col-span-7 space-y-6 min-w-0">
-                        <h1 class="text-[34px] sm:text-[50px] font-extrabold tracking-[-0.035em] leading-[1.06] break-words">
-                            Layanan TI dan Status Jaringan Kampus Surabaya
-                        </h1>
-                        <p class="text-[16px] sm:text-[17px] zw-ink-secondary leading-[1.6] max-w-xl">
-                            Satu pintu katalog layanan resmi, target SLA penanganan, dan laporan kondisi jaringan Direktorat PuTI Telkom University Surabaya.
-                        </p>
-                        <div class="flex flex-wrap items-center gap-3 pt-1">
-                            <a href="{{ route('ticket.create') }}"
-                                class="inline-flex items-center justify-center gap-2 px-6 h-12 rounded-[14px] zw-cta-primary text-sm font-semibold zw-focus">
-                                <i data-lucide="life-buoy" class="w-4 h-4"></i>
-                                <span>Laporkan Kendala IT</span>
-                            </a>
-                            <a href="#katalog"
-                                class="inline-flex items-center justify-center gap-2 px-5 h-12 rounded-[14px] zw-card zw-card-interactive text-sm font-semibold active:scale-[0.98] zw-focus">
-                                <span>Lihat Katalog Layanan</span>
-                            </a>
-                        </div>
-                    </div>
+    <main>
+        <section
+            class="max-w-[1200px] mx-auto px-4 sm:px-6 pt-6 pb-5 sm:pt-9 sm:pb-8 grid grid-cols-1 lg:grid-cols-[minmax(0,60fr)_minmax(0,40fr)] gap-4 sm:gap-6 items-stretch">
+            <div class="min-w-0 flex flex-col gap-5 py-1.5">
+                <h1
+                    class="font-display font-extrabold text-[clamp(40px,6vw,72px)] leading-none tracking-[-0.035em] m-0">
+                    Ada kendala IT?<br>Lapor lewat Hotline.
+                </h1>
+                <p class="m-0 max-w-[540px] text-[17px] text-zinc-700 dark:text-zinc-300">
+                    Pilih layanan di bawah. Pesan WhatsApp terisi otomatis, lalu Anda cukup isi lokasi dan kirim.
+                </p>
 
-                    {{-- Concentric Signature Network Status Panel (28px outer / 8px padding / 20px inner) --}}
-                    <div class="lg:col-span-5 min-w-0">
-                        <div class="zw-shell rounded-[28px] p-2">
-                            <div class="zw-card rounded-[20px] p-6 space-y-5">
-                                <div class="flex items-start justify-between gap-3">
-                                    <div class="min-w-0">
-                                        <p class="text-xs font-medium zw-ink-muted">Status Jaringan Kampus</p>
-                                        <h2 class="text-[19px] font-bold tracking-[-0.02em] mt-1 leading-snug" x-text="overall.label">
-                                            {{ $overall['label'] }}
-                                        </h2>
-                                    </div>
-                                    <span
-                                        class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold shrink-0 {{ $overallBadgeClasses }}"
-                                        :class="statusBadgeClass(overall.status)">
-                                        <i data-lucide="{{ $overallIcon }}" class="w-3.5 h-3.5"></i>
-                                        <span x-text="statusShortLabel(overall.status)">
-                                            {{ $overall['status'] === 'outage' ? 'Gangguan' : ($overall['status'] === 'degraded' ? 'Menurun' : 'Operasional') }}
-                                        </span>
-                                    </span>
-                                </div>
+                <form
+                    class="flex gap-2 p-2 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-[20px] shadow-[0_12px_32px_-16px_rgba(24,24,27,0.14)] max-w-[640px]"
+                    role="search" @submit.prevent="submitSearch()">
+                    <label for="katalog-search" class="sr-only">Cari layanan atau kendala</label>
+                    <input id="katalog-search" type="search" x-model="searchQuery"
+                        placeholder="Contoh: Wi-Fi gagal login, lupa kata sandi SSO"
+                        class="flex-1 min-w-0 border-0 outline-none bg-transparent text-base px-3.5 h-[52px] text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-500 dark:placeholder:text-zinc-400">
+                    <button type="submit"
+                        class="h-[52px] px-[22px] rounded-[14px] bg-telkom-600 hover:bg-telkom-700 text-white font-semibold transition duration-150 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-900 dark:focus-visible:outline-zinc-100">
+                        Cari
+                    </button>
+                </form>
 
-                                <p class="text-[13px] zw-ink-secondary leading-relaxed" x-text="overall.description">
-                                    {{ $overall['description'] }}
-                                </p>
-
-                                {{-- Concentric Metric Wells --}}
-                                <div class="grid grid-cols-2 gap-2.5">
-                                    <div class="rounded-[14px] zw-surface-subtle border border-slate-900/[0.06] dark:border-white/[0.07] p-3.5">
-                                        <p class="text-xs zw-ink-muted">Layanan Aktif</p>
-                                        <p class="text-2xl font-extrabold tracking-[-0.02em] mt-1 tabular-nums">
-                                            {{ $totalActiveServices }}
-                                        </p>
-                                    </div>
-                                    <div class="rounded-[14px] zw-surface-subtle border border-slate-900/[0.06] dark:border-white/[0.07] p-3.5">
-                                        <p class="text-xs zw-ink-muted">Kepatuhan SLA 30 Hari</p>
-                                        <p class="text-2xl font-extrabold tracking-[-0.02em] mt-1 tabular-nums">
-                                            @if ($slaSummary['compliance_rate'] !== null)
-                                                {{ number_format($slaSummary['compliance_rate'], 1) }}%
-                                            @else
-                                                <span class="text-[13px] font-semibold zw-ink-muted block mt-1.5">Belum ada data</span>
-                                            @endif
-                                        </p>
-                                    </div>
-                                </div>
-
-                                <div class="pt-3.5 zw-hairline-t flex items-center justify-between gap-2 text-xs zw-ink-muted">
-                                    <span>Diperbarui <span x-text="updatedAtDisplay">{{ $snapshot['updated_at_display'] }}</span></span>
-                                    <span x-show="realtimeConnected" x-cloak class="font-semibold text-emerald-700 dark:text-emerald-400">
-                                        Pembaruan langsung
-                                    </span>
-                                    <button type="button" x-show="!realtimeConnected" @click="refreshSnapshot()"
-                                        class="font-semibold text-telkom-600 dark:text-telkom-400 hover:underline zw-focus rounded">
-                                        Muat ulang
-                                    </button>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
+                <div class="flex flex-wrap gap-2 items-center text-[13px]">
+                    <span class="text-zinc-600 dark:text-zinc-400">Paling sering:</span>
+                    <a href="#katalog" @click="quickSearch('wifi')"
+                        class="min-h-[36px] px-3 py-1.5 rounded-full bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 hover:border-zinc-900 dark:hover:border-zinc-100 inline-flex items-center transition-colors duration-150">Wi-Fi
+                        tidak tersambung</a>
+                    <a href="#katalog" @click="quickSearch('sandi')"
+                        class="min-h-[36px] px-3 py-1.5 rounded-full bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 hover:border-zinc-900 dark:hover:border-zinc-100 inline-flex items-center transition-colors duration-150">Lupa
+                        kata sandi SSO</a>
+                    <a href="#katalog" @click="quickSearch('lan')"
+                        class="min-h-[36px] px-3 py-1.5 rounded-full bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 hover:border-zinc-900 dark:hover:border-zinc-100 inline-flex items-center transition-colors duration-150">Port
+                        LAN mati</a>
+                    <a href="#katalog" @click="quickSearch('kelas')"
+                        class="min-h-[36px] px-3 py-1.5 rounded-full bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 hover:border-zinc-900 dark:hover:border-zinc-100 inline-flex items-center transition-colors duration-150">Proyektor
+                        kelas</a>
                 </div>
             </div>
+
+            <a href="#laporan"
+                class="flex sm:hidden items-center justify-between gap-2.5 bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 rounded-[18px] px-3.5 py-3 text-[13px] border border-zinc-200 dark:border-zinc-800"
+                aria-label="Lihat laporan status jaringan">
+                <span class="font-semibold" x-text="snapshot.overall.label">{{ $overall['label'] }}</span>
+                <span class="text-xs text-zinc-600 dark:text-zinc-400">Riwayat &rarr;</span>
+            </a>
+
+            <aside
+                class="hidden sm:flex flex-col gap-4 bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 rounded-[28px] p-[26px] border border-zinc-200 dark:border-zinc-800"
+                aria-label="Status jaringan kampus">
+                <div class="flex items-center justify-between gap-2">
+                    <span class="text-[13px] font-semibold text-zinc-600 dark:text-zinc-400">Status jaringan
+                        kampus</span>
+                    <span class="text-xs font-semibold px-2.5 py-1 rounded-full inline-flex items-center"
+                        :class="badgeClass(snapshot.overall.code)">
+                        <span x-text="statusText(snapshot.overall.code)">
+                            {{ $overallCode === 'down' ? 'Gangguan' : ($overallCode === 'warn' ? 'Gangguan ringan' : 'Operasional') }}
+                        </span>
+                    </span>
+                </div>
+
+                <h2 class="font-display font-bold text-2xl leading-[1.15] tracking-[-0.02em] mb-2"
+                    x-text="overallHeadline(snapshot.overall.code)">
+                    {{ $overallCode === 'down' ? 'Gangguan jaringan terdeteksi' : ($overallCode === 'warn' ? 'Sebagian jaringan melambat' : 'Semua layanan berjalan normal') }}
+                </h2>
+
+
+                @if (count($activeAdvisories) > 0)
+                    <div class="bg-telkom-50 dark:bg-telkom-950/40 border border-telkom-600/25 rounded-[14px] px-3.5 py-3 text-xs text-zinc-900 dark:text-zinc-100"
+                        x-show="snapshot.active_advisories.length > 0">
+                        <div class="font-semibold mb-1.5 text-telkom-700 dark:text-telkom-300">Gangguan tercatat saat
+                            ini:</div>
+                        <template x-for="adv in snapshot.active_advisories.slice(0, 3)" :key="adv.id">
+                            <div class="mt-1 leading-snug">
+                                <span class="font-semibold" x-text="adv.area"></span>,
+                                <span class="text-zinc-600 dark:text-zinc-400" x-text="adv.public_status"></span>
+                            </div>
+                        </template>
+                        <noscript>
+                            @foreach (array_slice($activeAdvisories, 0, 3) as $adv)
+                                <div>{{ $adv['area'] }}, {{ $adv['public_status'] }}</div>
+                            @endforeach
+                        </noscript>
+                    </div>
+                @else
+                    <div class="bg-telkom-50 dark:bg-telkom-950/40 border border-telkom-600/25 rounded-[14px] px-3.5 py-3 text-xs text-zinc-900 dark:text-zinc-100"
+                        x-show="snapshot.active_advisories.length > 0" x-cloak>
+                        <div class="font-semibold mb-1.5 text-telkom-700 dark:text-telkom-300">Gangguan tercatat saat
+                            ini:</div>
+                        <template x-for="adv in snapshot.active_advisories.slice(0, 3)" :key="adv.id">
+                            <div class="mt-1 leading-snug">
+                                <span class="font-semibold" x-text="adv.area"></span>,
+                                <span class="text-zinc-600 dark:text-zinc-400" x-text="adv.public_status"></span>
+                            </div>
+                        </template>
+                    </div>
+                @endif
+
+                <div class="flex gap-3">
+                    <div
+                        class="flex-1 bg-zinc-100 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-2xl p-3.5">
+                        <div class="text-xs text-zinc-600 dark:text-zinc-400">Layanan aktif</div>
+                        <div class="font-display text-[30px] font-bold leading-tight mt-1 text-zinc-900 dark:text-zinc-100"
+                            x-text="snapshot.services.length">{{ count($servicesList) }}</div>
+                    </div>
+                    <div
+                        class="flex-1 bg-zinc-100 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-2xl p-3.5">
+                        <div class="text-xs text-zinc-600 dark:text-zinc-400">Kepatuhan SLA 30 hari</div>
+                        <div class="text-[13px] mt-1.5 font-semibold text-zinc-900 dark:text-zinc-100"
+                            x-text="snapshot.sla_summary.compliance_rate !== null ? snapshot.sla_summary.compliance_rate + '%' : 'Data mulai dikumpulkan'">
+                            {{ $slaRate !== null ? $slaRate . '%' : 'Data mulai dikumpulkan' }}
+                        </div>
+                    </div>
+                </div>
+
+                <div
+                    class="bg-zinc-100 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-2xl px-3.5 pt-3 pb-2.5">
+                    <div class="flex items-center justify-between text-xs text-zinc-600 dark:text-zinc-400 mb-2">
+                        <span class="font-semibold">Tren uptime Internet selama 30 hari (%)</span>
+                        <span x-text="avgUptime30() + '%'">100%</span>
+                    </div>
+                    <div class="relative h-24 w-full">
+                        <canvas id="heroUptimeChart"
+                            aria-label="Grafik tren uptime jaringan 30 hari terakhir"></canvas>
+                    </div>
+                </div>
+
+                <a href="#laporan"
+                    class="inline-flex items-center justify-between gap-2 pt-1 text-[13px] font-semibold text-telkom-600 dark:text-telkom-400 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-900 dark:focus-visible:outline-zinc-100 rounded-lg">
+                    <span>Lihat lebih detail</span>
+                    <i data-lucide="arrow-right" class="w-4 h-4" aria-hidden="true"></i>
+                </a>
+            </aside>
         </section>
 
-        {{-- Conditional Active Network Advisories --}}
-        @if (! empty($activeAdvisories))
-            <section class="zw-hairline-b bg-red-50/55 dark:bg-red-950/20">
-                <div class="max-w-6xl mx-auto px-5 sm:px-8 py-7 space-y-4">
-                    <div class="flex items-center justify-between gap-3 flex-wrap">
-                        <div class="flex items-center gap-2 text-red-800 dark:text-red-300">
-                            <i data-lucide="radio" class="w-4 h-4 shrink-0"></i>
-                            <h2 class="text-sm font-bold tracking-[-0.01em]">Pemberitahuan Gangguan Jaringan Aktif ({{ count($activeAdvisories) }})</h2>
-                        </div>
-                        <span class="text-xs text-red-700/90 dark:text-red-400">Tim jaringan PuTI sedang melakukan penanganan pada area berikut</span>
-                    </div>
-
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-                        @foreach ($activeAdvisories as $advisory)
-                            <div class="zw-card rounded-[20px] p-5 space-y-2.5 {{ $advisory['severity'] === 'outage' ? '!border-red-200 dark:!border-red-900/70' : '!border-amber-200 dark:!border-amber-900/70' }}">
-                                <div class="flex items-center justify-between gap-2">
-                                    <span class="text-xs font-semibold px-2.5 py-1 rounded-full {{ $advisory['severity'] === 'outage' ? 'bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-300' : 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300' }}">
-                                        {{ $advisory['label'] }}
-                                    </span>
-                                    <span class="text-xs zw-ink-muted tabular-nums">{{ $advisory['started_at_display'] }}</span>
-                                </div>
-                                <p class="text-[15px] font-bold tracking-[-0.01em]">{{ $advisory['area'] }}</p>
-                                <p class="text-xs zw-ink-secondary leading-relaxed">{{ $advisory['summary'] }}</p>
-                                <p class="text-xs font-semibold text-telkom-700 dark:text-telkom-400 pt-0.5">{{ $advisory['public_status'] }}</p>
-                            </div>
-                        @endforeach
-                    </div>
-                </div>
-            </section>
-        @endif
-
-        {{-- Section 1: Katalog Layanan & Target SLA --}}
-        <section id="katalog" class="py-16 sm:py-20 zw-hairline-b">
-            <div class="max-w-6xl mx-auto px-5 sm:px-8 space-y-8">
-                <div class="flex flex-col md:flex-row md:items-end justify-between gap-5">
-                    <div class="space-y-2">
-                        <h2 class="text-[26px] sm:text-[32px] font-extrabold tracking-[-0.03em] leading-tight">
-                            Katalog Layanan &amp; Target SLA
-                        </h2>
-                        <p class="text-sm sm:text-[15px] zw-ink-secondary max-w-xl">
-                            Pilih kategori layanan untuk melihat target penyelesaian resmi dan membuat tiket bantuan terarah.
+        <section class="bg-white dark:bg-zinc-900 border-y border-zinc-200 dark:border-zinc-800" id="katalog">
+            <div class="max-w-[1200px] mx-auto px-4 sm:px-6 py-9 sm:py-[72px]">
+                <div class="flex flex-wrap items-end justify-between gap-4 mb-6">
+                    <div>
+                        <h2
+                            class="font-display font-extrabold text-[32px] sm:text-[44px] leading-[1.05] tracking-[-0.03em] m-0">
+                            Katalog Layanan</h2>
+                        <p class="mt-2 mb-0 text-zinc-600 dark:text-zinc-400 max-w-[620px]">
+                            Pilih layanan sesuai kendala Anda. Setiap tombol membuka WhatsApp dengan template nama
+                            layanan dan data yang diperlukan teknisi.
                         </p>
                     </div>
-
-                    <div class="w-full md:w-76">
-                        <label for="catalog-search" class="sr-only">Cari layanan TI</label>
-                        <div class="relative">
-                            <i data-lucide="search" class="w-4 h-4 zw-ink-muted absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
-                            <input id="catalog-search" type="search" x-model="searchQuery"
-                                placeholder="Cari layanan atau kategori..."
-                                class="w-full h-11 pl-10 pr-4 rounded-[14px] zw-card text-sm placeholder:text-slate-400 zw-focus">
-                        </div>
-                    </div>
-                </div>
-
-                {{-- Zander-Style Tactile Segmented Category Switcher --}}
-                @if (! empty($allCategories))
-                    <div class="inline-flex max-w-full items-center gap-1 p-1 rounded-[15px] zw-track overflow-x-auto no-scrollbar"
+                    <div class="flex flex-wrap w-full sm:w-auto gap-1.5 p-1.5 bg-zinc-100 dark:bg-zinc-800 rounded-2xl"
                         role="tablist" aria-label="Filter kategori layanan">
-                        <button type="button" role="tab" @click="selectedCategory = 'all'"
-                            :aria-selected="selectedCategory === 'all'"
-                            :class="selectedCategory === 'all' ? 'zw-pill-active font-semibold' : 'zw-ink-secondary hover:text-slate-950 dark:hover:text-white font-medium'"
-                            class="px-3.5 py-2 rounded-[11px] text-xs shrink-0 transition-transform duration-150 active:scale-[0.98] zw-focus">
-                            Semua Kategori
-                        </button>
-                        @foreach ($allCategories as $categoryName)
-                            <button type="button" role="tab" @click="selectedCategory = {{ Js::from($categoryName) }}"
-                                :aria-selected="selectedCategory === {{ Js::from($categoryName) }}"
-                                :class="selectedCategory === {{ Js::from($categoryName) }} ? 'zw-pill-active font-semibold' : 'zw-ink-secondary hover:text-slate-950 dark:hover:text-white font-medium'"
-                                class="px-3.5 py-2 rounded-[11px] text-xs shrink-0 transition-transform duration-150 active:scale-[0.98] zw-focus">
-                                {{ $categoryName }}
+                        @foreach ($categoriesList as $cat)
+                            <button type="button" role="tab"
+                                :aria-selected="(activeCategory === @js($cat['id'])).toString()"
+                                @click="activeCategory = @js($cat['id'])"
+                                :class="activeCategory === @js($cat['id']) ?
+                                    'bg-zinc-900 dark:bg-zinc-100 text-zinc-50 dark:text-zinc-950 font-semibold' :
+                                    'bg-transparent text-zinc-700 dark:text-zinc-300 font-medium'"
+                                class="min-h-[44px] px-3.5 rounded-xl text-[13px] transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-900 dark:focus-visible:outline-zinc-100">
+                                {{ $cat['label'] }}
+                                <span class="opacity-65 ml-0.5"
+                                    x-text="categoryCount(@js($cat['id']))"></span>
                             </button>
                         @endforeach
                     </div>
-                @endif
-
-                {{-- Service Cards Grid --}}
-                @if (empty($catalogGroups))
-                    <div class="zw-shell rounded-[24px] p-10 text-center text-sm zw-ink-secondary">
-                        Belum ada layanan aktif yang dipublikasikan pada katalog saat ini.
-                    </div>
-                @else
-                    <div class="space-y-10">
-                        @foreach ($catalogGroups as $group)
-                            <div x-show="matchesGroup({{ Js::from($group['category']) }}, {{ Js::from(array_map(static fn (array $i): string => strtolower($i['name'].' '.$i['description'].' '.$i['category']), $group['items'])) }})"
-                                class="space-y-4">
-                                <div class="flex items-center justify-between gap-3 pb-2.5 zw-hairline-b">
-                                    <h3 class="text-[16px] font-bold tracking-[-0.02em]">{{ $group['category'] }}</h3>
-                                    <span class="text-xs font-semibold px-2.5 py-1 rounded-full {{ $group['status'] === 'outage' ? 'bg-red-50 text-red-700 ring-1 ring-inset ring-red-600/15 dark:bg-red-950/50 dark:text-red-300' : ($group['status'] === 'degraded' ? 'bg-amber-50 text-amber-800 ring-1 ring-inset ring-amber-600/20 dark:bg-amber-950/50 dark:text-amber-300' : 'bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-600/15 dark:bg-emerald-950/50 dark:text-emerald-300') }}">
-                                        {{ $group['status_label'] }}
-                                    </span>
-                                </div>
-
-                                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-                                    @foreach ($group['items'] as $service)
-                                        <article
-                                            x-show="matchesService({{ Js::from(strtolower($service['name'].' '.$service['description'].' '.$service['category'])) }})"
-                                            class="group zw-card zw-card-interactive rounded-[22px] p-6 flex flex-col justify-between">
-                                            <div class="space-y-4">
-                                                <div class="flex items-start justify-between gap-3">
-                                                    <div class="w-11 h-11 rounded-[14px] flex items-center justify-center shrink-0"
-                                                        style="background-color: var(--zw-accent-soft); color: var(--zw-accent);">
-                                                        <i data-lucide="{{ $service['icon'] }}" class="w-5 h-5"></i>
-                                                    </div>
-                                                    <span class="text-xs font-semibold px-2.5 py-1 rounded-[9px] zw-surface-subtle border border-slate-900/[0.06] dark:border-white/[0.08] zw-ink-secondary shrink-0 tabular-nums">
-                                                        Target SLA {{ $service['sla_resolution_hours'] }} Jam
-                                                    </span>
-                                                </div>
-
-                                                <div>
-                                                    <h4 class="font-bold text-[15px] tracking-[-0.015em] leading-snug">
-                                                        {{ $service['name'] }}
-                                                    </h4>
-                                                    <p class="text-[13px] zw-ink-secondary mt-2 leading-relaxed">
-                                                        {{ $service['description'] }}
-                                                    </p>
-                                                </div>
-                                            </div>
-
-                                            <div class="mt-6 pt-4 zw-hairline-t flex items-center justify-between gap-2">
-                                                <span class="text-xs zw-ink-muted leading-snug">
-                                                    {{ $service['authority_label'] }}
-                                                </span>
-                                                <a href="{{ route('ticket.create', ['category' => $service['category'], 'service_item' => $service['name']]) }}"
-                                                    class="inline-flex items-center gap-1 text-xs font-semibold text-telkom-600 dark:text-telkom-400 shrink-0 zw-focus rounded">
-                                                    <span>Ajukan Tiket</span>
-                                                    <i data-lucide="chevron-right" class="w-3.5 h-3.5 transition-transform duration-150 group-hover:translate-x-0.5"></i>
-                                                </a>
-                                            </div>
-                                        </article>
-                                    @endforeach
-                                </div>
-                            </div>
-                        @endforeach
-                    </div>
-                @endif
-            </div>
-        </section>
-
-        {{-- Section 2: Networks Report & 90-Day Health Timeline --}}
-        <section id="jaringan" class="py-16 sm:py-20 zw-surface-subtle zw-hairline-b">
-            <div class="max-w-6xl mx-auto px-5 sm:px-8 space-y-8">
-                <div class="space-y-2">
-                    <h2 class="text-[26px] sm:text-[32px] font-extrabold tracking-[-0.03em] leading-tight">
-                        Laporan Status Jaringan &amp; Layanan Inti
-                    </h2>
-                    <p class="text-sm sm:text-[15px] zw-ink-secondary max-w-2xl">
-                        Pemantauan kondisi infrastruktur jaringan dan layanan utama yang tersinkronisasi dari NING dan e-Ticket PuTI.
-                    </p>
                 </div>
 
-                {{-- Core Domain Health Bento Row --}}
-                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                    @foreach ($domains as $domain)
-                        <div class="zw-card rounded-[20px] p-5 flex flex-col justify-between gap-5">
+                <div class="grid grid-cols-[repeat(auto-fill,minmax(300px,1fr))] gap-4">
+                    @foreach ($servicesList as $svc)
+                        @php
+                            $svcHref = $buildWaHref($svc);
+                            $svcStatus = (string) ($svc['status'] ?? 'ok');
+                            $svcSlaText =
+                                ($svc['slaHours'] ?? null) !== null
+                                    ? 'SLA ' . $svc['slaHours'] . ' jam'
+                                    : 'SLA standar';
+                            $svcStatusLabel =
+                                $svcStatus === 'down'
+                                    ? 'Gangguan'
+                                    : ($svcStatus === 'warn'
+                                        ? 'Gangguan ringan'
+                                        : 'Normal');
+                        @endphp
+                        <article
+                            class="border border-zinc-200 dark:border-zinc-800 hover:border-zinc-900 dark:hover:border-zinc-100 rounded-3xl p-[22px] flex flex-col gap-3.5 bg-white dark:bg-zinc-900 transition duration-150 hover:-translate-y-0.5"
+                            x-show="isVisibleOnPage(@js($svc['id']))"
+                            @mouseenter="selectPreview(@js($svc['id']))"
+                            @focusin="selectPreview(@js($svc['id']))">
                             <div class="flex items-center justify-between gap-2">
-                                <div class="w-10 h-10 rounded-[12px] zw-surface-subtle border border-slate-900/[0.06] dark:border-white/[0.08] zw-ink-secondary flex items-center justify-center">
-                                    <i data-lucide="{{ $domain['icon'] }}" class="w-4 h-4"></i>
-                                </div>
-                                <span class="text-xs font-semibold px-2.5 py-1 rounded-full {{ $domain['status'] === 'outage' ? 'bg-red-50 text-red-700 ring-1 ring-inset ring-red-600/15 dark:bg-red-950/50 dark:text-red-300' : ($domain['status'] === 'degraded' ? 'bg-amber-50 text-amber-800 ring-1 ring-inset ring-amber-600/20 dark:bg-amber-950/50 dark:text-amber-300' : 'bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-600/15 dark:bg-emerald-950/50 dark:text-emerald-300') }}">
-                                    {{ $domain['status_label'] }}
-                                </span>
+                                <span
+                                    class="text-xs font-medium text-zinc-600 dark:text-zinc-400">{{ $svc['categoryLabel'] }}</span>
+                                <span
+                                    class="text-xs font-semibold px-2.5 py-1 rounded-full bg-telkom-50 dark:bg-telkom-950/60 text-telkom-700 dark:text-telkom-300 whitespace-nowrap">{{ $svcSlaText }}</span>
                             </div>
                             <div>
-                                <h3 class="font-bold text-[15px] tracking-[-0.015em]">{{ $domain['label'] }}</h3>
-                                <p class="text-xs zw-ink-muted mt-0.5">{{ $domain['category'] }}</p>
+                                <h3
+                                    class="font-display font-bold text-[19px] tracking-[-0.015em] leading-snug mb-1.5 mt-0">
+                                    {{ $svc['title'] }}</h3>
+                                <p class="m-0 text-sm text-zinc-700 dark:text-zinc-300">{{ $svc['description'] }}</p>
                             </div>
-                        </div>
+                            <div
+                                class="text-xs text-zinc-600 dark:text-zinc-400 bg-zinc-100 dark:bg-zinc-800 rounded-[10px] px-2.5 py-2">
+                                Siapkan: {{ $svc['needs'] }}
+                            </div>
+                            <footer
+                                class="mt-auto flex items-center justify-between gap-2.5 border-t border-zinc-200 dark:border-zinc-800 pt-3.5">
+                                <span class="text-xs font-medium text-zinc-600 dark:text-zinc-400"
+                                    x-text="serviceStatusLabel(serviceStatus(@js($svc['id']), @js($svcStatus)))">{{ $svcStatusLabel }}</span>
+                                <a class="min-h-[44px] px-3.5 rounded-xl bg-green-600 dark:bg-green-400 text-zinc-50 dark:text-zinc-950 text-[13px] font-semibold inline-flex items-center gap-[7px] transition duration-150 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-900 dark:focus-visible:outline-zinc-100 {{ $svcHref ? '' : 'opacity-55 cursor-not-allowed' }}"
+                                    href="{{ $svcHref ?? '#wa-unconfigured' }}"
+                                    @if ($svcHref) target="_blank" rel="noopener noreferrer" @else aria-disabled="true" tabindex="-1" title="Nomor WhatsApp belum dikonfigurasi" @endif
+                                    @click="if (!waLinkById(@js($svc['id']))) $event.preventDefault()"
+                                    aria-label="Chat admin PuTI tentang {{ $svc['title'] }}">
+                                    <i data-lucide="message-circle" class="w-[15px] h-[15px]" aria-hidden="true"></i>
+                                    <span>{{ $svcHref ? 'Chat admin' : 'Belum aktif' }}</span>
+                                </a>
+                            </footer>
+                        </article>
                     @endforeach
                 </div>
 
-                {{-- Concentric 90-Day Daily Network Timeline Shell --}}
-                <div id="riwayat" class="zw-shell rounded-[28px] p-2">
-                    <div class="zw-card rounded-[20px] p-6 sm:p-7 space-y-6">
-                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                            <div>
-                                <h3 class="text-[17px] font-bold tracking-[-0.02em]">Riwayat Kesehatan Jaringan 90 Hari Terakhir</h3>
-                                <p class="text-xs zw-ink-secondary mt-1">
-                                    @if ($timeline['total_incidents'] === 0)
-                                        Belum ada gangguan jaringan tercatat dalam 90 hari terakhir.
-                                    @else
-                                        Tercatat {{ $timeline['total_incidents'] }} insiden jaringan ({{ $timeline['normal_days'] }} hari normal, {{ $timeline['degraded_days'] }} hari latensi tinggi, {{ $timeline['outage_days'] }} hari gangguan).
-                                    @endif
-                                </p>
-                            </div>
-                            <div class="flex items-center gap-4 text-xs zw-ink-secondary">
-                                <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-[3px] bg-emerald-500 inline-block"></span> Normal</span>
-                                <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-[3px] bg-amber-400 inline-block"></span> Latensi Tinggi</span>
-                                <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-[3px] bg-red-500 inline-block"></span> Gangguan</span>
+                <nav x-show="totalPages() > 1" x-cloak aria-label="Navigasi halaman katalog layanan"
+                    class="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-zinc-200 dark:border-zinc-800 pt-5">
+                    <span class="text-xs sm:text-[13px] text-zinc-600 dark:text-zinc-400"
+                        x-text="pageRangeLabel()"></span>
+                    <div class="flex flex-wrap items-center gap-1.5">
+                        <button type="button" @click="goToPage(page - 1)" :disabled="page <= 1"
+                            aria-label="Halaman sebelumnya"
+                            class="min-h-[44px] px-3 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 hover:border-zinc-900 dark:hover:border-zinc-100 text-[13px] font-semibold inline-flex items-center gap-1 transition duration-150 active:scale-[0.98] disabled:opacity-45 disabled:cursor-not-allowed">
+                            <i data-lucide="chevron-left" class="w-4 h-4" aria-hidden="true"></i>
+                            <span class="hidden sm:inline">Sebelumnya</span>
+                        </button>
+
+                        <template x-for="p in pageNumbers()" :key="p">
+                            <button type="button" @click="goToPage(p)" :aria-current="page === p ? 'page' : null"
+                                :class="page === p ?
+                                    'bg-zinc-900 dark:bg-zinc-100 text-zinc-50 dark:text-zinc-950 border-zinc-900 dark:border-zinc-100' :
+                                    'bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-300 border-zinc-200 dark:border-zinc-800 hover:border-zinc-900 dark:hover:border-zinc-100'"
+                                class="min-w-[44px] min-h-[44px] px-3 rounded-xl border text-[13px] font-semibold inline-flex items-center justify-center transition duration-150 active:scale-[0.98]"
+                                x-text="p"></button>
+                        </template>
+
+                        <button type="button" @click="goToPage(page + 1)" :disabled="page >= totalPages()"
+                            aria-label="Halaman berikutnya"
+                            class="min-h-[44px] px-3 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 hover:border-zinc-900 dark:hover:border-zinc-100 text-[13px] font-semibold inline-flex items-center gap-1 transition duration-150 active:scale-[0.98] disabled:opacity-45 disabled:cursor-not-allowed">
+                            <span class="hidden sm:inline">Berikutnya</span>
+                            <i data-lucide="chevron-right" class="w-4 h-4" aria-hidden="true"></i>
+                        </button>
+                    </div>
+                </nav>
+
+                <p x-show="filteredCount() === 0" x-cloak class="mt-5 mb-0 text-zinc-600 dark:text-zinc-400">
+                    Tidak ada layanan yang cocok dengan pencarian Anda.
+                    <a href="{{ $generalWaHref ?? '#wa-unconfigured' }}"
+                        @if ($generalWaHref) target="_blank" rel="noopener noreferrer" @else aria-disabled="true" tabindex="-1" title="Nomor WhatsApp belum dikonfigurasi" @endif
+                        @click="if (!waLink(null)) $event.preventDefault()" class="font-semibold underline"
+                        aria-label="Chat admin PuTI tanpa template">Chat admin langsung</a>
+                </p>
+
+                <p x-show="filteredCount() > 0" class="mt-5 mb-0 text-[13px] text-zinc-600 dark:text-zinc-400">
+                    Layanan tidak ada di daftar?
+                    <a href="{{ $generalWaHref ?? '#wa-unconfigured' }}"
+                        @if ($generalWaHref) target="_blank" rel="noopener noreferrer" @else aria-disabled="true" tabindex="-1" title="Nomor WhatsApp belum dikonfigurasi" @endif
+                        @click="if (!waLink(null)) $event.preventDefault()" class="font-semibold underline"
+                        aria-label="Chat admin PuTI tanpa template">Chat admin langsung</a>
+                </p>
+            </div>
+        </section>
+
+        <section class="max-w-[1200px] mx-auto px-4 sm:px-6 py-12 sm:py-[72px]" id="alur">
+            <h2
+                class="font-display font-extrabold text-[32px] sm:text-4xl leading-[1.05] tracking-[-0.03em] mb-6 mt-0">
+                Cara melapor</h2>
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-5 items-stretch">
+                <div class="flex flex-col gap-3">
+                    <div
+                        class="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-[20px] p-5 flex gap-3.5">
+                        <b
+                            class="font-display text-[30px] font-extrabold text-telkom-600 dark:text-telkom-400 leading-none">1</b>
+                        <span>
+                            <b class="block mb-0.5">Pilih layanan</b>
+                            <span class="text-sm text-zinc-700 dark:text-zinc-300">WhatsApp terbuka dengan template
+                                pesan yang sudah terisi.</span>
+                        </span>
+                    </div>
+                    <div
+                        class="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-[20px] p-5 flex gap-3.5">
+                        <b
+                            class="font-display text-[30px] font-extrabold text-telkom-600 dark:text-telkom-400 leading-none">2</b>
+                        <span>
+                            <b class="block mb-0.5">Lengkapi dan kirim</b>
+                            <span class="text-sm text-zinc-700 dark:text-zinc-300">Isi nama, lokasi, dan keterangan
+                                singkat. Sertakan tangkapan layar bila ada.</span>
+                        </span>
+                    </div>
+                    <div
+                        class="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-[20px] p-5 flex gap-3.5">
+                        <b
+                            class="font-display text-[30px] font-extrabold text-telkom-600 dark:text-telkom-400 leading-none">3</b>
+                        <span>
+                            <b class="block mb-0.5">Ditangani teknisi</b>
+                            <span class="text-sm text-zinc-700 dark:text-zinc-300">Teknisi membalas perkembangan dan
+                                konfirmasi selesai di chat yang sama.</span>
+                        </span>
+                    </div>
+                </div>
+
+                @php
+                    $defaultPreviewMessage = $firstService
+                        ? implode("\n", [
+                            'Halo PuTI, saya ingin melaporkan kendala.',
+                            '',
+                            'Layanan: ' . $firstService['title'],
+                            'Nama: [nama lengkap]',
+                            'NIM / NIP: [nomor]',
+                            'Lokasi: [' . $firstService['locationHint'] . ']',
+                            'Keterangan: [apa yang terjadi]',
+                            '',
+                            'Dikirim dari katalog layanan PuTI',
+                        ])
+                        : 'Halo PuTI, saya ingin melaporkan kendala IT.';
+                @endphp
+                <div
+                    class="bg-zinc-100 dark:bg-[#0f1113] border border-zinc-200 dark:border-zinc-800 rounded-3xl overflow-hidden flex flex-col">
+                    <div
+                        class="bg-white dark:bg-zinc-900 border-b border-zinc-200 dark:border-zinc-800 px-4 py-3 flex items-center justify-between gap-3">
+                        <div class="flex items-center gap-2.5 min-w-0">
+                            <span
+                                class="w-8 h-8 rounded-full bg-zinc-100 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 flex items-center justify-center shrink-0">
+                                <img src="{{ asset('logo-puti.webp') }}" alt=""
+                                    class="w-5 h-5 object-contain">
+                            </span>
+                            <div class="min-w-0 leading-tight">
+                                <b class="block text-sm font-semibold truncate">Hotline PuTI Surabaya</b>
+                                <span class="text-[11px] text-zinc-500 dark:text-zinc-400">Pratinjau chat
+                                    WhatsApp</span>
                             </div>
                         </div>
+                        <button type="button" @click="copyPreviewMessage()"
+                            class="min-h-[36px] px-3 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 hover:border-zinc-900 dark:hover:border-zinc-100 text-xs font-semibold text-zinc-800 dark:text-zinc-100 inline-flex items-center gap-1.5 transition duration-150 active:scale-[0.98] shrink-0"
+                            aria-label="Salin template pesan WhatsApp">
+                            <i x-show="!copiedPreview" data-lucide="copy" class="w-3.5 h-3.5"
+                                aria-hidden="true"></i>
+                            <i x-show="copiedPreview" x-cloak data-lucide="check"
+                                class="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" aria-hidden="true"></i>
+                            <span x-text="copiedPreview ? 'Tersalin' : 'Salin pesan'">Salin pesan</span>
+                        </button>
+                    </div>
 
-                        <div class="rounded-[14px] zw-surface-subtle border border-slate-900/[0.06] dark:border-white/[0.07] p-3.5 space-y-2.5">
-                            <div class="grid gap-[3px] items-end h-11" style="grid-template-columns: repeat(90, minmax(0, 1fr));" role="list" aria-label="Grafik harian jaringan 90 hari">
-                                @foreach ($timeline['days'] as $day)
-                                    @php
-                                        $barColor = match ($day['status']) {
-                                            'outage' => 'bg-red-500 hover:opacity-80',
-                                            'degraded' => 'bg-amber-400 hover:opacity-80',
-                                            default => 'bg-emerald-500/85 hover:opacity-75',
-                                        };
-                                        $barSummary = $day['label'].': '.$day['status_label'].($day['incident_count'] > 0 ? ' ('.$day['incident_count'].' insiden)' : '');
-                                    @endphp
-                                    <button type="button"
-                                        role="listitem"
-                                        title="{{ $barSummary }}"
-                                        aria-label="{{ $barSummary }}"
-                                        @mouseenter="selectedDay = {{ Js::from($day) }}"
-                                        @focus="selectedDay = {{ Js::from($day) }}"
-                                        class="h-full w-full rounded-[3px] {{ $barColor }} transition-opacity duration-150 zw-focus"></button>
-                                @endforeach
-                            </div>
-
-                            <div class="flex items-center justify-between text-xs zw-ink-muted">
-                                <span>90 hari lalu</span>
-                                <span x-show="selectedDay" x-cloak class="font-semibold text-slate-800 dark:text-slate-200 tabular-nums"
-                                    x-text="selectedDay ? (selectedDay.label + ' — ' + selectedDay.status_label + (selectedDay.incident_count > 0 ? ' (' + selectedDay.incident_count + ' insiden)' : '')) : ''"></span>
-                                <span>Hari ini</span>
-                            </div>
-                        </div>
-
-                        {{-- Recent Resolved Network Reports --}}
-                        <div class="pt-5 zw-hairline-t space-y-3">
-                            <h4 class="text-sm font-bold tracking-[-0.01em]">Riwayat Penanganan Gangguan Jaringan Terbaru</h4>
-
-                            @if (empty($recentResolved))
-                                <p class="text-xs zw-ink-muted py-2">
-                                    Tidak ada riwayat gangguan jaringan yang tercatat dari pemantauan NING.
-                                </p>
-                            @else
-                                <div class="divide-y divide-slate-900/[0.06] dark:divide-white/[0.08]">
-                                    @foreach ($recentResolved as $incident)
-                                        <div x-data="{ open: false }" class="py-3.5">
-                                            <button type="button" @click="open = !open" :aria-expanded="open"
-                                                class="w-full flex items-center justify-between gap-3 text-left rounded-lg zw-focus">
-                                                <div class="min-w-0">
-                                                    <div class="flex items-center gap-2.5 flex-wrap">
-                                                        <span class="text-xs font-semibold px-2.5 py-0.5 rounded-full {{ $incident['severity'] === 'outage' ? 'bg-red-50 text-red-700 dark:bg-red-950/50 dark:text-red-300' : 'bg-amber-50 text-amber-800 dark:bg-amber-950/50 dark:text-amber-300' }}">
-                                                            {{ $incident['label'] }}
-                                                        </span>
-                                                        <span class="text-sm font-semibold">{{ $incident['area'] }}</span>
-                                                    </div>
-                                                    <p class="text-xs zw-ink-muted mt-1 tabular-nums">
-                                                        Pulih pada {{ $incident['resolved_at_display'] }}
-                                                        @if ($incident['duration_minutes'] !== null)
-                                                            , durasi penanganan {{ $incident['duration_minutes'] }} menit
-                                                        @endif
-                                                    </p>
-                                                </div>
-                                                <i data-lucide="chevron-down" class="w-4 h-4 zw-ink-muted shrink-0 transition-transform duration-200"
-                                                    :class="open ? 'rotate-180' : ''"></i>
-                                            </button>
-
-                                            <div class="collapse-smooth" :class="{ 'is-open': open }">
-                                                <div class="pt-2.5 text-xs zw-ink-secondary space-y-1">
-                                                    <p>{{ $incident['summary'] }}</p>
-                                                    <p class="zw-ink-muted tabular-nums">Mulai terdeteksi: {{ $incident['started_at_display'] }}</p>
-                                                </div>
-                                            </div>
-                                        </div>
-                                    @endforeach
+                    <div class="p-4 flex flex-col gap-3 flex-1 bg-zinc-100/80 dark:bg-[#121417]">
+                        <div class="flex items-start gap-2 max-w-[85%]">
+                            <span
+                                class="w-7 h-7 rounded-full bg-telkom-600 text-white text-xs font-bold flex items-center justify-center shrink-0 mt-0.5"
+                                aria-hidden="true">P</span>
+                            <div
+                                class="bg-white dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-2xl rounded-tl-sm px-3.5 py-2.5 text-[13px] text-zinc-800 dark:text-zinc-100">
+                                <div class="flex items-center justify-between gap-4 mb-1">
+                                    <span class="font-semibold text-xs text-telkom-600 dark:text-telkom-400">Admin
+                                        PuTI</span>
+                                    <span class="text-[11px] text-zinc-500 dark:text-zinc-400">08:00</span>
                                 </div>
-                            @endif
+                                <p class="m-0 leading-snug">Lengkapi chat di bawah dengan laporan anda, lalu kirim.</p>
+                            </div>
                         </div>
+
+                        <div class="flex justify-end">
+                            <div
+                                class="max-w-[92%] bg-[#dcf8c6] dark:bg-[#005c4b] text-zinc-900 dark:text-zinc-100 border border-emerald-600/20 dark:border-emerald-400/15 rounded-2xl rounded-br-sm px-4 py-3 text-[13px] leading-relaxed">
+                                <div class="whitespace-pre-line select-all cursor-text"
+                                    x-text="formatMessage(previewService)">{{ $defaultPreviewMessage }}</div>
+                                <div
+                                    class="mt-2 flex items-center justify-end gap-1 text-[11px] text-zinc-600 dark:text-emerald-200/80">
+                                    <span>08:01</span>
+                                    <i data-lucide="check-check" class="w-3.5 h-3.5" aria-hidden="true"></i>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div
+                        class="bg-white dark:bg-zinc-900 border-t border-zinc-200 dark:border-zinc-800 px-3.5 py-2.5 flex items-center justify-between gap-2">
+                        <span class="text-xs text-zinc-500 dark:text-zinc-400 truncate">
+                            Salin pesan lalu kirim lewat WhatsApp
+                        </span>
                     </div>
                 </div>
             </div>
         </section>
 
-        {{-- Closing Escalation Band --}}
-        <section class="py-16">
-            <div class="max-w-6xl mx-auto px-5 sm:px-8">
-                <div class="zw-shell rounded-[28px] p-2">
-                    <div class="rounded-[20px] bg-slate-950 dark:bg-slate-900 border border-slate-800 px-6 py-8 sm:px-10 sm:py-10 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6">
-                        <div class="space-y-2">
-                            <h2 class="text-xl sm:text-2xl font-bold tracking-[-0.025em] text-white">
-                                Butuh bantuan teknis untuk jaringan atau layanan kampus?
-                            </h2>
-                            <p class="text-sm text-slate-300 max-w-xl leading-relaxed">
-                                Masuk dengan akun SSO kampus untuk mengirim tiket bantuan dan memantau progres penanganan teknisi PuTI.
-                            </p>
-                        </div>
-                        <div class="flex flex-wrap items-center gap-3 shrink-0">
-                            <a href="{{ route('ticket.create') }}"
-                                class="inline-flex items-center gap-2 px-5 h-11 rounded-[13px] zw-cta-primary text-sm font-semibold zw-focus">
-                                <i data-lucide="plus-circle" class="w-4 h-4"></i>
-                                <span>Buat Tiket Bantuan</span>
-                            </a>
-                            @guest
-                                <a href="{{ route('login') }}"
-                                    class="inline-flex items-center gap-2 px-5 h-11 rounded-[13px] bg-white/10 hover:bg-white/15 border border-white/15 text-white text-sm font-semibold active:scale-[0.98] transition-transform duration-150 zw-focus">
-                                    <span>Masuk Portal</span>
-                                </a>
-                            @endguest
-                        </div>
+        <section class="max-w-[1200px] mx-auto px-4 sm:px-6 pb-12 sm:pb-[72px]" id="laporan">
+            <div
+                class="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-[28px] p-4 sm:p-7 flex flex-col gap-6">
+                <div class="flex flex-wrap items-end justify-between gap-3">
+                    <div>
+                        <h2 class="font-display font-extrabold text-[32px] leading-[1.05] tracking-[-0.03em] m-0"
+                            x-text="isMobile ? 'Riwayat 30 hari' : 'Riwayat 90 hari'">Riwayat 90 hari</h2>
+                        <p class="mt-1.5 mb-0 text-[13px] text-zinc-600 dark:text-zinc-400">
+                            Uptime dan jumlah insiden 30 hari terakhir, serta catatan harian tiap layanan.
+                        </p>
+                    </div>
+                    <div class="flex flex-wrap gap-3.5 text-xs text-zinc-600 dark:text-zinc-400">
+                        <span class="inline-flex items-center gap-1.5">
+                            <span class="w-2.5 h-2.5 rounded-[3px] bg-emerald-500 inline-block shrink-0"
+                                aria-hidden="true"></span>
+                            <span class="text-emerald-700 dark:text-emerald-400">Normal</span>
+                        </span>
+                        <span class="inline-flex items-center gap-1.5">
+                            <span class="w-2.5 h-2.5 rounded-[3px] bg-amber-500 inline-block shrink-0"
+                                aria-hidden="true"></span>
+                            <span class="text-amber-700 dark:text-amber-400">Gangguan ringan</span>
+                        </span>
+                        <span class="inline-flex items-center gap-1.5">
+                            <span class="w-2.5 h-2.5 rounded-[3px] bg-telkom-600 inline-block shrink-0"
+                                aria-hidden="true"></span>
+                            <span class="text-telkom-600 dark:text-telkom-400">Gangguan</span>
+                        </span>
                     </div>
                 </div>
+
+                <div
+                    class="bg-zinc-100 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-2xl p-4 sm:px-[18px]">
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+                        <b class="text-sm">Grafik uptime dan insiden jaringan (30 hari terakhir)</b>
+                        <span class="text-xs text-zinc-600 dark:text-zinc-400"
+                            x-text="'Total insiden 90 hari: ' + (snapshot.timeline_90_days.total_incidents || 0)"></span>
+                    </div>
+                    <div class="relative h-[180px] w-full">
+                        <canvas id="networkTrendChart"
+                            aria-label="Grafik uptime dan jumlah insiden jaringan 30 hari terakhir"></canvas>
+                    </div>
+                </div>
+
+                <div class="flex flex-col gap-[18px]">
+                    <template x-for="row in snapshot.service_histories" :key="row.name">
+                        <div class="flex flex-col gap-2">
+                            <div class="flex items-center justify-between text-sm">
+                                <b x-text="row.name"></b>
+                                <span class="text-zinc-600 dark:text-zinc-400"
+                                    x-text="row.uptime90d !== null ? row.uptime90d + '%' : 'Data mulai dikumpulkan'"></span>
+                            </div>
+                            <div class="flex gap-0.5 h-7" role="img" :aria-label="'Riwayat status ' + row.name">
+                                <template x-for="(day, idx) in visibleHistoryDays(row.daily90)"
+                                    :key="day.date + '-' + idx">
+                                    <span class="flex-1 rounded-[2px] cursor-default" :class="barBgClass(day.status)"
+                                        :title="day.date + ': ' + day.statusLabel"></span>
+                                </template>
+                            </div>
+                        </div>
+                    </template>
+                </div>
+            </div>
+        </section>
+
+        <section
+            class="max-w-[1200px] mx-auto px-4 sm:px-6 pb-12 sm:pb-[72px] grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] gap-8"
+            id="faq">
+            <div>
+                <h2 class="font-display font-extrabold text-[32px] sm:text-4xl leading-[1.05] tracking-[-0.03em] m-0">
+                    Pertanyaan yang sering muncul
+                </h2>
+            </div>
+            <div class="flex flex-col gap-2.5">
+                @foreach ($faqList as $item)
+                    <details
+                        class="group bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-[18px] px-5">
+                        <summary
+                            class="min-h-[60px] flex items-center justify-between gap-3 font-semibold cursor-pointer list-none">
+                            <span>{{ $item['q'] }}</span>
+                            <span
+                                class="text-[22px] text-zinc-600 dark:text-zinc-400 leading-none transition-transform duration-200 group-open:rotate-45"
+                                aria-hidden="true">+</span>
+                        </summary>
+                        <p class="mt-0 mb-[18px] text-zinc-700 dark:text-zinc-300 text-sm">{{ $item['a'] }}</p>
+                    </details>
+                @endforeach
             </div>
         </section>
     </main>
 
-    {{-- Minimal Footer --}}
-    <footer class="zw-hairline-t py-7">
-        <div class="max-w-6xl mx-auto px-5 sm:px-8 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs zw-ink-muted">
-            <p>&copy; {{ date('Y') }} Direktorat Pusat Teknologi Informasi (PuTI) Telkom University Kampus Surabaya.</p>
-            <div class="flex items-center gap-5">
-                <a href="#katalog" class="hover:text-slate-950 dark:hover:text-white transition-colors duration-150 zw-focus rounded">Katalog Layanan</a>
-                <a href="#jaringan" class="hover:text-slate-950 dark:hover:text-white transition-colors duration-150 zw-focus rounded">Laporan Jaringan</a>
-                <a href="{{ route('login') }}" class="hover:text-slate-950 dark:hover:text-white transition-colors duration-150 zw-focus rounded">Login Portal</a>
+    <footer class="bg-zinc-900 dark:bg-[#111113] text-zinc-300 border-t border-zinc-700 dark:border-zinc-800">
+        <div class="max-w-[1200px] mx-auto px-4 sm:px-6 py-12 flex flex-wrap justify-between gap-8">
+            <div class="flex-[1_1_280px]">
+                <b class="block font-display text-[22px] text-white">PuTI Surabaya</b>
+                <span class="text-[13px]">Direktorat Pusat Teknologi Informasi, Telkom University Surabaya</span>
+                <div class="mt-3 text-xs">
+                    @auth
+                        <a href="{{ route('portal') }}"
+                            class="text-zinc-400 underline hover:text-zinc-200 transition-colors">Buka Portal Staf</a>
+                    @else
+                        <a href="{{ route('login') }}"
+                            class="text-zinc-400 underline hover:text-zinc-200 transition-colors">Portal Staf</a>
+                    @endauth
+                </div>
+            </div>
+            <div class="flex-[1_1_220px] text-sm">
+                <div class="text-xs text-zinc-400">Hotline WhatsApp resmi</div>
+                @if ($generalWaHref)
+                    <a href="{{ $generalWaHref }}" target="_blank" rel="noopener noreferrer"
+                        class="text-white font-bold underline">{{ $waDisplayLabel }}</a>
+                @else
+                    <b class="text-white">Belum dikonfigurasi</b>
+                @endif
+                <div class="text-xs text-zinc-400 mt-1">Satu-satunya kanal pengajuan</div>
+            </div>
+            <div class="flex-[1_1_180px] text-sm">
+                <div class="text-xs text-zinc-400">Jam layanan</div>
+                <span>{{ $hoursLabel }}</span>
+            </div>
+            <div class="flex-[1_1_180px] text-sm">
+                <div class="text-xs text-zinc-400">Lokasi</div>
+                <span>{{ $locationLabel }}</span>
             </div>
         </div>
     </footer>
 
-    @include('helpers.darkmode')
+    <div
+        class="block sm:hidden fixed inset-x-0 bottom-0 px-4 pt-2.5 pb-[18px] bg-[#f8f8f8] dark:bg-zinc-950 border-t border-zinc-200 dark:border-zinc-800 z-40">
+        <a class="h-[52px] rounded-2xl bg-telkom-600 hover:bg-telkom-700 text-white font-semibold text-[15px] flex items-center justify-center gap-2 transition duration-150 active:scale-[0.98] {{ $generalWaHref ? '' : 'opacity-55 cursor-not-allowed' }}"
+            href="{{ $generalWaHref ?? '#wa-unconfigured' }}"
+            @if ($generalWaHref) target="_blank" rel="noopener noreferrer" @else aria-disabled="true" tabindex="-1" title="Nomor WhatsApp belum dikonfigurasi" @endif
+            :href="waLink(null) || '#wa-unconfigured'" :target="waLink(null) ? '_blank' : null"
+            :rel="waLink(null) ? 'noopener noreferrer' : null" :aria-disabled="waLink(null) ? null : 'true'"
+            :tabindex="waLink(null) ? null : '-1'"
+            :title="waLink(null) ? 'Chat Admin PuTI lewat WhatsApp' : 'Nomor WhatsApp belum dikonfigurasi'"
+            :class="{ 'opacity-55 cursor-not-allowed': !waLink(null) }"
+            @click="if (!waLink(null)) $event.preventDefault()" aria-label="Chat Admin PuTI lewat WhatsApp">
+            <i data-lucide="message-circle" class="w-[18px] h-[18px] text-white" aria-hidden="true"></i>
+            <span x-text="waLink(null) ? 'Chat Admin PuTI' : 'Nomor WhatsApp belum dikonfigurasi'">
+                {{ $generalWaHref ? 'Chat Admin PuTI' : 'Nomor WhatsApp belum dikonfigurasi' }}
+            </span>
+        </a>
+    </div>
 
     <script>
-        function publicServiceLanding(initial) {
+        function putiKatalogApp(initialSnapshot, snapshotUrl) {
             return {
-                snapshotUrl: initial.snapshotUrl,
-                overall: initial.overall,
-                updatedAtDisplay: initial.updatedAtDisplay,
+                snapshot: initialSnapshot,
+                snapshotUrl: snapshotUrl,
+                activeCategory: 'all',
                 searchQuery: '',
-                selectedCategory: 'all',
-                selectedDay: null,
-                realtimeConnected: false,
+                page: 1,
+                copiedPreview: false,
+                mobileMenuOpen: false,
+                isDark: document.documentElement.classList.contains('dark'),
+                isMobile: window.innerWidth < 640,
+                isCompactPagination: window.innerWidth < 768,
+                heroChart: null,
+                trendChart: null,
+                previewService: (initialSnapshot.services && initialSnapshot.services.length > 0) ?
+                    initialSnapshot.services[0] : null,
+
+                get perPage() {
+                    return this.isCompactPagination ? 3 : 6;
+                },
+
+                get daily30() {
+                    const days = (this.snapshot.timeline_90_days && this.snapshot.timeline_90_days.days) || [];
+                    return days.slice(-30);
+                },
+
+                avgUptime30() {
+                    const days = this.daily30;
+                    if (!days.length) return '100';
+                    const sum = days.reduce((acc, d) => acc + (typeof d.uptime_pct === 'number' ? d.uptime_pct : 100), 0);
+                    return (sum / days.length).toFixed(2).replace(/\.00$/, '');
+                },
 
                 init() {
-                    if (window.SimassRealtime && typeof window.SimassRealtime.subscribePublicNetworkStatus === 'function') {
-                        window.SimassRealtime.subscribePublicNetworkStatus({
-                            onConnectionChange: (connected) => {
-                                this.realtimeConnected = Boolean(connected);
+                    const syncViewport = () => {
+                        this.isMobile = window.innerWidth < 640;
+                        this.isCompactPagination = window.innerWidth < 768;
+                        if (this.page > this.totalPages()) {
+                            this.page = this.totalPages();
+                        }
+                    };
+                    window.addEventListener('resize', syncViewport);
+
+                    window.addEventListener('public-network-status-updated', () => {
+                        this.refreshSnapshot();
+                    });
+
+                    this.$watch('activeCategory', () => {
+                        this.page = 1;
+                    });
+                    this.$watch('searchQuery', () => {
+                        this.page = 1;
+                    });
+
+                    setInterval(() => {
+                        if (!document.hidden) {
+                            this.refreshSnapshot();
+                        }
+                    }, 60000);
+
+                    this.$nextTick(() => {
+                        if (window.lucide && typeof window.lucide.createIcons === 'function') {
+                            window.lucide.createIcons();
+                        }
+                        this.renderCharts();
+                    });
+                },
+
+                chartPalette() {
+                    return this.isDark ? {
+                        accent: '#cf343b',
+                        accentFill: 'rgba(207, 52, 59, 0.22)',
+                        barFill: 'rgba(161, 161, 170, 0.35)',
+                        grid: 'rgba(255, 255, 255, 0.08)',
+                        tick: '#a1a1aa',
+                        tooltipBg: '#18181b',
+                        tooltipText: '#f4f4f5',
+                    } : {
+                        accent: '#b6252a',
+                        accentFill: 'rgba(182, 37, 42, 0.14)',
+                        barFill: 'rgba(82, 82, 91, 0.28)',
+                        grid: 'rgba(24, 24, 27, 0.08)',
+                        tick: '#52525b',
+                        tooltipBg: '#18181b',
+                        tooltipText: '#f4f4f5',
+                    };
+                },
+
+                renderCharts() {
+                    if (typeof window.Chart === 'undefined') {
+                        return;
+                    }
+
+                    const days = this.daily30;
+                    const labels = days.map(d => d.label || d.date || '');
+                    const uptimes = days.map(d => (typeof d.uptime_pct === 'number' ? d.uptime_pct : 100));
+                    const incidents = days.map(d => Number(d.incident_count || 0));
+                    const p = this.chartPalette();
+
+                    const heroCanvas = document.getElementById('heroUptimeChart');
+                    if (heroCanvas) {
+                        if (this.heroChart) {
+                            this.heroChart.destroy();
+                        }
+                        this.heroChart = new window.Chart(heroCanvas.getContext('2d'), {
+                            type: 'line',
+                            data: {
+                                labels: labels,
+                                datasets: [{
+                                    label: 'Uptime (%)',
+                                    data: uptimes,
+                                    borderColor: p.accent,
+                                    backgroundColor: p.accentFill,
+                                    borderWidth: 2,
+                                    pointRadius: 0,
+                                    pointHoverRadius: 4,
+                                    fill: true,
+                                    tension: 0.3,
+                                }],
                             },
-                            onUpdate: () => {
-                                this.refreshSnapshot();
+                            options: {
+                                responsive: true,
+                                maintainAspectRatio: false,
+                                animation: false,
+                                plugins: {
+                                    legend: {
+                                        display: false
+                                    },
+                                    tooltip: {
+                                        backgroundColor: p.tooltipBg,
+                                        titleColor: p.tooltipText,
+                                        bodyColor: p.tooltipText,
+                                        callbacks: {
+                                            label: (ctx) => 'Uptime: ' + ctx.parsed.y + '%',
+                                        },
+                                    },
+                                },
+                                scales: {
+                                    x: {
+                                        display: false
+                                    },
+                                    y: {
+                                        min: Math.max(0, Math.floor(Math.min(...uptimes, 95) - 2)),
+                                        max: 100,
+                                        ticks: {
+                                            color: p.tick,
+                                            font: {
+                                                size: 10
+                                            },
+                                            maxTicksLimit: 3,
+                                            callback: (v) => v + '%',
+                                        },
+                                        grid: {
+                                            color: p.grid
+                                        },
+                                        border: {
+                                            display: false
+                                        },
+                                    },
+                                },
+                            },
+                        });
+                    }
+
+                    const trendCanvas = document.getElementById('networkTrendChart');
+                    if (trendCanvas) {
+                        if (this.trendChart) {
+                            this.trendChart.destroy();
+                        }
+                        this.trendChart = new window.Chart(trendCanvas.getContext('2d'), {
+                            data: {
+                                labels: labels,
+                                datasets: [{
+                                        type: 'line',
+                                        label: 'Uptime (%)',
+                                        data: uptimes,
+                                        yAxisID: 'yUptime',
+                                        borderColor: p.accent,
+                                        backgroundColor: p.accentFill,
+                                        borderWidth: 2,
+                                        pointRadius: 1.5,
+                                        pointHoverRadius: 4,
+                                        fill: true,
+                                        tension: 0.25,
+                                    },
+                                    {
+                                        type: 'bar',
+                                        label: 'Insiden',
+                                        data: incidents,
+                                        yAxisID: 'yIncidents',
+                                        backgroundColor: p.barFill,
+                                        borderRadius: 4,
+                                        maxBarThickness: 14,
+                                    },
+                                ],
+                            },
+                            options: {
+                                responsive: true,
+                                maintainAspectRatio: false,
+                                animation: false,
+                                interaction: {
+                                    mode: 'index',
+                                    intersect: false
+                                },
+                                plugins: {
+                                    legend: {
+                                        display: true,
+                                        position: 'top',
+                                        align: 'end',
+                                        labels: {
+                                            color: p.tick,
+                                            boxWidth: 10,
+                                            boxHeight: 10,
+                                            font: {
+                                                size: 11
+                                            },
+                                        },
+                                    },
+                                    tooltip: {
+                                        backgroundColor: p.tooltipBg,
+                                        titleColor: p.tooltipText,
+                                        bodyColor: p.tooltipText,
+                                    },
+                                },
+                                scales: {
+                                    x: {
+                                        ticks: {
+                                            color: p.tick,
+                                            font: {
+                                                size: 10
+                                            },
+                                            maxTicksLimit: 6,
+                                        },
+                                        grid: {
+                                            display: false
+                                        },
+                                        border: {
+                                            display: false
+                                        },
+                                    },
+                                    yUptime: {
+                                        position: 'left',
+                                        min: Math.max(0, Math.floor(Math.min(...uptimes, 95) - 2)),
+                                        max: 100,
+                                        ticks: {
+                                            color: p.tick,
+                                            font: {
+                                                size: 10
+                                            },
+                                            callback: (v) => v + '%',
+                                        },
+                                        grid: {
+                                            color: p.grid
+                                        },
+                                        border: {
+                                            display: false
+                                        },
+                                    },
+                                    yIncidents: {
+                                        position: 'right',
+                                        beginAtZero: true,
+                                        suggestedMax: Math.max(3, ...incidents),
+                                        ticks: {
+                                            color: p.tick,
+                                            font: {
+                                                size: 10
+                                            },
+                                            stepSize: 1,
+                                        },
+                                        grid: {
+                                            display: false
+                                        },
+                                        border: {
+                                            display: false
+                                        },
+                                    },
+                                },
                             },
                         });
                     }
@@ -670,46 +1015,238 @@
                 async refreshSnapshot() {
                     try {
                         const res = await fetch(this.snapshotUrl, {
-                            headers: { 'Accept': 'application/json' },
+                            headers: {
+                                'Accept': 'application/json'
+                            },
                         });
                         if (!res.ok) return;
                         const payload = await res.json();
                         if (payload && payload.success && payload.data) {
-                            this.overall = payload.data.overall;
-                            this.updatedAtDisplay = payload.data.updated_at_display;
+                            this.snapshot = payload.data;
+                            this.$nextTick(() => this.renderCharts());
                         }
-                    } catch (_) {}
+                    } catch (_) {
+                        // Keep existing snapshot on transient network errors.
+                    }
                 },
 
-                matchesGroup(category, searchableItems) {
-                    if (this.selectedCategory !== 'all' && this.selectedCategory !== category) {
+                toggleTheme() {
+                    const root = document.documentElement;
+                    root.classList.add('theme-switching');
+                    this.isDark = !this.isDark;
+                    root.classList.toggle('dark', this.isDark);
+                    root.style.colorScheme = this.isDark ? 'dark' : 'light';
+                    localStorage.setItem('theme', this.isDark ? 'dark' : 'light');
+                    void root.offsetWidth;
+                    requestAnimationFrame(() => {
+                        root.classList.remove('theme-switching');
+                        this.renderCharts();
+                    });
+                },
+
+                formatMessage(svc) {
+                    if (!svc) {
+                        return 'Halo PuTI, saya ingin melaporkan kendala IT.';
+                    }
+                    return [
+                        'Halo PuTI, saya ingin melaporkan kendala.',
+                        '',
+                        'Layanan: ' + svc.title,
+                        'Nama: [nama lengkap]',
+                        'NIM / NIP: [nomor]',
+                        'Lokasi: [' + svc.locationHint + ']',
+                        'Keterangan: [apa yang terjadi]',
+                        '',
+                        'Dikirim dari katalog layanan PuTI',
+                    ].join('\n');
+                },
+
+                async copyPreviewMessage() {
+                    const text = this.formatMessage(this.previewService);
+                    try {
+                        if (navigator.clipboard && window.isSecureContext) {
+                            await navigator.clipboard.writeText(text);
+                        } else {
+                            const ta = document.createElement('textarea');
+                            ta.value = text;
+                            ta.setAttribute('readonly', '');
+                            ta.className = 'sr-only';
+                            document.body.appendChild(ta);
+                            ta.select();
+                            document.execCommand('copy');
+                            document.body.removeChild(ta);
+                        }
+                        this.copiedPreview = true;
+                        setTimeout(() => {
+                            this.copiedPreview = false;
+                        }, 2000);
+                    } catch (_) {
+                        // Ignore clipboard errors in restricted contexts.
+                    }
+                },
+
+                waLink(svc) {
+                    const base = (this.snapshot && this.snapshot.wa_url) ? String(this.snapshot.wa_url).trim() : '';
+                    if (!base) {
+                        return null;
+                    }
+                    if (!svc) {
+                        return base;
+                    }
+                    const sep = base.includes('?') ? '&' : '?';
+                    return base + sep + 'text=' + encodeURIComponent(this.formatMessage(svc));
+                },
+
+                findService(id) {
+                    const list = (this.snapshot && this.snapshot.services) || [];
+                    return list.find(s => String(s.id) === String(id)) || null;
+                },
+
+                selectPreview(id) {
+                    const found = this.findService(id);
+                    if (found) {
+                        this.previewService = found;
+                    }
+                },
+
+                waLinkById(id) {
+                    return this.waLink(this.findService(id));
+                },
+
+                serviceStatus(id, fallback) {
+                    const found = this.findService(id);
+                    return found && found.status ? found.status : fallback;
+                },
+
+                serviceStatusLabel(code) {
+                    if (code === 'down') return 'Gangguan';
+                    if (code === 'warn') return 'Gangguan ringan';
+                    return 'Normal';
+                },
+
+                matchesServiceById(id) {
+                    const svc = this.findService(id);
+                    if (!svc) {
                         return false;
                     }
-                    const q = this.searchQuery.trim().toLowerCase();
-                    if (!q) return true;
-                    return searchableItems.some((text) => text.includes(q));
+                    return this.matchesService(svc);
                 },
 
-                matchesService(searchableText) {
+                matchesService(svc) {
+                    const catOk = this.activeCategory === 'all' || svc.category === this.activeCategory;
                     const q = this.searchQuery.trim().toLowerCase();
-                    if (!q) return true;
-                    return searchableText.includes(q);
+                    if (!q) {
+                        return catOk;
+                    }
+                    const haystack = (svc.title + ' ' + svc.description + ' ' + svc.categoryLabel + ' ' + svc.needs)
+                        .toLowerCase();
+                    return catOk && haystack.includes(q);
                 },
 
-                statusShortLabel(status) {
-                    if (status === 'outage') return 'Gangguan';
-                    if (status === 'degraded') return 'Menurun';
+                categoryCount(catId) {
+                    const list = (this.snapshot && this.snapshot.services) || [];
+                    if (catId === 'all') {
+                        return list.length;
+                    }
+                    return list.filter(s => s.category === catId).length;
+                },
+
+                filteredServices() {
+                    const list = (this.snapshot && this.snapshot.services) || [];
+                    return list.filter(s => this.matchesService(s));
+                },
+
+                filteredCount() {
+                    return this.filteredServices().length;
+                },
+
+                totalPages() {
+                    return Math.max(1, Math.ceil(this.filteredCount() / this.perPage));
+                },
+
+                pageNumbers() {
+                    return Array.from({
+                        length: this.totalPages()
+                    }, (_, i) => i + 1);
+                },
+
+                isVisibleOnPage(id) {
+                    const filtered = this.filteredServices();
+                    const idx = filtered.findIndex(s => String(s.id) === String(id));
+                    if (idx === -1) {
+                        return false;
+                    }
+                    const current = Math.min(this.page, this.totalPages());
+                    const start = (current - 1) * this.perPage;
+                    return idx >= start && idx < start + this.perPage;
+                },
+
+                goToPage(p) {
+                    const next = Math.max(1, Math.min(Number(p) || 1, this.totalPages()));
+                    this.page = next;
+                    const target = document.getElementById('katalog');
+                    if (target && target.getBoundingClientRect().top < 0) {
+                        target.scrollIntoView({
+                            behavior: 'smooth'
+                        });
+                    }
+                },
+
+                pageRangeLabel() {
+                    const total = this.filteredCount();
+                    if (total === 0) {
+                        return '';
+                    }
+                    const current = Math.min(this.page, this.totalPages());
+                    const start = (current - 1) * this.perPage + 1;
+                    const end = Math.min(current * this.perPage, total);
+                    return 'Menampilkan ' + start + '-' + end + ' dari ' + total + ' layanan';
+                },
+
+                submitSearch() {
+                    this.activeCategory = 'all';
+                    const target = document.getElementById('katalog');
+                    if (target) {
+                        target.scrollIntoView({
+                            behavior: 'smooth'
+                        });
+                    }
+                },
+
+                quickSearch(term) {
+                    this.searchQuery = term;
+                    this.activeCategory = 'all';
+                },
+
+                visibleHistoryDays(daily90) {
+                    if (!Array.isArray(daily90)) {
+                        return [];
+                    }
+                    return this.isMobile ? daily90.slice(-30) : daily90;
+                },
+
+                badgeClass(code) {
+                    if (code === 'down') return 'bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-200';
+                    if (code === 'warn') return 'bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-200';
+                    return 'bg-zinc-100 text-zinc-900 dark:bg-zinc-800 dark:text-zinc-100';
+                },
+
+                barBgClass(code) {
+                    if (code === 'down') return 'bg-telkom-600';
+                    if (code === 'warn') return 'bg-amber-500';
+                    return 'bg-emerald-500';
+                },
+
+                statusText(code) {
+                    if (code === 'down') return 'Gangguan';
+                    if (code === 'warn') return 'Gangguan ringan';
                     return 'Operasional';
                 },
 
-                statusBadgeClass(status) {
-                    if (status === 'outage') {
-                        return 'bg-red-50 text-red-700 ring-1 ring-inset ring-red-600/15 dark:bg-red-950/50 dark:text-red-300 dark:ring-red-400/20';
-                    }
-                    if (status === 'degraded') {
-                        return 'bg-amber-50 text-amber-800 ring-1 ring-inset ring-amber-600/20 dark:bg-amber-950/50 dark:text-amber-300 dark:ring-amber-400/20';
-                    }
-                    return 'bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-600/15 dark:bg-emerald-950/50 dark:text-emerald-300 dark:ring-emerald-400/20';
+                overallHeadline(code) {
+                    if (code === 'down') return 'Gangguan jaringan terdeteksi';
+                    if (code === 'warn') return 'Sebagian jaringan melambat';
+                    return 'Semua layanan berjalan normal';
                 },
             };
         }

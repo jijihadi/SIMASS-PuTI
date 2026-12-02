@@ -9,6 +9,8 @@
 
 @theme {
     --font-sans: "Plus Jakarta Sans", "sans-serif";
+    --font-display: "Inter Tight", "Plus Jakarta Sans", "sans-serif";
+    --font-inter: "Inter", "Plus Jakarta Sans", "sans-serif";
     --color-telkom-50: #fff1f1;
     --color-telkom-100: #ffe0e0;
     --color-telkom-200: #ffc5c5;
@@ -133,18 +135,22 @@ button, a, [role="button"], input[type="button"], input[type="submit"], input[ty
     overflow: hidden;
 }
 
+[x-cloak] {
+    display: none !important;
+}
+
+details > summary::-webkit-details-marker {
+    display: none;
+}
+
 /* Respect user accessibility preference */
 @media (prefers-reduced-motion: reduce) {
-    .fade-in-up,
-    .float-anim,
-    .shake-error {
-        animation: none !important;
-    }
-
     *,
     *::before,
     *::after {
         scroll-behavior: auto !important;
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
         transition-duration: 0.01ms !important;
     }
 }

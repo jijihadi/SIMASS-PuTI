@@ -22,16 +22,85 @@ beforeEach(function () {
 test('public landing page is accessible to both guests and authenticated users', function () {
     $this->get('/')
         ->assertOk()
-        ->assertSee('Layanan TI dan Status Jaringan Kampus Surabaya')
-        ->assertSee('Masuk Portal')
-        ->assertSee('Semua Layanan Operasional');
+        ->assertSee('Ada kendala IT?')
+        ->assertSee('Lapor lewat Hotline.')
+        ->assertSee('Portal Staf')
+        ->assertSee('Semua Layanan Operasional')
+        ->assertSee('Kenapa harus lewat WhatsApp?')
+        ->assertSee('https://wa.me/message/GLS2FBCNLC52G1', false)
+        ->assertSee('id="heroUptimeChart"', false)
+        ->assertSee('id="networkTrendChart"', false)
+        ->assertDontSee('dot-ok')
+        ->assertDontSee('#0b1120')
+        ->assertDontSee('#111827')
+        ->assertDontSee('[NOMOR WA PuTI]')
+        ->assertDontSee('[HARI & JAM LAYANAN]')
+        ->assertDontSee('[GEDUNG / RUANG PuTI]')
+        ->assertDontSee('[KEBIJAKAN')
+        ->assertDontSee('SLA —');
 
     $user = User::factory()->create();
 
     $this->actingAs($user)
         ->get('/')
         ->assertOk()
-        ->assertSee('Buka Portal');
+        ->assertSee('Buka Portal Staf')
+        ->assertSee("localStorage.getItem('theme')", false)
+        ->assertSee('bg-telkom-600', false)
+        ->assertDontSee('<style>', false)
+        ->assertDontSee('style="', false)
+        ->assertDontSee('prefers-color-scheme: dark');
+
+    $this->actingAs($user)
+        ->get(route('portal'))
+        ->assertOk()
+        ->assertSee('Landing Page')
+        ->assertSee('href="'.route('landing').'"', false);
+});
+
+test('landing page disables WhatsApp buttons when wa_url is empty and encodes service templates when set', function () {
+    config()->set('services.puti_hotline.wa_url', '');
+    config()->set('services.puti_hotline.wa_number', '');
+    PublicServiceHealthService::forgetCache();
+
+    $this->get('/')
+        ->assertOk()
+        ->assertSee('Nomor WhatsApp belum dikonfigurasi')
+        ->assertDontSee('https://wa.me/?text=');
+
+    config()->set('services.puti_hotline.wa_url', 'https://wa.me/message/GLS2FBCNLC52G1');
+    PublicServiceHealthService::forgetCache();
+
+    ServiceCatalog::create([
+        'category' => 'Jaringan & Internet',
+        'name' => 'Wi-Fi Kampus (Eduroam / TelU-Guest)',
+        'description' => 'Gagal login Eduroam, sinyal lemah, atau perangkat tidak tersambung.',
+        'icon' => 'wifi',
+        'authority' => 'local',
+        'sla_resolution_hours' => 4,
+        'is_active' => true,
+        'sort_order' => 1,
+    ]);
+
+    $response = $this->get('/')->assertOk();
+
+    $expectedBody = implode("\n", [
+        'Halo PuTI, saya ingin melaporkan kendala.',
+        '',
+        'Layanan: Wi-Fi Kampus (Eduroam / TelU-Guest)',
+        'Nama: [nama lengkap]',
+        'NIM / NIP: [nomor]',
+        'Lokasi: [gedung, lantai, ruang]',
+        'Keterangan: [apa yang terjadi]',
+        '',
+        'Dikirim dari katalog layanan PuTI',
+    ]);
+
+    $response
+        ->assertSee('https://wa.me/message/GLS2FBCNLC52G1?text='.rawurlencode($expectedBody), false)
+        ->assertSee('rel="noopener noreferrer"', false)
+        ->assertSee('aria-label="Chat admin PuTI tentang Wi-Fi Kampus (Eduroam / TelU-Guest)"', false)
+        ->assertSee('wa.me/message/GLS2FBCNLC52G1');
 });
 
 test('landing page shows active service catalog items and hides inactive ones', function () {
@@ -60,7 +129,7 @@ test('landing page shows active service catalog items and hides inactive ones', 
     $this->get('/')
         ->assertOk()
         ->assertSee('Wi-Fi Gedung A')
-        ->assertSee('Target SLA 4 Jam')
+        ->assertSee('SLA 4 jam')
         ->assertDontSee('Layanan Arsip Nonaktif');
 });
 
@@ -219,7 +288,7 @@ test('admin CSV import upserts case-insensitively, skips malformed rows, logs au
     ]);
 
     // Warm public landing cache
-    $this->get('/')->assertOk()->assertSee('Target SLA 12 Jam');
+    $this->get('/')->assertOk()->assertSee('SLA 12 jam');
 
     $csvContent = implode("\n", [
         'category,name,sla_resolution_hours,authority,icon,description,is_active,sort_order',
@@ -243,7 +312,7 @@ test('admin CSV import upserts case-insensitively, skips malformed rows, logs au
     // Cache flushed: updated SLA & new service appear immediately on /
     $this->get('/')
         ->assertOk()
-        ->assertSee('Target SLA 3 Jam')
+        ->assertSee('SLA 3 jam')
         ->assertSee('Peminjaman Perangkat AV');
 });
 
