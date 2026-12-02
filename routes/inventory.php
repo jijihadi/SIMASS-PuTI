@@ -14,11 +14,12 @@ Route::prefix('inventory')->name('inventory.')->group(function () {
     Route::get('/mutations', [InventoryController::class, 'mutationsIndex'])->name('mutations.index')->middleware('can:manage-inventory');
     Route::post('/mutate', [InventoryController::class, 'mutate'])->name('mutate')->middleware('can:manage-inventory');
 
-    // Bulk Input Page & Store, Import Excel, Template (registered before /{item})
+    // Bulk Input Page & Store, Import Excel, Template, Bulk Action (registered before /{item})
     Route::get('/bulk-input', [InventoryController::class, 'bulkCreate'])->name('bulk-input')->middleware('can:create-inventory');
-    Route::post('/bulk-store', [InventoryController::class, 'bulkStore'])->name('bulk-store')->middleware('can:create-inventory');
+    Route::post('/bulk-store', [InventoryController::class, 'bulkStore'])->name('bulk-store')->middleware(['can:create-inventory', 'throttle:10,1']);
     Route::get('/template', [InventoryController::class, 'downloadTemplate'])->name('template')->middleware('can:create-inventory');
-    Route::post('/import', [InventoryController::class, 'importExcel'])->name('import')->middleware('can:create-inventory');
+    Route::post('/import', [InventoryController::class, 'importExcel'])->name('import')->middleware(['can:create-inventory', 'throttle:10,1']);
+    Route::post('/bulk-action', [InventoryController::class, 'bulkAction'])->name('bulk-action')->middleware(['can:manage-inventory', 'throttle:20,1']);
 
     // Single & Unified Maintenance
     Route::get('/maintenances', [InventoryMaintenanceController::class, 'index'])->name('maintenances.index')->middleware('can:manage-maintenance');
@@ -34,6 +35,7 @@ Route::prefix('inventory')->name('inventory.')->group(function () {
     Route::post('/bulk-maintenances', [BulkMaintenanceController::class, 'store'])->name('bulk.store')->middleware('can:manage-maintenance');
     Route::get('/bulk-maintenances/{batch}', [BulkMaintenanceController::class, 'show'])->name('bulk.show')->middleware('can:manage-maintenance');
     Route::patch('/bulk-maintenances/{batch}/complete', [BulkMaintenanceController::class, 'complete'])->name('bulk.complete')->middleware('can:manage-maintenance');
+    Route::patch('/bulk-maintenances/{batch}/cancel', [BulkMaintenanceController::class, 'cancel'])->name('bulk.cancel')->middleware('can:manage-maintenance');
 
     // Asset Detail & CRUD
     Route::get('/{item}', [InventoryController::class, 'show'])->name('show')->middleware('can:view-inventory');

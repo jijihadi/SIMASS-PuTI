@@ -7,7 +7,9 @@
     <div x-data="{
         openAddModal: false,
         openExcelModal: false,
-        newAssetType: 'physical'
+        newAssetType: 'physical',
+        selectedAssetIds: [],
+        allAssetIds: {{ Js::from($items->pluck('id')->all()) }}
     }" class="space-y-6">
 
         @if (session('success'))
@@ -192,6 +194,45 @@
         </div>
 
         <!-- Assets Table -->
+        @can('manage-inventory')
+            <div x-show="selectedAssetIds.length > 0" x-cloak
+                class="flex flex-wrap items-center justify-between gap-3 px-4 py-3 rounded-2xl bg-slate-900 text-white dark:bg-gray-800 text-xs">
+                <span class="font-semibold">
+                    <span x-text="selectedAssetIds.length"></span> aset dipilih
+                </span>
+                <div class="flex flex-wrap items-center gap-2">
+                    <form method="POST" action="{{ route('inventory.bulk-action') }}"
+                        data-confirm="Afkirkan semua aset yang dipilih? Aset yang terikat tiket atau pemeliharaan aktif akan dilewati.">
+                        @csrf
+                        <input type="hidden" name="action" value="retire">
+                        <template x-for="id in selectedAssetIds" :key="'iret-' + id">
+                            <input type="hidden" name="ids[]" :value="id">
+                        </template>
+                        <button type="submit"
+                            class="px-3 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-semibold transition-transform duration-150 active:scale-[0.98]">
+                            Afkirkan Terpilih
+                        </button>
+                    </form>
+                    <form method="POST" action="{{ route('inventory.bulk-action') }}"
+                        data-confirm="Hapus permanen semua aset yang dipilih? Aset yang terikat tiket atau pemeliharaan aktif akan dilewati.">
+                        @csrf
+                        <input type="hidden" name="action" value="delete">
+                        <template x-for="id in selectedAssetIds" :key="'idel-' + id">
+                            <input type="hidden" name="ids[]" :value="id">
+                        </template>
+                        <button type="submit"
+                            class="px-3 py-1.5 rounded-xl bg-red-600 hover:bg-red-700 text-white font-semibold transition-transform duration-150 active:scale-[0.98]">
+                            Hapus Terpilih
+                        </button>
+                    </form>
+                    <button type="button" @click="selectedAssetIds = []"
+                        class="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-white font-semibold">
+                        Batal
+                    </button>
+                </div>
+            </div>
+        @endcan
+
         <div data-inventory-table-card
             class="bg-white dark:bg-gray-900 rounded-3xl border border-gray-200 dark:border-gray-800 overflow-hidden shadow-sm">
             @if ($items->isEmpty())
@@ -210,6 +251,14 @@
                         <thead
                             class="bg-gray-50 dark:bg-gray-800/60 text-gray-600 dark:text-gray-400 text-xs font-semibold uppercase">
                             <tr>
+                                @can('manage-inventory')
+                                    <th class="px-4 py-3.5 w-10">
+                                        <input type="checkbox" aria-label="Pilih semua aset"
+                                            :checked="allAssetIds.length > 0 && selectedAssetIds.length === allAssetIds.length"
+                                            @change="selectedAssetIds = $event.target.checked ? [...allAssetIds] : []"
+                                            class="rounded border-gray-300 text-purple-600 focus:ring-purple-500">
+                                    </th>
+                                @endcan
                                 <th class="px-5 py-3.5 whitespace-nowrap">Kode</th>
                                 <th class="px-5 py-3.5">Nama & Info Aset</th>
                                 <th class="px-4 py-3.5">Kategori</th>
@@ -220,7 +269,14 @@
                         </thead>
                         <tbody class="divide-y divide-gray-100 dark:divide-gray-800 text-gray-700 dark:text-gray-300">
                             @foreach ($items as $item)
-                                <tr class="hover:bg-gray-50/70 dark:hover:bg-gray-850/50 transition">
+                                <tr class="hover:bg-gray-50/70 dark:hover:bg-gray-850/50 transition-colors">
+                                    @can('manage-inventory')
+                                        <td class="px-4 py-4 align-top">
+                                            <input type="checkbox" value="{{ $item->id }}" x-model.number="selectedAssetIds"
+                                                aria-label="Pilih aset {{ $item->asset_code }}"
+                                                class="rounded border-gray-300 text-purple-600 focus:ring-purple-500">
+                                        </td>
+                                    @endcan
                                     <!-- 1. Kode -->
                                     <td class="px-5 py-4 whitespace-nowrap align-top">
                                         <div

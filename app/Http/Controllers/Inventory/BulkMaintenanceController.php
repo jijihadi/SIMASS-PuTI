@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Inventory;
 use App\Enums\InventoryCondition;
 use App\Enums\MaintenanceStatus;
 use App\Http\Controllers\Controller;
+use App\Models\AuditLog;
 use App\Models\BulkMaintenanceBatch;
 use App\Models\CampusLocation;
 use App\Models\InventoryItem;
@@ -13,6 +14,7 @@ use App\Services\InventorySyncService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
 class BulkMaintenanceController extends Controller
@@ -70,52 +72,59 @@ class BulkMaintenanceController extends Controller
         ]);
 
         $now = now();
-        $batch = BulkMaintenanceBatch::create([
-            'batch_code' => BulkMaintenanceBatch::generateBatchCode(),
-            'title' => $validated['title'],
-            'maintenance_type' => $validated['maintenance_type'],
-            'campus_location_id' => $validated['campus_location_id'] ?? null,
-            'category_filter' => $validated['category_filter'] ?? null,
-            'status' => MaintenanceStatus::InProgress->value,
-            'scheduled_at' => $now,
-            'performed_by' => Auth::id(),
-            'notes' => $validated['notes'] ?? null,
-        ]);
-
-        $items = InventoryItem::whereIn('id', $validated['item_ids'])->get();
-        foreach ($items as $item) {
-            $oldState = [
-                'location' => $item->display_location,
-                'status' => $item->status,
-                'condition' => $item->condition,
-            ];
-
-            $item->update([
-                'condition' => InventoryCondition::Maintenance->value,
-            ]);
-
-            $item->recordHistory(
-                changeType: 'maintenance',
-                oldState: $oldState,
-                notes: "Masuk ke dalam penugasan Bulk Maintenance {$batch->batch_code}: {$batch->title}",
-                userId: Auth::id()
-            );
-
-            InventoryMaintenance::create([
-                'maintenance_code' => InventoryMaintenance::generateMaintenanceCode(),
-                'inventory_item_id' => $item->id,
-                'bulk_batch_id' => $batch->id,
-                'type' => $validated['maintenance_type'] === 'upgrade' ? 'preventive' : $validated['maintenance_type'],
+        $result = DB::transaction(function () use ($validated, $now): array {
+            $batch = BulkMaintenanceBatch::create([
+                'batch_code' => BulkMaintenanceBatch::generateBatchCode(),
+                'title' => $validated['title'],
+                'maintenance_type' => $validated['maintenance_type'],
+                'campus_location_id' => $validated['campus_location_id'] ?? null,
+                'category_filter' => $validated['category_filter'] ?? null,
                 'status' => MaintenanceStatus::InProgress->value,
+                'scheduled_at' => $now,
                 'performed_by' => Auth::id(),
-                'title' => "{$batch->title} — {$item->name}",
-                'action_notes' => $validated['notes'] ?? null,
-                'started_at' => $now,
+                'notes' => $validated['notes'] ?? null,
             ]);
-        }
+
+            $items = InventoryItem::whereIn('id', $validated['item_ids'])->get();
+            foreach ($items as $item) {
+                $oldState = [
+                    'location' => $item->display_location,
+                    'status' => $item->status,
+                    'condition' => $item->condition,
+                ];
+
+                $item->update([
+                    'condition' => InventoryCondition::Maintenance->value,
+                ]);
+
+                $item->recordHistory(
+                    changeType: 'maintenance',
+                    oldState: $oldState,
+                    notes: "Masuk ke dalam penugasan Bulk Maintenance {$batch->batch_code}: {$batch->title}",
+                    userId: Auth::id()
+                );
+
+                InventoryMaintenance::create([
+                    'maintenance_code' => InventoryMaintenance::generateMaintenanceCode(),
+                    'inventory_item_id' => $item->id,
+                    'bulk_batch_id' => $batch->id,
+                    'type' => $validated['maintenance_type'] === 'upgrade' ? 'preventive' : $validated['maintenance_type'],
+                    'status' => MaintenanceStatus::InProgress->value,
+                    'performed_by' => Auth::id(),
+                    'title' => "{$batch->title} — {$item->name}",
+                    'action_notes' => $validated['notes'] ?? null,
+                    'started_at' => $now,
+                ]);
+            }
+
+            return ['batch' => $batch, 'count' => $items->count()];
+        });
+
+        /** @var BulkMaintenanceBatch $batch */
+        $batch = $result['batch'];
 
         return redirect()->route('inventory.bulk.show', $batch)
-            ->with('success', "Bulk Maintenance {$batch->batch_code} dengan {$items->count()} aset berhasil dimulai!");
+            ->with('success', "Bulk Maintenance {$batch->batch_code} dengan {$result['count']} aset berhasil dimulai!");
     }
 
     public function show(BulkMaintenanceBatch $batch): View
@@ -150,5 +159,70 @@ class BulkMaintenanceController extends Controller
 
         return redirect()->route('inventory.bulk.show', $batch)
             ->with('success', $msg);
+    }
+
+    public function cancel(Request $request, BulkMaintenanceBatch $batch): RedirectResponse
+    {
+        if ($batch->status !== MaintenanceStatus::InProgress->value) {
+            return redirect()->route('inventory.bulk.show', $batch)
+                ->with('error', 'Hanya batch pemeliharaan yang sedang berjalan yang dapat dibatalkan.');
+        }
+
+        $restoredCount = 0;
+
+        DB::transaction(function () use ($batch, $request, &$restoredCount): void {
+            $maintenances = $batch->maintenances()->with('inventoryItem')->get();
+
+            foreach ($maintenances as $maintenance) {
+                $maintenance->update([
+                    'status' => MaintenanceStatus::Failed->value,
+                    'action_notes' => trim(($maintenance->action_notes ? $maintenance->action_notes.' | ' : '').'Dibatalkan oleh teknisi.'),
+                    'completed_at' => now(),
+                ]);
+
+                $item = $maintenance->inventoryItem;
+                if ($item && $item->condition === InventoryCondition::Maintenance->value) {
+                    $oldState = [
+                        'location' => $item->display_location,
+                        'status' => $item->status,
+                        'condition' => $item->condition,
+                    ];
+
+                    $item->update([
+                        'condition' => InventoryCondition::Good->value,
+                    ]);
+
+                    $item->recordHistory(
+                        changeType: 'maintenance',
+                        oldState: $oldState,
+                        notes: "Batch pemeliharaan {$batch->batch_code} dibatalkan; kondisi aset dikembalikan ke Baik.",
+                        userId: Auth::id(),
+                    );
+                    $restoredCount++;
+                }
+            }
+
+            $batch->update([
+                'status' => MaintenanceStatus::Failed->value,
+                'completed_at' => now(),
+            ]);
+
+            AuditLog::create([
+                'user_id' => Auth::id(),
+                'action' => 'bulk_maintenance.canceled',
+                'model_type' => BulkMaintenanceBatch::class,
+                'model_id' => $batch->id,
+                'new_values' => [
+                    'batch_code' => $batch->batch_code,
+                    'restored_items' => $restoredCount,
+                ],
+                'ip_address' => $request->ip(),
+                'user_agent' => $request->userAgent(),
+                'created_at' => now(),
+            ]);
+        });
+
+        return redirect()->route('inventory.bulk.show', $batch)
+            ->with('success', "Bulk Maintenance {$batch->batch_code} dibatalkan ({$restoredCount} aset dikembalikan).");
     }
 }

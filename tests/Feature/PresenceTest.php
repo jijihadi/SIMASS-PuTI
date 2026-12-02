@@ -20,7 +20,7 @@ afterEach(function () {
 
 test('guest cannot access portal', function () {
     $this->get('/portal')
-        ->assertRedirect('/');
+        ->assertRedirect('/login');
 });
 
 test('authenticated user can view portal page with presence card', function () {

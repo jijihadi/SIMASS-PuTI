@@ -2,20 +2,26 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Domain\Bulk\UserBulkActionGuard;
+use App\Domain\Bulk\UserImportPlanner;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\BulkUserActionRequest;
 use App\Models\AuditLog;
 use App\Models\Unit;
 use App\Models\User;
 use App\Policies\UserPolicy;
+use App\Support\Csv\CsvTabularReader;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 use Spatie\Permission\Models\Role;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class UserController extends Controller
 {
@@ -234,6 +240,18 @@ class UserController extends Controller
         return back()->with('success', "Akun {$name} berhasil dihapus.");
     }
 
+    public function templateCsv(): StreamedResponse
+    {
+        return CsvTabularReader::streamCsv(
+            'template-pengguna-simass-puti.csv',
+            ['name', 'username', 'email', 'nim', 'phone', 'type', 'position', 'unit_code', 'role'],
+            [
+                ['Budi Santoso', 'budisantoso', 'budi@telkomuniversity.ac.id', '1203210001', '081234567890', 'Student Staff', 'Asisten Jaringan', 'PUTI', 'student-staff'],
+                ['Siti Rahmawati', 'sitirahma', '', '', '081298765432', 'Staf', 'Teknisi Infrastruktur', 'PUTI', 'staff'],
+            ],
+        );
+    }
+
     public function importCsv(Request $request): RedirectResponse
     {
         $request->validate([
@@ -246,66 +264,155 @@ class UserController extends Controller
             return back()->with('error', 'Berkas CSV harus diunggah.');
         }
 
-        $handle = fopen($file->getRealPath(), 'r');
-
-        if (! $handle) {
-            return back()->with('error', 'Gagal membaca berkas CSV.');
+        $parsed = CsvTabularReader::parseFile($file->getRealPath());
+        if (empty($parsed['headers']) || ! in_array('username', $parsed['headers'], true) || ! in_array('name', $parsed['headers'], true)) {
+            return back()->with('error', 'Header CSV wajib memiliki kolom name dan username.');
         }
 
-        $header = fgetcsv($handle);
-        if (! $header) {
-            fclose($handle);
+        $existingUsernames = array_fill_keys(
+            User::whereNotNull('username')->pluck('username')->map(static fn ($u): string => strtolower(trim((string) $u)))->all(),
+            true,
+        );
+        $existingEmails = array_fill_keys(
+            User::whereNotNull('email')->pluck('email')->map(static fn ($e): string => strtolower(trim((string) $e)))->all(),
+            true,
+        );
+        $availableRoles = Role::pluck('name')->map(static fn ($r): string => strtolower((string) $r))->all();
 
-            return back()->with('error', 'Berkas CSV kosong.');
+        $unitLookup = [];
+        foreach (Unit::all(['id', 'code', 'name']) as $unit) {
+            if ($unit->code) {
+                $unitLookup[strtolower(trim($unit->code))] = $unit->id;
+            }
+            $unitLookup[strtolower(trim($unit->name))] = $unit->id;
         }
 
-        // Normalize header keys
-        $header = array_map(fn ($col) => strtolower(trim($col)), $header);
+        /** @var User $actor */
+        $actor = Auth::user();
+        $plan = UserImportPlanner::plan(
+            rows: $parsed['rows'],
+            existingUsernames: $existingUsernames,
+            existingEmails: $existingEmails,
+            availableRoles: $availableRoles,
+            unitLookup: $unitLookup,
+            actorIsSuperAdmin: $actor->hasRole('super-admin'),
+        );
 
         $imported = 0;
-        $skipped = 0;
+        $skipped = $plan['skipped'];
+        $blocked = $plan['blocked'];
 
-        while (($row = fgetcsv($handle)) !== false) {
-            if (count($row) < count($header)) {
-                $skipped++;
+        DB::transaction(function () use ($plan, $request, &$imported, $skipped, $blocked): void {
+            foreach ($plan['valid'] as $row) {
+                $user = User::create([
+                    'name' => $row['name'],
+                    'username' => $row['username'],
+                    'email' => $row['email'],
+                    'nim' => $row['nim'],
+                    'phone' => $row['phone'],
+                    'type' => $row['type'],
+                    'position' => $row['position'],
+                    'unit_id' => $row['unit_id'],
+                    'password' => Hash::make(Str::password(16)),
+                    'is_active' => true,
+                ]);
 
-                continue;
+                $user->assignRole($row['role']);
+                $imported++;
             }
 
-            $data = array_combine($header, array_map('trim', $row));
-
-            $username = $data['username'] ?? null;
-            $name = $data['name'] ?? null;
-            $email = ! empty($data['email']) ? $data['email'] : null;
-
-            if (! $username || ! $name || User::where('username', $username)->exists()) {
-                $skipped++;
-
-                continue;
-            }
-
-            $user = User::create([
-                'name' => $name,
-                'username' => $username,
-                'email' => $email,
-                'nim' => $data['nim'] ?? null,
-                'phone' => $data['phone'] ?? null,
-                'type' => $data['type'] ?? 'Staff',
-                'position' => $data['position'] ?? null,
-                'password' => Hash::make(Str::password(12)),
-                'is_active' => true,
+            AuditLog::create([
+                'user_id' => Auth::id(),
+                'action' => 'user.imported',
+                'model_type' => User::class,
+                'model_id' => null,
+                'new_values' => [
+                    'imported' => $imported,
+                    'skipped' => $skipped,
+                    'blocked' => $blocked,
+                ],
+                'ip_address' => $request->ip(),
+                'user_agent' => $request->userAgent(),
+                'created_at' => now(),
             ]);
+        });
 
-            $role = ! empty($data['role']) && Role::where('name', $data['role'])->exists()
-                ? $data['role']
-                : 'staff';
+        $blockedNote = $blocked > 0 ? ", {$blocked} diblokir kebijakan role" : '';
 
-            $user->assignRole($role);
-            $imported++;
+        return back()->with('success', "Import CSV selesai: {$imported} akun diimpor, {$skipped} dilewati{$blockedNote}.");
+    }
+
+    public function bulkAction(BulkUserActionRequest $request): RedirectResponse
+    {
+        /** @var User $actor */
+        $actor = Auth::user();
+        $action = (string) $request->validated('action');
+        $ids = array_values(array_unique(array_map('intval', $request->validated('ids'))));
+        $unitId = $request->validated('unit_id') ? (int) $request->validated('unit_id') : null;
+
+        $targets = User::with('roles')->whereIn('id', $ids)->get();
+        $totalActiveSuperAdmins = User::role('super-admin')->where('is_active', true)->count();
+
+        $partition = UserBulkActionGuard::partition(
+            action: $action,
+            actorId: $actor->id,
+            actorIsSuperAdmin: $actor->hasRole('super-admin'),
+            totalActiveSuperAdmins: $totalActiveSuperAdmins,
+            targets: $targets->map(static fn (User $u): array => [
+                'id' => $u->id,
+                'is_active' => (bool) $u->is_active,
+                'is_super_admin' => $u->hasRole('super-admin'),
+            ])->all(),
+        );
+
+        $allowedIds = $partition['allowed'];
+        $blockedCount = count($partition['blocked']);
+
+        if (empty($allowedIds)) {
+            return back()->with('error', "Tidak ada akun yang dapat diproses karena diblokir kebijakan keamanan ({$blockedCount} diblokir).");
         }
 
-        fclose($handle);
+        $allowedUsers = $targets->whereIn('id', $allowedIds)->values();
 
-        return back()->with('success', "Import CSV selesai: {$imported} akun diimpor, {$skipped} dilewati.");
+        DB::transaction(function () use ($allowedUsers, $allowedIds, $action, $unitId, $blockedCount, $request): void {
+            if ($action === 'activate') {
+                User::whereIn('id', $allowedIds)->update(['is_active' => true]);
+            } elseif ($action === 'deactivate') {
+                User::whereIn('id', $allowedIds)->update(['is_active' => false]);
+            } elseif ($action === 'assign_unit') {
+                User::whereIn('id', $allowedIds)->update(['unit_id' => $unitId]);
+            } elseif ($action === 'delete') {
+                // Iterate per model so User::softDeleted fires and frees username/email
+                foreach ($allowedUsers as $targetUser) {
+                    $targetUser->delete();
+                }
+            }
+
+            AuditLog::create([
+                'user_id' => Auth::id(),
+                'action' => "user.bulk_{$action}",
+                'model_type' => User::class,
+                'model_id' => null,
+                'new_values' => [
+                    'ids' => $allowedIds,
+                    'action' => $action,
+                    'unit_id' => $unitId,
+                    'blocked_count' => $blockedCount,
+                ],
+                'ip_address' => $request->ip(),
+                'user_agent' => $request->userAgent(),
+                'created_at' => now(),
+            ]);
+        });
+
+        $verb = match ($action) {
+            'activate' => 'diaktifkan',
+            'deactivate' => 'dinonaktifkan',
+            'assign_unit' => 'dipindahkan unitnya',
+            default => 'dihapus',
+        };
+        $suffix = $blockedCount > 0 ? " ({$blockedCount} diblokir kebijakan keamanan)" : '';
+
+        return back()->with('success', count($allowedIds)." akun pengguna berhasil {$verb}{$suffix}.");
     }
 }

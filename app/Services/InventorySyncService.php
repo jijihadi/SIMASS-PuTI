@@ -775,44 +775,46 @@ class InventorySyncService
         bool $spawnTicketOnDamage = true,
         ?User $actor = null
     ): array {
-        $now = now();
-        $spawnedTickets = [];
+        return DB::transaction(function () use ($batch, $itemOutcomes, $spawnTicketOnDamage, $actor): array {
+            $now = now();
+            $spawnedTickets = [];
 
-        foreach ($batch->maintenances()->with('inventoryItem')->get() as $maintenance) {
-            $outcome = $itemOutcomes[$maintenance->id] ?? $itemOutcomes[$maintenance->inventory_item_id] ?? [];
-            $resultCondition = $outcome['result_condition'] ?? InventoryCondition::Good->value;
-            $actionNotes = $outcome['action_notes'] ?? $maintenance->action_notes ?? $batch->notes;
+            foreach ($batch->maintenances()->with('inventoryItem')->get() as $maintenance) {
+                $outcome = $itemOutcomes[$maintenance->id] ?? $itemOutcomes[$maintenance->inventory_item_id] ?? [];
+                $resultCondition = $outcome['result_condition'] ?? InventoryCondition::Good->value;
+                $actionNotes = $outcome['action_notes'] ?? $maintenance->action_notes ?? $batch->notes;
 
-            $status = $resultCondition === InventoryCondition::Damaged->value
-                ? MaintenanceStatus::Failed->value
-                : MaintenanceStatus::Completed->value;
+                $status = $resultCondition === InventoryCondition::Damaged->value
+                    ? MaintenanceStatus::Failed->value
+                    : MaintenanceStatus::Completed->value;
 
-            $maintenance->update([
-                'status' => $status,
-                'result_condition' => $resultCondition,
-                'action_notes' => $actionNotes,
-                'performed_by' => $actor?->id ?? $batch->performed_by,
+                $maintenance->update([
+                    'status' => $status,
+                    'result_condition' => $resultCondition,
+                    'action_notes' => $actionNotes,
+                    'performed_by' => $actor?->id ?? $batch->performed_by,
+                    'completed_at' => $now,
+                ]);
+
+                $spawned = $this->syncFromMaintenance(
+                    $maintenance,
+                    autoResolveTicket: true,
+                    spawnTicketOnDamage: $spawnTicketOnDamage,
+                    actor: $actor
+                );
+
+                if ($spawned) {
+                    $spawnedTickets[] = $spawned;
+                }
+            }
+
+            $batch->update([
+                'status' => MaintenanceStatus::Completed->value,
                 'completed_at' => $now,
+                'performed_by' => $actor?->id ?? $batch->performed_by,
             ]);
 
-            $spawned = $this->syncFromMaintenance(
-                $maintenance,
-                autoResolveTicket: true,
-                spawnTicketOnDamage: $spawnTicketOnDamage,
-                actor: $actor
-            );
-
-            if ($spawned) {
-                $spawnedTickets[] = $spawned;
-            }
-        }
-
-        $batch->update([
-            'status' => MaintenanceStatus::Completed->value,
-            'completed_at' => $now,
-            'performed_by' => $actor?->id ?? $batch->performed_by,
-        ]);
-
-        return $spawnedTickets;
+            return $spawnedTickets;
+        });
     }
 }

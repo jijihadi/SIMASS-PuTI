@@ -4,7 +4,18 @@
 @section('subtitle', 'Papan kendali antrean tiket bantuan dan pemantauan SLA operasional IT PuTI Surabaya')
 
 @section('content')
-    <div class="space-y-6">
+    @php
+        $assignableTicketIds = $tickets->getCollection()
+            ->filter(static fn ($t) => ! $t->isFinalStatus())
+            ->pluck('id')
+            ->values()
+            ->all();
+    @endphp
+    <div class="space-y-6" x-data="{
+        selectedTicketIds: [],
+        assignableIds: {{ Js::from($assignableTicketIds) }},
+        bulkAssigneeId: '',
+    }">
 
         <!-- Header Bar with Audio Engine Controls -->
         <div
@@ -132,6 +143,44 @@
             @endforeach
         </div>
 
+        @can('assign-ticket')
+            @if (! empty($assignableTicketIds) && ($eligibleTechnicians ?? collect())->isNotEmpty())
+                <div class="flex flex-wrap items-center justify-between gap-3 px-4 py-3 rounded-2xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 text-xs shadow-xs">
+                    <label class="inline-flex items-center gap-2 font-semibold text-gray-700 dark:text-gray-300 cursor-pointer">
+                        <input type="checkbox"
+                            :checked="assignableIds.length > 0 && selectedTicketIds.length === assignableIds.length"
+                            @change="selectedTicketIds = $event.target.checked ? [...assignableIds] : []"
+                            class="rounded border-gray-300 text-telkom-600 focus:ring-telkom-500">
+                        <span>Pilih Semua Tiket Aktif (<span x-text="selectedTicketIds.length"></span>/<span x-text="assignableIds.length"></span>)</span>
+                    </label>
+
+                    <form x-show="selectedTicketIds.length > 0" x-cloak
+                        method="POST" action="{{ route('ticket.bulk-assign') }}"
+                        class="flex flex-wrap items-center gap-2">
+                        @csrf
+                        <template x-for="id in selectedTicketIds" :key="'tassign-' + id">
+                            <input type="hidden" name="ticket_ids[]" :value="id">
+                        </template>
+                        <select name="assigned_to" x-model="bulkAssigneeId" required
+                            class="px-3 py-1.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 text-xs text-gray-900 dark:text-white">
+                            <option value="">-- Pilih Teknisi PIC --</option>
+                            @foreach ($eligibleTechnicians as $tech)
+                                <option value="{{ $tech->id }}">{{ $tech->name }}</option>
+                            @endforeach
+                        </select>
+                        <button type="submit"
+                            class="px-3.5 py-1.5 rounded-xl bg-telkom-600 hover:bg-telkom-700 text-white font-semibold transition-transform duration-150 active:scale-[0.98]">
+                            Tugaskan Terpilih
+                        </button>
+                        <button type="button" @click="selectedTicketIds = []"
+                            class="px-3 py-1.5 rounded-xl bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300 font-semibold">
+                            Batal
+                        </button>
+                    </form>
+                </div>
+            @endif
+        @endcan
+
         <!-- Ticket Grid List -->
         @if ($tickets->isEmpty())
             <div data-noc-list
@@ -153,9 +202,18 @@
                         <div>
                             <!-- Header Card -->
                             <div class="flex items-center justify-between gap-2 mb-2">
-                                <span class="font-mono text-xs font-bold text-telkom-600 dark:text-telkom-400">
-                                    {{ $ticket->ticket_number }}
-                                </span>
+                                <div class="flex items-center gap-2">
+                                    @can('assign-ticket')
+                                        @if (! $ticket->isFinalStatus())
+                                            <input type="checkbox" value="{{ $ticket->id }}" x-model.number="selectedTicketIds"
+                                                aria-label="Pilih tiket {{ $ticket->ticket_number }}"
+                                                class="rounded border-gray-300 text-telkom-600 focus:ring-telkom-500">
+                                        @endif
+                                    @endcan
+                                    <span class="font-mono text-xs font-bold text-telkom-600 dark:text-telkom-400">
+                                        {{ $ticket->ticket_number }}
+                                    </span>
+                                </div>
                                 @php
                                     $badgeStyles = [
                                         'blue' =>

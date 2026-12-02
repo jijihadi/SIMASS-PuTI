@@ -4,22 +4,34 @@
 @section('subtitle', 'Kelola daftar hari libur nasional dan cuti')
 
 @section('content')
-    <div class="space-y-6">
+    <div class="space-y-6" x-data="{
+        importModal: false,
+        selectedIds: [],
+        allIds: {{ Js::from($holidays->pluck('id')->all()) }},
+    }">
         <!-- Header -->
         <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
             <div>
                 <h1 class="text-2xl font-bold">Hari Libur</h1>
                 <p class="text-sm text-gray-500 dark:text-gray-400 mt-1">Kelola daftar hari libur untuk periode aktif</p>
             </div>
-            <!-- Year Filter -->
-            <form method="GET" action="{{ route('holiday.index') }}" class="flex items-center gap-2">
-                <select name="year" onchange="this.form.submit()"
-                    class="px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-sm focus:outline-none focus:ring-2 focus:ring-telkom-500">
-                    @foreach ($years as $y)
-                        <option value="{{ $y }}" {{ $y == $year ? 'selected' : '' }}>{{ $y }}</option>
-                    @endforeach
-                </select>
-            </form>
+            <div class="flex flex-wrap items-center gap-2">
+                <x-button variant="secondary" size="sm" icon="download" href="{{ route('holiday.template') }}">
+                    Template CSV
+                </x-button>
+                <x-button type="button" variant="secondary" size="sm" icon="upload" @click="importModal = true">
+                    Import CSV
+                </x-button>
+                <!-- Year Filter -->
+                <form method="GET" action="{{ route('holiday.index') }}" class="flex items-center gap-2">
+                    <select name="year" onchange="this.form.submit()"
+                        class="px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-sm focus:outline-none focus:ring-2 focus:ring-telkom-500">
+                        @foreach ($years as $y)
+                            <option value="{{ $y }}" {{ $y == $year ? 'selected' : '' }}>{{ $y }}</option>
+                        @endforeach
+                    </select>
+                </form>
+            </div>
         </div>
 
         <!-- Flash -->
@@ -30,6 +42,31 @@
                 {{ session('status') }}
             </div>
         @endif
+
+        {{-- Contextual Bulk Delete Bar --}}
+        <div x-show="selectedIds.length > 0" x-cloak
+            class="flex flex-wrap items-center justify-between gap-3 px-4 py-3 rounded-2xl bg-slate-900 text-white dark:bg-gray-800 text-xs">
+            <span class="font-semibold">
+                <span x-text="selectedIds.length"></span> hari libur dipilih
+            </span>
+            <div class="flex items-center gap-2">
+                <form method="POST" action="{{ route('holiday.bulk-delete') }}"
+                    data-confirm="Hapus permanen semua hari libur yang dipilih?">
+                    @csrf
+                    <template x-for="id in selectedIds" :key="'hdel-' + id">
+                        <input type="hidden" name="ids[]" :value="id">
+                    </template>
+                    <button type="submit"
+                        class="px-3 py-1.5 rounded-xl bg-red-600 hover:bg-red-700 text-white font-semibold transition-transform duration-150 active:scale-[0.98]">
+                        Hapus Terpilih
+                    </button>
+                </form>
+                <button type="button" @click="selectedIds = []"
+                    class="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-white font-semibold">
+                    Batal
+                </button>
+            </div>
+        </div>
 
         <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
             <!-- Add Holiday Form -->
@@ -73,8 +110,16 @@
             <div class="lg:col-span-2">
                 <div
                     class="bg-white dark:bg-gray-900 rounded-2xl border border-gray-200 dark:border-gray-800 shadow-sm overflow-hidden">
-                    <div class="px-6 py-4 border-b border-gray-100 dark:border-gray-800 flex items-center justify-between">
-                        <h3 class="font-semibold text-base">Daftar Hari Libur {{ $year }}</h3>
+                    <div class="px-6 py-4 border-b border-gray-100 dark:border-gray-800 flex items-center justify-between gap-3">
+                        <div class="flex items-center gap-3">
+                            @if ($holidays->isNotEmpty())
+                                <input type="checkbox" aria-label="Pilih semua hari libur"
+                                    :checked="allIds.length > 0 && selectedIds.length === allIds.length"
+                                    @change="selectedIds = $event.target.checked ? [...allIds] : []"
+                                    class="rounded border-gray-300 text-telkom-600 focus:ring-telkom-500">
+                            @endif
+                            <h3 class="font-semibold text-base">Daftar Hari Libur {{ $year }}</h3>
+                        </div>
                         <span class="text-xs text-gray-500 dark:text-gray-400">{{ $holidays->count() }} hari libur</span>
                     </div>
 
@@ -87,8 +132,11 @@
                         <div class="divide-y divide-gray-100 dark:divide-gray-800">
                             @foreach ($holidays as $holiday)
                                 <div
-                                    class="px-6 py-4 flex items-center justify-between gap-4 hover:bg-gray-50 dark:hover:bg-gray-800/50 transition group">
+                                    class="px-6 py-4 flex items-center justify-between gap-4 hover:bg-gray-50 dark:hover:bg-gray-800/50 transition-colors group">
                                     <div class="flex items-center gap-4 min-w-0">
+                                        <input type="checkbox" value="{{ $holiday->id }}" x-model.number="selectedIds"
+                                            aria-label="Pilih hari libur {{ $holiday->name }}"
+                                            class="rounded border-gray-300 text-telkom-600 focus:ring-telkom-500 shrink-0">
                                         <div
                                             class="w-10 h-10 rounded-xl {{ $holiday->is_national ? 'bg-red-100 dark:bg-red-900/30 text-red-600 dark:text-red-400' : 'bg-blue-100 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400' }} flex items-center justify-center shrink-0 font-bold text-sm">
                                             {{ $holiday->date->format('d') }}
@@ -120,6 +168,48 @@
                         </div>
                     @endif
                 </div>
+            </div>
+        </div>
+
+        {{-- Import CSV Modal --}}
+        <div x-show="importModal" x-cloak
+            x-transition:enter="transition ease-out duration-200"
+            x-transition:enter-start="opacity-0"
+            x-transition:enter-end="opacity-100"
+            x-transition:leave="transition ease-in duration-150"
+            x-transition:leave-start="opacity-100"
+            x-transition:leave-end="opacity-0"
+            class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs">
+            <div @click.away="importModal = false"
+                x-show="importModal"
+                x-transition:enter="transition ease-out duration-200"
+                x-transition:enter-start="opacity-0 scale-[0.97]"
+                x-transition:enter-end="opacity-100 scale-100"
+                x-transition:leave="transition ease-in duration-150"
+                x-transition:leave-start="opacity-100 scale-100"
+                x-transition:leave-end="opacity-0 scale-[0.97]"
+                class="bg-white dark:bg-gray-900 rounded-2xl max-w-md w-full p-6 shadow-xl border border-gray-200 dark:border-gray-800 space-y-4">
+                <h3 class="font-bold text-base text-gray-900 dark:text-white">Import CSV Hari Libur</h3>
+                <p class="text-xs text-gray-500 dark:text-gray-400 leading-relaxed">
+                    Format kolom wajib: <code class="font-mono">date (YYYY-MM-DD), name, is_national (1/0)</code>. Tanggal yang sudah ada akan diperbarui otomatis.
+                </p>
+                <form method="POST" action="{{ route('holiday.import-csv') }}" enctype="multipart/form-data" class="space-y-3 text-xs">
+                    @csrf
+                    <div>
+                        <label class="block font-bold mb-1 text-gray-700 dark:text-gray-300">Berkas CSV (Maks 2 MB)</label>
+                        <input type="file" name="file" accept=".csv,.txt" required
+                            class="w-full text-xs rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-950 p-2 text-gray-900 dark:text-white">
+                    </div>
+                    <div class="flex items-center justify-between pt-2">
+                        <a href="{{ route('holiday.template') }}" class="text-telkom-600 dark:text-telkom-400 font-semibold hover:underline">
+                            Unduh Template CSV
+                        </a>
+                        <div class="flex items-center gap-2">
+                            <x-button type="button" variant="secondary" size="sm" @click="importModal = false">Batal</x-button>
+                            <x-button type="submit" variant="primary" size="sm">Mulai Import</x-button>
+                        </div>
+                    </div>
+                </form>
             </div>
         </div>
     </div>

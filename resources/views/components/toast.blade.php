@@ -224,12 +224,14 @@
           }).then((res) => {
             if (res.isConfirmed) {
               form.dataset.swalBypassed = 'true';
+              lockFormSubmits(form);
               form.submit();
             }
           });
         } else {
           if (window.confirm(confirmText)) {
             form.dataset.swalBypassed = 'true';
+            lockFormSubmits(form);
             form.submit();
           }
         }
@@ -244,23 +246,27 @@
         e.preventDefault();
         return;
       }
-      form.dataset.submitting = 'true';
-      const submitBtns = form.querySelectorAll('button[type="submit"], input[type="submit"]');
-      submitBtns.forEach((btn) => {
-        btn.dataset.prevDisabled = btn.disabled ? '1' : '0';
-        btn.disabled = true;
-        btn.classList.add('opacity-60', 'cursor-wait');
-      });
-      // Safety fallback in case request fails/aborts without navigation
-      setTimeout(() => {
-        form.dataset.submitting = 'false';
-        submitBtns.forEach((btn) => {
-          if (btn.dataset.prevDisabled === '0') btn.disabled = false;
-          btn.classList.remove('opacity-60', 'cursor-wait');
-        });
-      }, 4500);
+      lockFormSubmits(form);
     }
   }, true);
+
+  function lockFormSubmits(form) {
+    if (!form || form.dataset.submitting === 'true') return;
+    form.dataset.submitting = 'true';
+    const submitBtns = form.querySelectorAll('button[type="submit"], input[type="submit"]');
+    submitBtns.forEach((btn) => {
+      btn.dataset.prevDisabled = btn.disabled ? '1' : '0';
+      btn.disabled = true;
+      btn.classList.add('opacity-60', 'cursor-wait');
+    });
+    setTimeout(() => {
+      form.dataset.submitting = 'false';
+      submitBtns.forEach((btn) => {
+        if (btn.dataset.prevDisabled === '0') btn.disabled = false;
+        btn.classList.remove('opacity-60', 'cursor-wait');
+      });
+    }, 4500);
+  }
 
   document.addEventListener('DOMContentLoaded', () => {
     @if(session('success')) showToast(@js(session('success')), 'success'); @endif

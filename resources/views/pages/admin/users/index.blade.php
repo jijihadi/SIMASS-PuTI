@@ -7,6 +7,9 @@
         createModal: false,
         editModal: false,
         importModal: false,
+        selectedIds: [],
+        allIds: {{ Js::from($users->pluck('id')->all()) }},
+        bulkUnitId: '',
         editUser: { id: null, name: '', username: '', email: '', nim: '', phone: '', type: 'Staff', position: '', unit_id: '', role: 'staff' },
         openEdit(user) {
             this.editUser = { ...user };
@@ -21,13 +24,88 @@
                 <p class="text-sm text-gray-500 dark:text-gray-400 mt-0.5">Kelola data seluruh akun sivitas, staf, teknisi,
                     dan student staff PuTI.</p>
             </div>
-            <div class="flex items-center gap-2.5">
-                <x-button variant="secondary" icon="file-up" @click="importModal = true">
+            <div class="flex flex-wrap items-center gap-2">
+                <x-button variant="secondary" size="sm" icon="download" href="{{ route('admin.users.template') }}">
+                    Template CSV
+                </x-button>
+                <x-button type="button" variant="secondary" size="sm" icon="file-up" @click="importModal = true">
                     Impor CSV
                 </x-button>
-                <x-button variant="primary" icon="user-plus" @click="createModal = true">
+                <x-button type="button" variant="primary" size="sm" icon="user-plus" @click="createModal = true">
                     Tambah Pengguna
                 </x-button>
+            </div>
+        </div>
+
+        {{-- Contextual Bulk Action Bar --}}
+        <div x-show="selectedIds.length > 0" x-cloak
+            class="flex flex-wrap items-center justify-between gap-3 px-4 py-3 rounded-2xl bg-slate-900 text-white dark:bg-gray-800 text-xs">
+            <span class="font-semibold">
+                <span x-text="selectedIds.length"></span> akun dipilih
+            </span>
+            <div class="flex flex-wrap items-center gap-2">
+                <form method="POST" action="{{ route('admin.users.bulk-action') }}"
+                    data-confirm="Aktifkan semua akun pengguna yang dipilih?">
+                    @csrf
+                    <input type="hidden" name="action" value="activate">
+                    <template x-for="id in selectedIds" :key="'uact-' + id">
+                        <input type="hidden" name="ids[]" :value="id">
+                    </template>
+                    <button type="submit"
+                        class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold transition-transform duration-150 active:scale-[0.98]">
+                        Aktifkan
+                    </button>
+                </form>
+
+                <form method="POST" action="{{ route('admin.users.bulk-action') }}"
+                    data-confirm="Nonaktifkan semua akun pengguna yang dipilih?">
+                    @csrf
+                    <input type="hidden" name="action" value="deactivate">
+                    <template x-for="id in selectedIds" :key="'udeact-' + id">
+                        <input type="hidden" name="ids[]" :value="id">
+                    </template>
+                    <button type="submit"
+                        class="px-3 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-semibold transition-transform duration-150 active:scale-[0.98]">
+                        Nonaktifkan
+                    </button>
+                </form>
+
+                <form method="POST" action="{{ route('admin.users.bulk-action') }}" class="flex items-center gap-1.5">
+                    @csrf
+                    <input type="hidden" name="action" value="assign_unit">
+                    <template x-for="id in selectedIds" :key="'uunit-' + id">
+                        <input type="hidden" name="ids[]" :value="id">
+                    </template>
+                    <select name="unit_id" x-model="bulkUnitId" required
+                        class="px-2.5 py-1.5 rounded-xl bg-white/10 border border-white/20 text-white text-xs focus:outline-none">
+                        <option value="" class="text-gray-900">-- Pilih Unit --</option>
+                        @foreach ($units as $u)
+                            <option value="{{ $u->id }}" class="text-gray-900">{{ $u->name }}</option>
+                        @endforeach
+                    </select>
+                    <button type="submit"
+                        class="px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold transition-transform duration-150 active:scale-[0.98]">
+                        Pindah Unit
+                    </button>
+                </form>
+
+                <form method="POST" action="{{ route('admin.users.bulk-action') }}"
+                    data-confirm="Hapus (soft-delete) semua akun yang dipilih? Username dan email akan dibebaskan.">
+                    @csrf
+                    <input type="hidden" name="action" value="delete">
+                    <template x-for="id in selectedIds" :key="'udel-' + id">
+                        <input type="hidden" name="ids[]" :value="id">
+                    </template>
+                    <button type="submit"
+                        class="px-3 py-1.5 rounded-xl bg-red-600 hover:bg-red-700 text-white font-semibold transition-transform duration-150 active:scale-[0.98]">
+                        Hapus Terpilih
+                    </button>
+                </form>
+
+                <button type="button" @click="selectedIds = []"
+                    class="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-white font-semibold">
+                    Batal
+                </button>
             </div>
         </div>
 
@@ -70,6 +148,12 @@
                     <thead
                         class="bg-gray-50 dark:bg-gray-800/50 text-gray-700 dark:text-gray-300 font-bold uppercase tracking-wider border-b border-gray-200 dark:border-gray-800">
                         <tr>
+                            <th class="px-4 py-3.5 w-10">
+                                <input type="checkbox" aria-label="Pilih semua pengguna"
+                                    :checked="allIds.length > 0 && selectedIds.length === allIds.length"
+                                    @change="selectedIds = $event.target.checked ? [...allIds] : []"
+                                    class="rounded border-gray-300 text-telkom-600 focus:ring-telkom-500">
+                            </th>
                             <th class="px-5 py-3.5">Pengguna</th>
                             <th class="px-5 py-3.5">Kontak</th>
                             <th class="px-5 py-3.5">Role</th>
@@ -80,7 +164,12 @@
                     </thead>
                     <tbody class="divide-y divide-gray-100 dark:divide-gray-800">
                         @forelse ($users as $user)
-                            <tr class="hover:bg-gray-50/50 dark:hover:bg-gray-800/30 transition">
+                            <tr class="hover:bg-gray-50/50 dark:hover:bg-gray-800/30 transition-colors">
+                                <td class="px-4 py-3.5">
+                                    <input type="checkbox" value="{{ $user->id }}" x-model.number="selectedIds"
+                                        aria-label="Pilih pengguna {{ $user->name }}"
+                                        class="rounded border-gray-300 text-telkom-600 focus:ring-telkom-500">
+                                </td>
                                 <td class="px-5 py-3.5">
                                     <div class="flex items-center gap-3">
                                         <div
@@ -401,14 +490,26 @@
         </div>
 
         {{-- Import CSV Modal --}}
-        <div x-show="importModal"
-            class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs"
-            style="display: none;">
+        <div x-show="importModal" x-cloak
+            x-transition:enter="transition ease-out duration-200"
+            x-transition:enter-start="opacity-0"
+            x-transition:enter-end="opacity-100"
+            x-transition:leave="transition ease-in duration-150"
+            x-transition:leave-start="opacity-100"
+            x-transition:leave-end="opacity-0"
+            class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs">
             <div @click.away="importModal = false"
+                x-show="importModal"
+                x-transition:enter="transition ease-out duration-200"
+                x-transition:enter-start="opacity-0 scale-[0.97]"
+                x-transition:enter-end="opacity-100 scale-100"
+                x-transition:leave="transition ease-in duration-150"
+                x-transition:leave-start="opacity-100 scale-100"
+                x-transition:leave-end="opacity-0 scale-[0.97]"
                 class="bg-white dark:bg-gray-900 rounded-2xl max-w-md w-full p-6 shadow-xl border border-gray-200 dark:border-gray-800">
                 <div class="flex items-center justify-between pb-4 border-b border-gray-100 dark:border-gray-800">
                     <h3 class="font-bold text-gray-900 dark:text-white text-base">Impor Pengguna via CSV</h3>
-                    <button @click="importModal = false" class="text-gray-400 hover:text-gray-600"><i data-lucide="x"
+                    <button type="button" @click="importModal = false" class="text-gray-400 hover:text-gray-600"><i data-lucide="x"
                             class="w-5 h-5"></i></button>
                 </div>
                 <form method="POST" action="{{ route('admin.users.import-csv') }}" enctype="multipart/form-data"
@@ -420,17 +521,21 @@
                         <input type="file" name="csv_file" accept=".csv,text/csv" required
                             class="w-full text-xs rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-950 p-2.5">
                         <p class="text-[11px] text-gray-400 mt-1">Kolom wajib: <code>name</code>, <code>username</code>.
-                            Opsional: <code>email</code>, <code>nim</code>, <code>phone</code>, <code>role</code>,
-                            <code>position</code>.
+                            Opsional: <code>email</code>, <code>nim</code>, <code>phone</code>, <code>type</code>, <code>position</code>, <code>unit_code</code>, <code>role</code>.
                         </p>
                     </div>
 
-                    <div class="flex justify-end gap-2 pt-3 border-t border-gray-100 dark:border-gray-800">
-                        <button type="button" @click="importModal = false"
-                            class="px-4 py-2 text-xs font-semibold text-gray-600 rounded-xl hover:bg-gray-100">Batal</button>
-                        <button type="submit"
-                            class="px-4 py-2 text-xs font-semibold bg-gray-900 text-white dark:bg-white dark:text-gray-900 rounded-xl hover:bg-black">Unggah
-                            & Impor</button>
+                    <div class="flex items-center justify-between pt-3 border-t border-gray-100 dark:border-gray-800">
+                        <a href="{{ route('admin.users.template') }}" class="text-xs text-telkom-600 dark:text-telkom-400 font-semibold hover:underline">
+                            Unduh Template CSV
+                        </a>
+                        <div class="flex justify-end gap-2">
+                            <button type="button" @click="importModal = false"
+                                class="px-4 py-2 text-xs font-semibold text-gray-600 rounded-xl hover:bg-gray-100">Batal</button>
+                            <button type="submit"
+                                class="px-4 py-2 text-xs font-semibold bg-gray-900 text-white dark:bg-white dark:text-gray-900 rounded-xl hover:bg-black transition-transform duration-150 active:scale-[0.98]">Unggah
+                                & Impor</button>
+                        </div>
                     </div>
                 </form>
             </div>

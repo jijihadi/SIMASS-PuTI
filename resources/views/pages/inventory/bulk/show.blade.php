@@ -6,13 +6,25 @@
 @section('content')
 <div class="space-y-6">
 
-  <div class="flex items-center justify-between">
+  <div class="flex flex-wrap items-center justify-between gap-3">
     <x-button variant="secondary" size="sm" icon="arrow-left" href="{{ route('inventory.bulk.index') }}">
       Kembali ke Daftar Bulk Maintenance
     </x-button>
-    <span class="px-3 py-1 rounded-full text-xs font-bold bg-purple-50 text-purple-700 border border-purple-200">
-      Status Batch: {{ $batch->status_label }}
-    </span>
+    <div class="flex items-center gap-2.5">
+      @if($batch->status === 'in_progress')
+        <form action="{{ route('inventory.bulk.cancel', $batch) }}" method="POST"
+          data-confirm="Batalkan batch pemeliharaan {{ $batch->batch_code }} dan kembalikan kondisi aset ke Baik?">
+          @csrf
+          @method('PATCH')
+          <x-button type="submit" variant="table-danger" size="sm" icon="x-circle">
+            Batalkan Batch
+          </x-button>
+        </form>
+      @endif
+      <span class="px-3 py-1 rounded-full text-xs font-bold bg-purple-50 text-purple-700 border border-purple-200">
+        Status Batch: {{ $batch->status_label }}
+      </span>
+    </div>
   </div>
 
   @if(session('success'))

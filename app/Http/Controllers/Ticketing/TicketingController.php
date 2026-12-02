@@ -7,7 +7,10 @@ use App\Enums\InventoryStatus;
 use App\Enums\TicketAssetResolution;
 use App\Enums\TicketStatus;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\BulkAssignTicketsRequest;
+use App\Models\AuditLog;
 use App\Models\InventoryItem;
+use App\Models\ServiceCatalog;
 use App\Models\Ticket;
 use App\Models\TicketMessage;
 use App\Models\TicketSlaLog;
@@ -65,14 +68,38 @@ class TicketingController extends Controller
     /**
      * Create Ticket Form
      */
-    public function create(): View
+    public function create(Request $request): View
     {
         $services = Ticket::SERVICES;
+
+        $dbServices = ServiceCatalog::query()->active()->ordered()->get();
+        foreach ($dbServices as $catalogItem) {
+            if (! isset($services[$catalogItem->category][$catalogItem->name])) {
+                $services[$catalogItem->category][$catalogItem->name] = [
+                    'authority' => $catalogItem->authority ?: 'local',
+                    'icon' => $catalogItem->icon ?: 'layers',
+                ];
+            }
+        }
+
+        $requestedCategory = trim((string) $request->query('category', ''));
+        $requestedServiceItem = trim((string) $request->query('service_item', ''));
+
+        $selectedCategory = array_key_exists($requestedCategory, $services) ? $requestedCategory : '';
+        $selectedServiceItem = ($selectedCategory !== '' && isset($services[$selectedCategory][$requestedServiceItem]))
+            ? $requestedServiceItem
+            : '';
+
         $inventoryItems = InventoryItem::where('condition', '!=', 'retired')
             ->orderBy('asset_code')
             ->get();
 
-        return view('pages.ticketing.create', compact('services', 'inventoryItems'));
+        return view('pages.ticketing.create', compact(
+            'services',
+            'inventoryItems',
+            'selectedCategory',
+            'selectedServiceItem'
+        ));
     }
 
     /**
@@ -1069,7 +1096,77 @@ class TicketingController extends Controller
             'canceled' => Ticket::where('status', TicketStatus::Canceled->value)->count(),
         ];
 
-        return view('pages.ticketing.tasks', compact('tickets', 'tab', 'counts'));
+        $eligibleTechnicians = $user->can('assign-ticket')
+            ? $this->assignmentService->eligibleTechnicians()
+            : collect();
+
+        return view('pages.ticketing.tasks', compact('tickets', 'tab', 'counts', 'eligibleTechnicians'));
+    }
+
+    /**
+     * Controlled bulk technician assignment on NOC Tasks Board.
+     */
+    public function bulkAssign(BulkAssignTicketsRequest $request): RedirectResponse
+    {
+        $actor = $this->currentUser();
+        $ticketIds = array_values(array_unique(array_map('intval', $request->validated('ticket_ids'))));
+        $assigneeId = (int) $request->validated('assigned_to');
+
+        $assignee = $this->assignmentService->eligibleTechnicians()->firstWhere('id', $assigneeId);
+        if (! $assignee) {
+            return back()->withErrors(['assigned_to' => 'Teknisi yang dipilih tidak valid atau tidak aktif.']);
+        }
+
+        $tickets = Ticket::whereIn('id', $ticketIds)->get();
+        $assignedIds = [];
+        $skippedCount = 0;
+
+        DB::transaction(function () use ($tickets, $assignee, $actor, $request, &$assignedIds, &$skippedCount): void {
+            foreach ($tickets as $ticket) {
+                if ($ticket->isFinalStatus() || (int) $ticket->assigned_to === $assignee->id) {
+                    $skippedCount++;
+
+                    continue;
+                }
+
+                $ticket->update(['assigned_to' => $assignee->id]);
+
+                TicketMessage::create([
+                    'ticket_id' => $ticket->id,
+                    'user_id' => $actor->id,
+                    'sender_type' => 'system',
+                    'message' => "**Penugasan Massal:** {$actor->name} menugaskan tiket ini kepada **{$assignee->name}**.",
+                    'is_internal' => false,
+                ]);
+
+                $assignedIds[] = $ticket->id;
+            }
+
+            if (! empty($assignedIds)) {
+                AuditLog::create([
+                    'user_id' => $actor->id,
+                    'action' => 'ticket.bulk_assigned',
+                    'model_type' => Ticket::class,
+                    'model_id' => null,
+                    'new_values' => [
+                        'ticket_ids' => $assignedIds,
+                        'assigned_to' => $assignee->id,
+                        'skipped_count' => $skippedCount,
+                    ],
+                    'ip_address' => $request->ip(),
+                    'user_agent' => $request->userAgent(),
+                    'created_at' => now(),
+                ]);
+            }
+        });
+
+        if (empty($assignedIds)) {
+            return back()->with('error', 'Tidak ada tiket yang diperbarui (tiket sudah selesai/dibatalkan atau sudah ditugaskan ke teknisi yang sama).');
+        }
+
+        $suffix = $skippedCount > 0 ? " ({$skippedCount} dilewati)" : '';
+
+        return back()->with('success', count($assignedIds)." tiket berhasil ditugaskan kepada {$assignee->name}{$suffix}.");
     }
 
     /**

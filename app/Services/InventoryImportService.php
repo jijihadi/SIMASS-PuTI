@@ -6,8 +6,10 @@ use App\Enums\InventoryCondition;
 use App\Enums\InventoryStatus;
 use App\Models\CampusLocation;
 use App\Models\InventoryItem;
+use App\Support\Csv\CsvTabularReader;
 use Carbon\Carbon;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use ZipArchive;
 
 class InventoryImportService
@@ -114,39 +116,7 @@ class InventoryImportService
      */
     protected function parseCsvFile(string $filePath): array
     {
-        $rows = [];
-        $handle = fopen($filePath, 'r');
-        if (! $handle) {
-            return [];
-        }
-
-        // Detect delimiter (comma or semicolon)
-        $firstLine = fgets($handle);
-        $delimiter = str_contains($firstLine, ';') ? ';' : ',';
-        rewind($handle);
-
-        $header = null;
-        while (($data = fgetcsv($handle, 4000, $delimiter)) !== false) {
-            if (! array_filter($data)) {
-                continue;
-            }
-
-            if (! $header) {
-                $header = array_map(fn ($col) => strtolower(trim((string) $col)), $data);
-
-                continue;
-            }
-
-            $row = [];
-            foreach ($header as $index => $colName) {
-                $row[$colName] = trim((string) ($data[$index] ?? ''));
-            }
-            $rows[] = $row;
-        }
-
-        fclose($handle);
-
-        return $rows;
+        return CsvTabularReader::parseFile($filePath)['rows'];
     }
 
     /**
@@ -281,110 +251,125 @@ class InventoryImportService
         $errors = [];
 
         $buildings = CampusLocation::where('type', 'building')->get()->keyBy(fn ($b) => strtolower(trim($b->name)));
-        $floors = CampusLocation::where('type', 'floor')->get()->keyBy(fn ($f) => strtolower(trim($f->name)));
+        $allFloors = CampusLocation::where('type', 'floor')->get();
 
-        foreach ($rows as $index => $row) {
-            $rowNum = $index + 2; // account for header line
+        DB::transaction(function () use ($rows, $userId, $buildings, $allFloors, &$imported, &$errors): void {
+            foreach ($rows as $index => $row) {
+                $rowNum = $index + 2; // account for header line
 
-            $name = $row['nama'] ?? $row['name'] ?? null;
-            if (! $name) {
-                $errors[] = "Baris {$rowNum}: Kolom nama aset tidak boleh kosong.";
+                $name = trim((string) ($row['nama'] ?? $row['name'] ?? ''));
+                if ($name === '') {
+                    $errors[] = "Baris {$rowNum}: Kolom nama aset tidak boleh kosong.";
 
-                continue;
-            }
-
-            $assetCode = trim((string) ($row['kode_aset'] ?? $row['asset_code'] ?? ''));
-            if ($assetCode !== '' && InventoryItem::where('asset_code', $assetCode)->exists()) {
-                $errors[] = "Baris {$rowNum}: Kode aset '{$assetCode}' sudah terdaftar di sistem.";
-
-                continue;
-            }
-
-            if ($assetCode === '') {
-                $assetCode = InventoryItem::generateAssetCode();
-            }
-
-            // Asset Type: 'physical' or 'digital'
-            $rawType = strtolower(trim((string) ($row['tipe'] ?? $row['type'] ?? $row['asset_type'] ?? 'fisik')));
-            $assetType = str_contains($rawType, 'digit') || str_contains($rawType, 'lisensi') ? 'digital' : 'physical';
-
-            // Category
-            $category = trim((string) ($row['kategori'] ?? $row['category'] ?? ''));
-            if ($category === '') {
-                $category = $assetType === 'digital' ? 'Digital & Lisensi Software' : 'Periferal & Lainnya';
-            }
-
-            // Status resolution
-            $rawStatus = strtolower(trim((string) ($row['status'] ?? 'active')));
-            $status = match (true) {
-                str_contains($rawStatus, 'pakai') || str_contains($rawStatus, 'guna') || $rawStatus === 'in_use' => InventoryStatus::InUse->value,
-                str_contains($rawStatus, 'cadang') || str_contains($rawStatus, 'gudang') || $rawStatus === 'spare' => InventoryStatus::Spare->value,
-                str_contains($rawStatus, 'rawat') || str_contains($rawStatus, 'perbaik') || $rawStatus === 'maintenance' => InventoryStatus::Maintenance->value,
-                str_contains($rawStatus, 'afkir') || str_contains($rawStatus, 'hapus') || $rawStatus === 'retired' => InventoryStatus::Retired->value,
-                default => InventoryStatus::Active->value,
-            };
-
-            // Condition resolution
-            $rawCondition = strtolower(trim((string) ($row['kondisi'] ?? $row['condition'] ?? 'good')));
-            $condition = match (true) {
-                str_contains($rawCondition, 'rusak') || $rawCondition === 'damaged' => InventoryCondition::Damaged->value,
-                str_contains($rawCondition, 'rawat') || str_contains($rawCondition, 'perbaik') || $rawCondition === 'maintenance' => InventoryCondition::Maintenance->value,
-                str_contains($rawCondition, 'afkir') || $rawCondition === 'retired' => InventoryCondition::Retired->value,
-                default => InventoryCondition::Good->value,
-            };
-
-            // Building and Floor resolution
-            $buildingName = strtolower(trim((string) ($row['gedung'] ?? $row['building'] ?? '')));
-            $floorName = strtolower(trim((string) ($row['lantai'] ?? $row['floor'] ?? '')));
-            $buildingId = $buildings->get($buildingName)?->id;
-            $floorId = $floors->get($floorName)?->id;
-
-            // License fields
-            $billingCycle = null;
-            $rawCycle = strtolower(trim((string) ($row['siklus_lisensi'] ?? $row['billing_cycle'] ?? '')));
-            if ($rawCycle !== '') {
-                $billingCycle = str_contains($rawCycle, 'tahun') || $rawCycle === 'yearly' ? 'yearly' : 'monthly';
-            }
-
-            $renewalDate = null;
-            $rawRenewal = trim((string) ($row['tanggal_perbaruan'] ?? $row['renewal_date'] ?? ''));
-            if ($rawRenewal !== '') {
-                try {
-                    $renewalDate = Carbon::parse($rawRenewal)->format('Y-m-d');
-                } catch (\Throwable) {
-                    $renewalDate = null;
+                    continue;
                 }
+
+                $assetCode = strtoupper(trim((string) ($row['kode_aset'] ?? $row['asset_code'] ?? '')));
+                if ($assetCode !== '' && InventoryItem::whereRaw('UPPER(asset_code) = ?', [$assetCode])->exists()) {
+                    $errors[] = "Baris {$rowNum}: Kode aset '{$assetCode}' sudah terdaftar di sistem.";
+
+                    continue;
+                }
+
+                if ($assetCode === '') {
+                    $assetCode = InventoryItem::generateAssetCode();
+                }
+
+                // Asset Type: 'physical' or 'digital'
+                $rawType = strtolower(trim((string) ($row['tipe'] ?? $row['type'] ?? $row['asset_type'] ?? 'fisik')));
+                $assetType = str_contains($rawType, 'digit') || str_contains($rawType, 'lisensi') ? 'digital' : 'physical';
+
+                // Category
+                $category = trim((string) ($row['kategori'] ?? $row['category'] ?? ''));
+                if ($category === '') {
+                    $category = $assetType === 'digital' ? 'Digital & Lisensi Software' : 'Periferal & Lainnya';
+                }
+
+                // Status resolution
+                $rawStatus = strtolower(trim((string) ($row['status'] ?? 'active')));
+                $status = match (true) {
+                    str_contains($rawStatus, 'pakai') || str_contains($rawStatus, 'guna') || $rawStatus === 'in_use' => InventoryStatus::InUse->value,
+                    str_contains($rawStatus, 'cadang') || str_contains($rawStatus, 'gudang') || $rawStatus === 'spare' => InventoryStatus::Spare->value,
+                    str_contains($rawStatus, 'rawat') || str_contains($rawStatus, 'perbaik') || $rawStatus === 'maintenance' => InventoryStatus::Maintenance->value,
+                    str_contains($rawStatus, 'afkir') || str_contains($rawStatus, 'hapus') || $rawStatus === 'retired' => InventoryStatus::Retired->value,
+                    default => InventoryStatus::Active->value,
+                };
+
+                // Condition resolution
+                $rawCondition = strtolower(trim((string) ($row['kondisi'] ?? $row['condition'] ?? 'good')));
+                $condition = match (true) {
+                    str_contains($rawCondition, 'rusak') || $rawCondition === 'damaged' => InventoryCondition::Damaged->value,
+                    str_contains($rawCondition, 'rawat') || str_contains($rawCondition, 'perbaik') || $rawCondition === 'maintenance' => InventoryCondition::Maintenance->value,
+                    str_contains($rawCondition, 'afkir') || $rawCondition === 'retired' => InventoryCondition::Retired->value,
+                    default => InventoryCondition::Good->value,
+                };
+
+                // Building and building-scoped Floor resolution
+                $buildingName = strtolower(trim((string) ($row['gedung'] ?? $row['building'] ?? '')));
+                $floorName = strtolower(trim((string) ($row['lantai'] ?? $row['floor'] ?? '')));
+                $buildingId = $buildings->get($buildingName)?->id;
+                $floor = null;
+                if ($floorName !== '') {
+                    if ($buildingId !== null) {
+                        $floor = $allFloors->first(
+                            static fn (CampusLocation $f): bool => $f->parent_id === $buildingId && strtolower(trim($f->name)) === $floorName,
+                        );
+                    }
+                    $floor ??= $allFloors->first(
+                        static fn (CampusLocation $f): bool => strtolower(trim($f->name)) === $floorName,
+                    );
+                }
+                $floorId = $floor?->id;
+
+                // License fields
+                $billingCycle = null;
+                $rawCycle = strtolower(trim((string) ($row['siklus_lisensi'] ?? $row['billing_cycle'] ?? '')));
+                if ($rawCycle !== '') {
+                    $billingCycle = str_contains($rawCycle, 'tahun') || $rawCycle === 'yearly' ? 'yearly' : 'monthly';
+                }
+
+                $renewalDate = null;
+                $rawRenewal = trim((string) ($row['tanggal_perbaruan'] ?? $row['renewal_date'] ?? ''));
+                if ($rawRenewal !== '') {
+                    try {
+                        $renewalDate = Carbon::parse($rawRenewal)->format('Y-m-d');
+                    } catch (\Throwable) {
+                        $renewalDate = null;
+                    }
+                }
+
+                $serialNumber = trim((string) ($row['serial_number'] ?? ''));
+
+                $item = InventoryItem::create([
+                    'asset_code' => $assetCode,
+                    'name' => $name,
+                    'category' => $category,
+                    'asset_type' => $assetType,
+                    'brand_model' => ($row['merk_model'] ?? $row['brand_model'] ?? null) ?: null,
+                    'serial_number' => $serialNumber !== '' ? $serialNumber : null,
+                    'building_id' => $buildingId,
+                    'floor_id' => $floorId,
+                    'campus_location_id' => null,
+                    'location_detail' => ($row['lokasi_detail'] ?? $row['location_detail'] ?? null) ?: null,
+                    'condition' => $condition,
+                    'status' => $status,
+                    'billing_cycle' => $billingCycle,
+                    'renewal_date' => $renewalDate,
+                    'access_url' => ($row['alamat_akses'] ?? $row['access_url'] ?? null) ?: null,
+                    'access_recipients' => ($row['penerima_akses'] ?? $row['access_recipients'] ?? null) ?: null,
+                    'notes' => ($row['keterangan'] ?? $row['notes'] ?? null) ?: null,
+                ]);
+
+                $item->recordHistory(
+                    changeType: 'bulk_import',
+                    oldState: [],
+                    notes: 'Pendaftaran aset melalui import massal (Excel/CSV).',
+                    userId: $userId
+                );
+
+                $imported++;
             }
-
-            $item = InventoryItem::create([
-                'asset_code' => $assetCode,
-                'name' => $name,
-                'category' => $category,
-                'asset_type' => $assetType,
-                'brand_model' => $row['merk_model'] ?? $row['brand_model'] ?? null,
-                'serial_number' => $row['serial_number'] ?? null,
-                'building_id' => $buildingId,
-                'floor_id' => $floorId,
-                'campus_location_id' => null,
-                'location_detail' => $row['lokasi_detail'] ?? $row['location_detail'] ?? null,
-                'condition' => $condition,
-                'status' => $status,
-                'billing_cycle' => $billingCycle,
-                'renewal_date' => $renewalDate,
-                'access_url' => $row['alamat_akses'] ?? $row['access_url'] ?? null,
-                'access_recipients' => $row['penerima_akses'] ?? $row['access_recipients'] ?? null,
-                'notes' => $row['keterangan'] ?? $row['notes'] ?? null,
-            ]);
-
-            $item->recordHistory(
-                changeType: 'bulk_import',
-                oldState: [],
-                notes: 'Pendaftaran aset melalui import massal (Excel/CSV).',
-                userId: $userId
-            );
-
-            $imported++;
-        }
+        });
 
         return [
             'imported' => $imported,

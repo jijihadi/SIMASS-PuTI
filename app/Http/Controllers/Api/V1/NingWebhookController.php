@@ -5,12 +5,14 @@ namespace App\Http\Controllers\Api\V1;
 use App\Enums\NingEventType;
 use App\Enums\TicketStatus;
 use App\Events\NetworkAlertTriggered;
+use App\Events\PublicNetworkStatusUpdated;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\TicketResource;
 use App\Models\InventoryItem;
 use App\Models\Ticket;
 use App\Models\TicketMessage;
 use App\Models\User;
+use App\Services\PublicServiceHealthService;
 use App\Services\TicketAssignmentService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -21,6 +23,7 @@ class NingWebhookController extends Controller
 {
     public function __construct(
         private readonly TicketAssignmentService $assignmentService,
+        private readonly PublicServiceHealthService $publicHealthService,
     ) {}
 
     public function handle(Request $request): JsonResponse
@@ -186,6 +189,17 @@ class NingWebhookController extends Controller
             ticketId: $ticket?->id,
             ticketNumber: $ticket?->ticket_number,
             ticketUrl: $ticket ? route('ticket.show', $ticket) : null,
+            triggeredAt: now()->toIso8601String(),
+        ));
+
+        PublicServiceHealthService::forgetCache();
+        $publicSnapshot = $this->publicHealthService->getSnapshot();
+
+        event(new PublicNetworkStatusUpdated(
+            overallStatus: (string) ($publicSnapshot['overall']['status'] ?? 'operational'),
+            severity: $eventType->severity(),
+            label: $eventType->label(),
+            area: $this->publicHealthService->sanitizePublicText($location),
             triggeredAt: now()->toIso8601String(),
         ));
 

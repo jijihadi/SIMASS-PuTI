@@ -2,15 +2,22 @@
 
 namespace App\Http\Controllers\Inventory;
 
+use App\Domain\Bulk\InventoryDeleteGuard;
 use App\Enums\InventoryCondition;
 use App\Enums\InventoryStatus;
+use App\Enums\MaintenanceStatus;
+use App\Enums\TicketStatus;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\BulkInventoryActionRequest;
+use App\Models\AuditLog;
 use App\Models\CampusLocation;
 use App\Models\InventoryHistory;
 use App\Models\InventoryItem;
 use App\Services\InventoryImportService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\Response;
@@ -329,19 +336,21 @@ class InventoryController extends Controller
         $userId = auth()->id();
         $count = 0;
 
-        foreach ($validated['items'] as $itemData) {
-            $itemData['asset_code'] = InventoryItem::generateAssetCode();
-            $item = InventoryItem::create($itemData);
+        DB::transaction(function () use ($validated, $userId, &$count): void {
+            foreach ($validated['items'] as $itemData) {
+                $itemData['asset_code'] = InventoryItem::generateAssetCode();
+                $item = InventoryItem::create($itemData);
 
-            $item->recordHistory(
-                changeType: 'bulk_import',
-                oldState: [],
-                notes: 'Pendaftaran aset melalui Bulk Input tabel web.',
-                userId: $userId
-            );
+                $item->recordHistory(
+                    changeType: 'bulk_import',
+                    oldState: [],
+                    notes: 'Pendaftaran aset melalui Bulk Input tabel web.',
+                    userId: $userId
+                );
 
-            $count++;
-        }
+                $count++;
+            }
+        });
 
         return redirect()->route('inventory.index')
             ->with('success', "Berhasil menambahkan {$count} aset secara serentak!");
@@ -429,46 +438,134 @@ class InventoryController extends Controller
             ->whereIn('id', $validated['item_ids'])
             ->get();
 
-        foreach ($items as $item) {
-            $oldState = [
-                'location' => $item->display_location,
-                'status' => $item->status,
-                'condition' => $item->condition,
-            ];
+        DB::transaction(function () use ($items, $validated, $userId, &$updatedCount): void {
+            foreach ($items as $item) {
+                $oldState = [
+                    'location' => $item->display_location,
+                    'status' => $item->status,
+                    'condition' => $item->condition,
+                ];
 
-            $updates = [];
-            if (! empty($validated['new_building_id'])) {
-                $updates['building_id'] = $validated['new_building_id'];
-            }
-            if (! empty($validated['new_floor_id'])) {
-                $updates['floor_id'] = $validated['new_floor_id'];
-            }
-            if (isset($validated['new_location_detail']) && $validated['new_location_detail'] !== '') {
-                $updates['location_detail'] = $validated['new_location_detail'];
-            }
-            if (! empty($validated['new_status'])) {
-                $updates['status'] = $validated['new_status'];
-            }
-            if (! empty($validated['new_condition'])) {
-                $updates['condition'] = $validated['new_condition'];
-            }
+                $updates = [];
+                if (! empty($validated['new_building_id'])) {
+                    $updates['building_id'] = $validated['new_building_id'];
+                }
+                if (! empty($validated['new_floor_id'])) {
+                    $updates['floor_id'] = $validated['new_floor_id'];
+                }
+                if (isset($validated['new_location_detail']) && $validated['new_location_detail'] !== '') {
+                    $updates['location_detail'] = $validated['new_location_detail'];
+                }
+                if (! empty($validated['new_status'])) {
+                    $updates['status'] = $validated['new_status'];
+                }
+                if (! empty($validated['new_condition'])) {
+                    $updates['condition'] = $validated['new_condition'];
+                }
 
-            if (! empty($updates)) {
-                $item->update($updates);
-                $item->refresh();
+                if (! empty($updates)) {
+                    $item->update($updates);
+                    $item->refresh();
 
-                $item->recordHistory(
-                    changeType: 'mutation',
-                    oldState: $oldState,
-                    notes: $validated['mutation_notes'],
-                    userId: $userId
-                );
+                    $item->recordHistory(
+                        changeType: 'mutation',
+                        oldState: $oldState,
+                        notes: $validated['mutation_notes'],
+                        userId: $userId
+                    );
 
-                $updatedCount++;
+                    $updatedCount++;
+                }
             }
-        }
+        });
 
         return back(fallback: route('inventory.mutations.index'))
             ->with('success', "Berhasil melakukan mutasi dan memperbarui {$updatedCount} aset beserta catatan riwayatnya.");
+    }
+
+    /**
+     * Guarded bulk retire or delete for selected inventory items.
+     */
+    public function bulkAction(BulkInventoryActionRequest $request): RedirectResponse
+    {
+        $action = (string) $request->validated('action');
+        $ids = array_values(array_unique(array_map('intval', $request->validated('ids'))));
+        $notes = trim((string) ($request->validated('notes') ?? ''));
+
+        $activeTicketStatuses = [TicketStatus::Open->value, TicketStatus::InProgress->value, TicketStatus::Redirected->value];
+        $items = InventoryItem::with(['building', 'floor', 'campusLocation'])
+            ->withCount([
+                'primaryTickets as primary_open_tickets_count' => static fn ($q) => $q->whereIn('status', $activeTicketStatuses),
+                'tickets as linked_open_tickets_count' => static fn ($q) => $q->whereIn('tickets.status', $activeTicketStatuses),
+                'maintenances as active_maintenances_count' => static fn ($q) => $q->where('status', MaintenanceStatus::InProgress->value),
+            ])
+            ->whereIn('id', $ids)
+            ->get();
+
+        $partition = InventoryDeleteGuard::partition(
+            $items->map(static fn (InventoryItem $item): array => [
+                'id' => $item->id,
+                'open_tickets_count' => (int) $item->primary_open_tickets_count + (int) $item->linked_open_tickets_count,
+                'active_maintenances_count' => (int) $item->active_maintenances_count,
+            ])->all(),
+        );
+
+        $eligibleIds = $partition['eligible'];
+        $blockedCount = count($partition['blocked']);
+
+        if (empty($eligibleIds)) {
+            return redirect()->route('inventory.index')
+                ->with('error', "Tidak ada aset yang dapat diproses karena masih terkait tiket atau pemeliharaan aktif ({$blockedCount} diblokir).");
+        }
+
+        $eligibleItems = $items->whereIn('id', $eligibleIds)->values();
+
+        DB::transaction(function () use ($eligibleItems, $eligibleIds, $action, $notes, $blockedCount, $request): void {
+            if ($action === 'retire') {
+                $noteText = $notes !== '' ? $notes : 'Aset diafkirkan melalui aksi massal Inventaris.';
+                foreach ($eligibleItems as $item) {
+                    $oldState = [
+                        'location' => $item->display_location,
+                        'status' => $item->status,
+                        'condition' => $item->condition,
+                    ];
+
+                    $item->update([
+                        'status' => InventoryStatus::Retired->value,
+                        'condition' => InventoryCondition::Retired->value,
+                    ]);
+
+                    $item->recordHistory(
+                        changeType: 'mutation',
+                        oldState: $oldState,
+                        notes: $noteText,
+                        userId: Auth::id(),
+                    );
+                }
+            } else {
+                InventoryItem::whereIn('id', $eligibleIds)->delete();
+            }
+
+            AuditLog::create([
+                'user_id' => Auth::id(),
+                'action' => "inventory.bulk_{$action}",
+                'model_type' => InventoryItem::class,
+                'model_id' => null,
+                'new_values' => [
+                    'ids' => $eligibleIds,
+                    'action' => $action,
+                    'blocked_count' => $blockedCount,
+                ],
+                'ip_address' => $request->ip(),
+                'user_agent' => $request->userAgent(),
+                'created_at' => now(),
+            ]);
+        });
+
+        $verb = $action === 'retire' ? 'diafkirkan' : 'dihapus';
+        $suffix = $blockedCount > 0 ? " ({$blockedCount} diblokir karena masih memiliki tiket atau pemeliharaan aktif)" : '';
+
+        return redirect()->route('inventory.index')
+            ->with('success', count($eligibleIds)." aset berhasil {$verb}{$suffix}.");
     }
 }

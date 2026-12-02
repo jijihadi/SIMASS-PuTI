@@ -13,7 +13,31 @@
         editLocationData: { id: null, type: 'building', name: '', parent_id: '', code: '' },
         serviceModal: false,
         editServiceModal: false,
-        editServiceData: { id: null, category: '', name: '', sla_resolution_hours: 24, is_active: true },
+        editServiceData: { id: null, category: '', name: '', description: '', icon: '', authority: 'local', sla_resolution_hours: 24, sort_order: 0, is_active: true },
+        bulkImportModal: false,
+        bulkImportMeta: { resource: '', title: '', columns: '', actionUrl: '', templateUrl: '' },
+        selected: {
+            'units': [],
+            'locations': [],
+            'services': [],
+            'inventory-categories': [],
+            'inventory-types': [],
+            'inventory-statuses': [],
+            'inventory-conditions': [],
+        },
+        allIds: {
+            'units': {{ Js::from($units->pluck('id')->all()) }},
+            'locations': {{ Js::from($locations->pluck('id')->all()) }},
+            'services': {{ Js::from($services->pluck('id')->all()) }},
+            'inventory-categories': {{ Js::from($inventoryCategories->pluck('id')->all()) }},
+            'inventory-types': {{ Js::from($inventoryTypes->pluck('id')->all()) }},
+            'inventory-statuses': {{ Js::from($inventoryStatuses->pluck('id')->all()) }},
+            'inventory-conditions': {{ Js::from($inventoryConditions->pluck('id')->all()) }},
+        },
+        openBulkImport(resource, title, columns, actionUrl, templateUrl) {
+            this.bulkImportMeta = { resource, title, columns, actionUrl, templateUrl };
+            this.bulkImportModal = true;
+        },
         categoryModal: false,
         editCategoryModal: false,
         editCategoryData: { id: null, name: '', code: '', description: '', is_active: true },
@@ -79,15 +103,30 @@
 
         {{-- TAB 1: UNITS --}}
         <div x-show="tab === 'units'" id="pane-tab-units" class="space-y-4">
-            <div class="flex justify-between items-center">
+            <div class="flex flex-wrap justify-between items-center gap-3">
                 <h3 class="font-bold text-sm text-gray-900 dark:text-white">Daftar Unit & Divisi Kerja</h3>
-                <x-button variant="primary" icon="plus" @click="unitModal = true">Tambah Unit</x-button>
+                <div class="flex flex-wrap items-center gap-2">
+                    <x-button variant="secondary" size="sm" icon="download" href="{{ route('admin.master-data.template', 'units') }}">Template CSV</x-button>
+                    <x-button type="button" variant="secondary" size="sm" icon="upload"
+                        @click="openBulkImport('units', 'Unit & Divisi Kerja', 'name, code', {{ Js::from(route('admin.master-data.import-csv', 'units')) }}, {{ Js::from(route('admin.master-data.template', 'units')) }})">
+                        Import CSV
+                    </x-button>
+                    <x-button type="button" variant="primary" size="sm" icon="plus" @click="unitModal = true">Tambah Unit</x-button>
+                </div>
             </div>
 
-            <div class="bg-white dark:bg-gray-900 rounded-2xl border border-gray-200 dark:border-gray-800 shadow-sm overflow-hidden">
+            @include('pages.admin.master-data._bulk-bar', ['resource' => 'units', 'label' => 'unit kerja', 'hasActive' => false])
+
+            <div class="bg-white dark:bg-gray-900 rounded-2xl border border-gray-200 dark:border-gray-800 shadow-sm overflow-x-auto">
                 <table class="w-full text-left text-xs text-gray-600 dark:text-gray-400">
                     <thead class="bg-gray-50 dark:bg-gray-800/50 text-gray-700 dark:text-gray-300 font-bold uppercase border-b border-gray-200 dark:border-gray-800">
                         <tr>
+                            <th class="px-4 py-3.5 w-10">
+                                <input type="checkbox" aria-label="Pilih semua unit"
+                                    :checked="allIds['units'].length > 0 && selected['units'].length === allIds['units'].length"
+                                    @change="selected['units'] = $event.target.checked ? [...allIds['units']] : []"
+                                    class="rounded border-gray-300 text-telkom-600 focus:ring-telkom-500">
+                            </th>
                             <th class="px-5 py-3.5">Nama Unit</th>
                             <th class="px-5 py-3.5">Kode</th>
                             <th class="px-5 py-3.5">Jumlah Akun</th>
@@ -97,6 +136,11 @@
                     <tbody class="divide-y divide-gray-100 dark:divide-gray-800">
                         @forelse ($units as $u)
                             <tr class="hover:bg-gray-50 dark:hover:bg-gray-850 transition-colors">
+                                <td class="px-4 py-3.5">
+                                    <input type="checkbox" value="{{ $u->id }}" x-model.number="selected['units']"
+                                        aria-label="Pilih unit {{ $u->name }}"
+                                        class="rounded border-gray-300 text-telkom-600 focus:ring-telkom-500">
+                                </td>
                                 <td class="px-5 py-3.5 font-bold text-gray-900 dark:text-white">{{ $u->name }}</td>
                                 <td class="px-5 py-3.5"><code>{{ $u->code ?? '-' }}</code></td>
                                 <td class="px-5 py-3.5">{{ $u->users_count }} pengguna</td>
@@ -113,7 +157,7 @@
                                 </td>
                             </tr>
                         @empty
-                            <tr><td colspan="4" class="px-5 py-8 text-center text-gray-400">Belum ada unit kerja terdaftar.</td></tr>
+                            <tr><td colspan="5" class="px-5 py-8 text-center text-gray-400">Belum ada unit kerja terdaftar.</td></tr>
                         @endforelse
                     </tbody>
                 </table>
@@ -122,15 +166,30 @@
 
         {{-- TAB 2: LOCATIONS --}}
         <div x-cloak x-show="tab === 'locations'" id="pane-tab-locations" class="space-y-4">
-            <div class="flex justify-between items-center">
+            <div class="flex flex-wrap justify-between items-center gap-3">
                 <h3 class="font-bold text-sm text-gray-900 dark:text-white">Hierarki Lokasi Kampus</h3>
-                <x-button variant="primary" icon="plus" @click="locationModal = true">Tambah Lokasi</x-button>
+                <div class="flex flex-wrap items-center gap-2">
+                    <x-button variant="secondary" size="sm" icon="download" href="{{ route('admin.master-data.template', 'locations') }}">Template CSV</x-button>
+                    <x-button type="button" variant="secondary" size="sm" icon="upload"
+                        @click="openBulkImport('locations', 'Lokasi Kampus', 'type (building/floor/room), name, code, parent_code', {{ Js::from(route('admin.master-data.import-csv', 'locations')) }}, {{ Js::from(route('admin.master-data.template', 'locations')) }})">
+                        Import CSV
+                    </x-button>
+                    <x-button type="button" variant="primary" size="sm" icon="plus" @click="locationModal = true">Tambah Lokasi</x-button>
+                </div>
             </div>
 
-            <div class="bg-white dark:bg-gray-900 rounded-2xl border border-gray-200 dark:border-gray-800 shadow-sm overflow-hidden">
+            @include('pages.admin.master-data._bulk-bar', ['resource' => 'locations', 'label' => 'lokasi kampus', 'hasActive' => false])
+
+            <div class="bg-white dark:bg-gray-900 rounded-2xl border border-gray-200 dark:border-gray-800 shadow-sm overflow-x-auto">
                 <table class="w-full text-left text-xs text-gray-600 dark:text-gray-400">
                     <thead class="bg-gray-50 dark:bg-gray-800/50 text-gray-700 dark:text-gray-300 font-bold uppercase border-b border-gray-200 dark:border-gray-800">
                         <tr>
+                            <th class="px-4 py-3.5 w-10">
+                                <input type="checkbox" aria-label="Pilih semua lokasi"
+                                    :checked="allIds['locations'].length > 0 && selected['locations'].length === allIds['locations'].length"
+                                    @change="selected['locations'] = $event.target.checked ? [...allIds['locations']] : []"
+                                    class="rounded border-gray-300 text-telkom-600 focus:ring-telkom-500">
+                            </th>
                             <th class="px-5 py-3.5">Tipe</th>
                             <th class="px-5 py-3.5">Nama Lokasi</th>
                             <th class="px-5 py-3.5">Induk</th>
@@ -141,6 +200,11 @@
                     <tbody class="divide-y divide-gray-100 dark:divide-gray-800">
                         @forelse ($locations as $l)
                             <tr class="hover:bg-gray-50 dark:hover:bg-gray-850 transition-colors">
+                                <td class="px-4 py-3.5">
+                                    <input type="checkbox" value="{{ $l->id }}" x-model.number="selected['locations']"
+                                        aria-label="Pilih lokasi {{ $l->name }}"
+                                        class="rounded border-gray-300 text-telkom-600 focus:ring-telkom-500">
+                                </td>
                                 <td class="px-5 py-3.5">
                                     <span class="px-2 py-0.5 rounded text-[11px] font-semibold uppercase {{ $l->type === 'building' ? 'bg-blue-50 text-blue-700' : ($l->type === 'floor' ? 'bg-amber-50 text-amber-700' : 'bg-emerald-50 text-emerald-700') }}">
                                         {{ $l->type }}
@@ -162,7 +226,7 @@
                                 </td>
                             </tr>
                         @empty
-                            <tr><td colspan="5" class="px-5 py-8 text-center text-gray-400">Belum ada lokasi kampus terdaftar.</td></tr>
+                            <tr><td colspan="6" class="px-5 py-8 text-center text-gray-400">Belum ada lokasi kampus terdaftar.</td></tr>
                         @endforelse
                     </tbody>
                 </table>
@@ -171,15 +235,34 @@
 
         {{-- TAB 3: SERVICES & SLA --}}
         <div x-cloak x-show="tab === 'services'" id="pane-tab-services" class="space-y-4">
-            <div class="flex justify-between items-center">
+            <div class="flex flex-wrap justify-between items-center gap-3">
                 <h3 class="font-bold text-sm text-gray-900 dark:text-white">Katalog Layanan & Target Resolusi SLA</h3>
-                <x-button variant="primary" icon="plus" @click="serviceModal = true">Tambah Layanan</x-button>
+                <div class="flex flex-wrap items-center gap-2">
+                    <x-button variant="secondary" size="sm" icon="download" href="{{ route('admin.services.template') }}">
+                        Template CSV
+                    </x-button>
+                    <x-button type="button" variant="secondary" size="sm" icon="upload"
+                        @click="openBulkImport('services', 'Katalog Layanan & SLA', 'category, name, sla_resolution_hours, authority, icon, description, is_active, sort_order', {{ Js::from(route('admin.services.import-csv')) }}, {{ Js::from(route('admin.services.template')) }})">
+                        Import CSV
+                    </x-button>
+                    <x-button type="button" variant="primary" size="sm" icon="plus" @click="serviceModal = true">
+                        Tambah Layanan
+                    </x-button>
+                </div>
             </div>
 
-            <div class="bg-white dark:bg-gray-900 rounded-2xl border border-gray-200 dark:border-gray-800 shadow-sm overflow-hidden">
+            @include('pages.admin.master-data._bulk-bar', ['resource' => 'services', 'label' => 'layanan', 'hasActive' => true])
+
+            <div class="bg-white dark:bg-gray-900 rounded-2xl border border-gray-200 dark:border-gray-800 shadow-sm overflow-x-auto">
                 <table class="w-full text-left text-xs text-gray-600 dark:text-gray-400">
                     <thead class="bg-gray-50 dark:bg-gray-800/50 text-gray-700 dark:text-gray-300 font-bold uppercase border-b border-gray-200 dark:border-gray-800">
                         <tr>
+                            <th class="px-4 py-3.5 w-10">
+                                <input type="checkbox" aria-label="Pilih semua layanan"
+                                    :checked="allIds['services'].length > 0 && selected['services'].length === allIds['services'].length"
+                                    @change="selected['services'] = $event.target.checked ? [...allIds['services']] : []"
+                                    class="rounded border-gray-300 text-telkom-600 focus:ring-telkom-500">
+                            </th>
                             <th class="px-5 py-3.5">Kategori</th>
                             <th class="px-5 py-3.5">Layanan</th>
                             <th class="px-5 py-3.5">Target SLA</th>
@@ -190,17 +273,29 @@
                     <tbody class="divide-y divide-gray-100 dark:divide-gray-800">
                         @forelse ($services as $s)
                             <tr class="hover:bg-gray-50 dark:hover:bg-gray-850 transition-colors">
+                                <td class="px-4 py-3.5">
+                                    <input type="checkbox" value="{{ $s->id }}" x-model.number="selected['services']"
+                                        aria-label="Pilih layanan {{ $s->name }}"
+                                        class="rounded border-gray-300 text-telkom-600 focus:ring-telkom-500">
+                                </td>
                                 <td class="px-5 py-3.5 font-semibold text-gray-700 dark:text-gray-300">{{ $s->category }}</td>
-                                <td class="px-5 py-3.5 font-bold text-gray-900 dark:text-white">{{ $s->name }}</td>
-                                <td class="px-5 py-3.5"><span class="px-2 py-0.5 rounded bg-amber-50 text-amber-700 font-semibold">{{ $s->sla_resolution_hours }} Jam</span></td>
                                 <td class="px-5 py-3.5">
+                                    <p class="font-bold text-gray-900 dark:text-white">{{ $s->name }}</p>
+                                    @if ($s->description)
+                                        <p class="text-[11px] text-gray-500 dark:text-gray-400 mt-0.5 line-clamp-1">{{ $s->description }}</p>
+                                    @endif
+                                </td>
+                                <td class="px-5 py-3.5 whitespace-nowrap">
+                                    <span class="px-2 py-0.5 rounded bg-amber-50 text-amber-700 font-semibold">{{ $s->sla_resolution_hours }} Jam</span>
+                                </td>
+                                <td class="px-5 py-3.5 whitespace-nowrap">
                                     <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold {{ $s->is_active ? 'bg-emerald-50 text-emerald-700' : 'bg-gray-100 text-gray-500' }}">
                                         {{ $s->is_active ? 'Aktif' : 'Nonaktif' }}
                                     </span>
                                 </td>
                                 <td class="px-5 py-3.5 text-center whitespace-nowrap">
                                     <x-button type="button" variant="table-blue" icon="edit-3"
-                                        @click="editServiceData = {{ Js::from(['id' => $s->id, 'category' => $s->category, 'name' => $s->name, 'sla_resolution_hours' => $s->sla_resolution_hours, 'is_active' => (bool) $s->is_active]) }}; editServiceModal = true"
+                                        @click="editServiceData = {{ Js::from(['id' => $s->id, 'category' => $s->category, 'name' => $s->name, 'description' => $s->description ?? '', 'icon' => $s->icon ?? '', 'authority' => $s->authority ?: 'local', 'sla_resolution_hours' => $s->sla_resolution_hours, 'sort_order' => (int) ($s->sort_order ?? 0), 'is_active' => (bool) $s->is_active]) }}; editServiceModal = true"
                                         class="mr-2">
                                         Edit
                                     </x-button>
@@ -211,7 +306,7 @@
                                 </td>
                             </tr>
                         @empty
-                            <tr><td colspan="5" class="px-5 py-8 text-center text-gray-400">Belum ada katalog layanan terdaftar.</td></tr>
+                            <tr><td colspan="6" class="px-5 py-8 text-center text-gray-400">Belum ada katalog layanan terdaftar.</td></tr>
                         @endforelse
                     </tbody>
                 </table>
@@ -220,15 +315,30 @@
 
         {{-- TAB 4: INVENTORY CATEGORIES --}}
         <div x-show="tab === 'inventory-categories'" id="pane-tab-inventory-categories" class="space-y-4">
-            <div class="flex justify-between items-center">
+            <div class="flex flex-wrap justify-between items-center gap-3">
                 <h3 class="font-bold text-sm text-gray-900 dark:text-white">Daftar Kategori Inventaris</h3>
-                <x-button variant="primary" icon="plus" @click="categoryModal = true">Tambah Kategori</x-button>
+                <div class="flex flex-wrap items-center gap-2">
+                    <x-button variant="secondary" size="sm" icon="download" href="{{ route('admin.master-data.template', 'inventory-categories') }}">Template CSV</x-button>
+                    <x-button type="button" variant="secondary" size="sm" icon="upload"
+                        @click="openBulkImport('inventory-categories', 'Kategori Inventaris', 'name, code, description, is_active', {{ Js::from(route('admin.master-data.import-csv', 'inventory-categories')) }}, {{ Js::from(route('admin.master-data.template', 'inventory-categories')) }})">
+                        Import CSV
+                    </x-button>
+                    <x-button type="button" variant="primary" size="sm" icon="plus" @click="categoryModal = true">Tambah Kategori</x-button>
+                </div>
             </div>
 
-            <div class="bg-white dark:bg-gray-900 rounded-2xl border border-gray-200 dark:border-gray-800 shadow-sm overflow-hidden">
+            @include('pages.admin.master-data._bulk-bar', ['resource' => 'inventory-categories', 'label' => 'kategori inventaris', 'hasActive' => true])
+
+            <div class="bg-white dark:bg-gray-900 rounded-2xl border border-gray-200 dark:border-gray-800 shadow-sm overflow-x-auto">
                 <table class="w-full text-left text-xs text-gray-600 dark:text-gray-400">
                     <thead class="bg-gray-50 dark:bg-gray-800/50 text-gray-700 dark:text-gray-300 font-bold uppercase border-b border-gray-200 dark:border-gray-800">
                         <tr>
+                            <th class="px-4 py-3.5 w-10">
+                                <input type="checkbox" aria-label="Pilih semua kategori inventaris"
+                                    :checked="allIds['inventory-categories'].length > 0 && selected['inventory-categories'].length === allIds['inventory-categories'].length"
+                                    @change="selected['inventory-categories'] = $event.target.checked ? [...allIds['inventory-categories']] : []"
+                                    class="rounded border-gray-300 text-telkom-600 focus:ring-telkom-500">
+                            </th>
                             <th class="px-5 py-3.5">Nama Kategori</th>
                             <th class="px-5 py-3.5">Kode</th>
                             <th class="px-5 py-3.5">Deskripsi</th>
@@ -240,6 +350,11 @@
                     <tbody class="divide-y divide-gray-100 dark:divide-gray-800">
                         @forelse ($inventoryCategories as $cat)
                             <tr class="hover:bg-gray-50 dark:hover:bg-gray-850 transition-colors">
+                                <td class="px-4 py-3.5">
+                                    <input type="checkbox" value="{{ $cat->id }}" x-model.number="selected['inventory-categories']"
+                                        aria-label="Pilih kategori {{ $cat->name }}"
+                                        class="rounded border-gray-300 text-telkom-600 focus:ring-telkom-500">
+                                </td>
                                 <td class="px-5 py-3.5 font-bold text-gray-900 dark:text-white">{{ $cat->name }}</td>
                                 <td class="px-5 py-3.5 font-mono">{{ $cat->code ?? '-' }}</td>
                                 <td class="px-5 py-3.5">{{ $cat->description ?? '-' }}</td>
@@ -264,7 +379,7 @@
                                 </td>
                             </tr>
                         @empty
-                            <tr><td colspan="6" class="px-5 py-8 text-center text-gray-500">Belum ada kategori inventaris.</td></tr>
+                            <tr><td colspan="7" class="px-5 py-8 text-center text-gray-500">Belum ada kategori inventaris.</td></tr>
                         @endforelse
                     </tbody>
                 </table>
@@ -273,15 +388,30 @@
 
         {{-- TAB 5: INVENTORY TYPES --}}
         <div x-show="tab === 'inventory-types'" id="pane-tab-inventory-types" class="space-y-4">
-            <div class="flex justify-between items-center">
+            <div class="flex flex-wrap justify-between items-center gap-3">
                 <h3 class="font-bold text-sm text-gray-900 dark:text-white">Daftar Tipe Aset Inventaris</h3>
-                <x-button variant="primary" icon="plus" @click="typeModal = true">Tambah Tipe</x-button>
+                <div class="flex flex-wrap items-center gap-2">
+                    <x-button variant="secondary" size="sm" icon="download" href="{{ route('admin.master-data.template', 'inventory-types') }}">Template CSV</x-button>
+                    <x-button type="button" variant="secondary" size="sm" icon="upload"
+                        @click="openBulkImport('inventory-types', 'Tipe Aset Inventaris', 'name, code, description, is_active', {{ Js::from(route('admin.master-data.import-csv', 'inventory-types')) }}, {{ Js::from(route('admin.master-data.template', 'inventory-types')) }})">
+                        Import CSV
+                    </x-button>
+                    <x-button type="button" variant="primary" size="sm" icon="plus" @click="typeModal = true">Tambah Tipe</x-button>
+                </div>
             </div>
 
-            <div class="bg-white dark:bg-gray-900 rounded-2xl border border-gray-200 dark:border-gray-800 shadow-sm overflow-hidden">
+            @include('pages.admin.master-data._bulk-bar', ['resource' => 'inventory-types', 'label' => 'tipe aset', 'hasActive' => true])
+
+            <div class="bg-white dark:bg-gray-900 rounded-2xl border border-gray-200 dark:border-gray-800 shadow-sm overflow-x-auto">
                 <table class="w-full text-left text-xs text-gray-600 dark:text-gray-400">
                     <thead class="bg-gray-50 dark:bg-gray-800/50 text-gray-700 dark:text-gray-300 font-bold uppercase border-b border-gray-200 dark:border-gray-800">
                         <tr>
+                            <th class="px-4 py-3.5 w-10">
+                                <input type="checkbox" aria-label="Pilih semua tipe aset"
+                                    :checked="allIds['inventory-types'].length > 0 && selected['inventory-types'].length === allIds['inventory-types'].length"
+                                    @change="selected['inventory-types'] = $event.target.checked ? [...allIds['inventory-types']] : []"
+                                    class="rounded border-gray-300 text-telkom-600 focus:ring-telkom-500">
+                            </th>
                             <th class="px-5 py-3.5">Nama Tipe</th>
                             <th class="px-5 py-3.5">Kode (Slug)</th>
                             <th class="px-5 py-3.5">Deskripsi</th>
@@ -293,6 +423,11 @@
                     <tbody class="divide-y divide-gray-100 dark:divide-gray-800">
                         @forelse ($inventoryTypes as $type)
                             <tr class="hover:bg-gray-50 dark:hover:bg-gray-850 transition-colors">
+                                <td class="px-4 py-3.5">
+                                    <input type="checkbox" value="{{ $type->id }}" x-model.number="selected['inventory-types']"
+                                        aria-label="Pilih tipe {{ $type->name }}"
+                                        class="rounded border-gray-300 text-telkom-600 focus:ring-telkom-500">
+                                </td>
                                 <td class="px-5 py-3.5 font-bold text-gray-900 dark:text-white">{{ $type->name }}</td>
                                 <td class="px-5 py-3.5 font-mono"><code>{{ $type->code }}</code></td>
                                 <td class="px-5 py-3.5">{{ $type->description ?? '-' }}</td>
@@ -317,7 +452,7 @@
                                 </td>
                             </tr>
                         @empty
-                            <tr><td colspan="6" class="px-5 py-8 text-center text-gray-500">Belum ada tipe inventaris.</td></tr>
+                            <tr><td colspan="7" class="px-5 py-8 text-center text-gray-500">Belum ada tipe inventaris.</td></tr>
                         @endforelse
                     </tbody>
                 </table>
@@ -326,15 +461,30 @@
 
         {{-- TAB 6: INVENTORY STATUSES --}}
         <div x-show="tab === 'inventory-statuses'" id="pane-tab-inventory-statuses" class="space-y-4">
-            <div class="flex justify-between items-center">
+            <div class="flex flex-wrap justify-between items-center gap-3">
                 <h3 class="font-bold text-sm text-gray-900 dark:text-white">Daftar Status Aset Inventaris</h3>
-                <x-button variant="primary" icon="plus" @click="statusModal = true">Tambah Status</x-button>
+                <div class="flex flex-wrap items-center gap-2">
+                    <x-button variant="secondary" size="sm" icon="download" href="{{ route('admin.master-data.template', 'inventory-statuses') }}">Template CSV</x-button>
+                    <x-button type="button" variant="secondary" size="sm" icon="upload"
+                        @click="openBulkImport('inventory-statuses', 'Status Aset Inventaris', 'name, code, color, is_active', {{ Js::from(route('admin.master-data.import-csv', 'inventory-statuses')) }}, {{ Js::from(route('admin.master-data.template', 'inventory-statuses')) }})">
+                        Import CSV
+                    </x-button>
+                    <x-button type="button" variant="primary" size="sm" icon="plus" @click="statusModal = true">Tambah Status</x-button>
+                </div>
             </div>
 
-            <div class="bg-white dark:bg-gray-900 rounded-2xl border border-gray-200 dark:border-gray-800 shadow-sm overflow-hidden">
+            @include('pages.admin.master-data._bulk-bar', ['resource' => 'inventory-statuses', 'label' => 'status aset', 'hasActive' => true])
+
+            <div class="bg-white dark:bg-gray-900 rounded-2xl border border-gray-200 dark:border-gray-800 shadow-sm overflow-x-auto">
                 <table class="w-full text-left text-xs text-gray-600 dark:text-gray-400">
                     <thead class="bg-gray-50 dark:bg-gray-800/50 text-gray-700 dark:text-gray-300 font-bold uppercase border-b border-gray-200 dark:border-gray-800">
                         <tr>
+                            <th class="px-4 py-3.5 w-10">
+                                <input type="checkbox" aria-label="Pilih semua status aset"
+                                    :checked="allIds['inventory-statuses'].length > 0 && selected['inventory-statuses'].length === allIds['inventory-statuses'].length"
+                                    @change="selected['inventory-statuses'] = $event.target.checked ? [...allIds['inventory-statuses']] : []"
+                                    class="rounded border-gray-300 text-telkom-600 focus:ring-telkom-500">
+                            </th>
                             <th class="px-5 py-3.5">Nama Status</th>
                             <th class="px-5 py-3.5">Kode (Slug)</th>
                             <th class="px-5 py-3.5">Warna Aksen</th>
@@ -346,6 +496,11 @@
                     <tbody class="divide-y divide-gray-100 dark:divide-gray-800">
                         @forelse ($inventoryStatuses as $st)
                             <tr class="hover:bg-gray-50 dark:hover:bg-gray-850 transition-colors">
+                                <td class="px-4 py-3.5">
+                                    <input type="checkbox" value="{{ $st->id }}" x-model.number="selected['inventory-statuses']"
+                                        aria-label="Pilih status {{ $st->name }}"
+                                        class="rounded border-gray-300 text-telkom-600 focus:ring-telkom-500">
+                                </td>
                                 <td class="px-5 py-3.5 font-bold text-gray-900 dark:text-white">{{ $st->name }}</td>
                                 <td class="px-5 py-3.5 font-mono"><code>{{ $st->code }}</code></td>
                                 <td class="px-5 py-3.5">
@@ -375,7 +530,7 @@
                                 </td>
                             </tr>
                         @empty
-                            <tr><td colspan="6" class="px-5 py-8 text-center text-gray-500">Belum ada status inventaris.</td></tr>
+                            <tr><td colspan="7" class="px-5 py-8 text-center text-gray-500">Belum ada status inventaris.</td></tr>
                         @endforelse
                     </tbody>
                 </table>
@@ -384,15 +539,30 @@
 
         {{-- TAB 7: INVENTORY CONDITIONS --}}
         <div x-show="tab === 'inventory-conditions'" id="pane-tab-inventory-conditions" class="space-y-4">
-            <div class="flex justify-between items-center">
+            <div class="flex flex-wrap justify-between items-center gap-3">
                 <h3 class="font-bold text-sm text-gray-900 dark:text-white">Daftar Kondisi Fisik Inventaris</h3>
-                <x-button variant="primary" icon="plus" @click="conditionModal = true">Tambah Kondisi</x-button>
+                <div class="flex flex-wrap items-center gap-2">
+                    <x-button variant="secondary" size="sm" icon="download" href="{{ route('admin.master-data.template', 'inventory-conditions') }}">Template CSV</x-button>
+                    <x-button type="button" variant="secondary" size="sm" icon="upload"
+                        @click="openBulkImport('inventory-conditions', 'Kondisi Fisik Inventaris', 'name, code, color, is_active', {{ Js::from(route('admin.master-data.import-csv', 'inventory-conditions')) }}, {{ Js::from(route('admin.master-data.template', 'inventory-conditions')) }})">
+                        Import CSV
+                    </x-button>
+                    <x-button type="button" variant="primary" size="sm" icon="plus" @click="conditionModal = true">Tambah Kondisi</x-button>
+                </div>
             </div>
 
-            <div class="bg-white dark:bg-gray-900 rounded-2xl border border-gray-200 dark:border-gray-800 shadow-sm overflow-hidden">
+            @include('pages.admin.master-data._bulk-bar', ['resource' => 'inventory-conditions', 'label' => 'kondisi aset', 'hasActive' => true])
+
+            <div class="bg-white dark:bg-gray-900 rounded-2xl border border-gray-200 dark:border-gray-800 shadow-sm overflow-x-auto">
                 <table class="w-full text-left text-xs text-gray-600 dark:text-gray-400">
                     <thead class="bg-gray-50 dark:bg-gray-800/50 text-gray-700 dark:text-gray-300 font-bold uppercase border-b border-gray-200 dark:border-gray-800">
                         <tr>
+                            <th class="px-4 py-3.5 w-10">
+                                <input type="checkbox" aria-label="Pilih semua kondisi aset"
+                                    :checked="allIds['inventory-conditions'].length > 0 && selected['inventory-conditions'].length === allIds['inventory-conditions'].length"
+                                    @change="selected['inventory-conditions'] = $event.target.checked ? [...allIds['inventory-conditions']] : []"
+                                    class="rounded border-gray-300 text-telkom-600 focus:ring-telkom-500">
+                            </th>
                             <th class="px-5 py-3.5">Nama Kondisi</th>
                             <th class="px-5 py-3.5">Kode (Slug)</th>
                             <th class="px-5 py-3.5">Warna Aksen</th>
@@ -404,6 +574,11 @@
                     <tbody class="divide-y divide-gray-100 dark:divide-gray-800">
                         @forelse ($inventoryConditions as $cd)
                             <tr class="hover:bg-gray-50 dark:hover:bg-gray-850 transition-colors">
+                                <td class="px-4 py-3.5">
+                                    <input type="checkbox" value="{{ $cd->id }}" x-model.number="selected['inventory-conditions']"
+                                        aria-label="Pilih kondisi {{ $cd->name }}"
+                                        class="rounded border-gray-300 text-telkom-600 focus:ring-telkom-500">
+                                </td>
                                 <td class="px-5 py-3.5 font-bold text-gray-900 dark:text-white">{{ $cd->name }}</td>
                                 <td class="px-5 py-3.5 font-mono"><code>{{ $cd->code }}</code></td>
                                 <td class="px-5 py-3.5">
@@ -433,7 +608,7 @@
                                 </td>
                             </tr>
                         @empty
-                            <tr><td colspan="6" class="px-5 py-8 text-center text-gray-500">Belum ada kondisi inventaris.</td></tr>
+                            <tr><td colspan="7" class="px-5 py-8 text-center text-gray-500">Belum ada kondisi inventaris.</td></tr>
                         @endforelse
                     </tbody>
                 </table>
@@ -582,7 +757,7 @@
                     @csrf
                     <div>
                         <label class="block font-bold mb-1 text-gray-700 dark:text-gray-300">Kategori Layanan *</label>
-                        <input type="text" name="category" required placeholder="Contoh: Jaringan & Akses Internet"
+                        <input type="text" name="category" required placeholder="Contoh: Jaringan & Internet"
                             class="w-full text-xs rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-950 p-2.5 text-gray-900 dark:text-white">
                     </div>
                     <div>
@@ -591,9 +766,35 @@
                             class="w-full text-xs rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-950 p-2.5 text-gray-900 dark:text-white">
                     </div>
                     <div>
-                        <label class="block font-bold mb-1 text-gray-700 dark:text-gray-300">Target Resolusi SLA (Jam) *</label>
-                        <input type="number" name="sla_resolution_hours" required value="24" min="1"
-                            class="w-full text-xs rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-950 p-2.5 text-gray-900 dark:text-white">
+                        <label class="block font-bold mb-1 text-gray-700 dark:text-gray-300">Deskripsi Publik</label>
+                        <textarea name="description" rows="2" placeholder="Penjelasan singkat layanan pada halaman publik..."
+                            class="w-full text-xs rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-950 p-2.5 text-gray-900 dark:text-white"></textarea>
+                    </div>
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block font-bold mb-1 text-gray-700 dark:text-gray-300">Target SLA (Jam) *</label>
+                            <input type="number" name="sla_resolution_hours" required value="24" min="1" max="720"
+                                class="w-full text-xs rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-950 p-2.5 text-gray-900 dark:text-white">
+                        </div>
+                        <div>
+                            <label class="block font-bold mb-1 text-gray-700 dark:text-gray-300">Kewenangan</label>
+                            <select name="authority" class="w-full text-xs rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-950 p-2.5 text-gray-900 dark:text-white">
+                                <option value="local">Lokal PuTI Surabaya</option>
+                                <option value="central">Koordinasi Pusat</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block font-bold mb-1 text-gray-700 dark:text-gray-300">Ikon Lucide</label>
+                            <input type="text" name="icon" placeholder="wifi / key-round / monitor"
+                                class="w-full text-xs rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-950 p-2.5 text-gray-900 dark:text-white">
+                        </div>
+                        <div>
+                            <label class="block font-bold mb-1 text-gray-700 dark:text-gray-300">Urutan</label>
+                            <input type="number" name="sort_order" value="0" min="0" max="9999"
+                                class="w-full text-xs rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-950 p-2.5 text-gray-900 dark:text-white">
+                        </div>
                     </div>
                     <div class="flex justify-end gap-2 pt-2">
                         <x-button type="button" variant="secondary" size="sm" @click="serviceModal = false">Batal</x-button>
@@ -621,11 +822,38 @@
                             class="w-full text-xs rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-950 p-2.5 text-gray-900 dark:text-white">
                     </div>
                     <div>
-                        <label class="block font-bold mb-1 text-gray-700 dark:text-gray-300">Target Resolusi SLA (Jam) *</label>
-                        <input type="number" name="sla_resolution_hours" x-model="editServiceData.sla_resolution_hours" required min="1"
-                            class="w-full text-xs rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-950 p-2.5 text-gray-900 dark:text-white">
+                        <label class="block font-bold mb-1 text-gray-700 dark:text-gray-300">Deskripsi Publik</label>
+                        <textarea name="description" rows="2" x-model="editServiceData.description"
+                            class="w-full text-xs rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-950 p-2.5 text-gray-900 dark:text-white"></textarea>
+                    </div>
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block font-bold mb-1 text-gray-700 dark:text-gray-300">Target SLA (Jam) *</label>
+                            <input type="number" name="sla_resolution_hours" x-model="editServiceData.sla_resolution_hours" required min="1" max="720"
+                                class="w-full text-xs rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-950 p-2.5 text-gray-900 dark:text-white">
+                        </div>
+                        <div>
+                            <label class="block font-bold mb-1 text-gray-700 dark:text-gray-300">Kewenangan</label>
+                            <select name="authority" x-model="editServiceData.authority" class="w-full text-xs rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-950 p-2.5 text-gray-900 dark:text-white">
+                                <option value="local">Lokal PuTI Surabaya</option>
+                                <option value="central">Koordinasi Pusat</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block font-bold mb-1 text-gray-700 dark:text-gray-300">Ikon Lucide</label>
+                            <input type="text" name="icon" x-model="editServiceData.icon" placeholder="wifi / key-round"
+                                class="w-full text-xs rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-950 p-2.5 text-gray-900 dark:text-white">
+                        </div>
+                        <div>
+                            <label class="block font-bold mb-1 text-gray-700 dark:text-gray-300">Urutan</label>
+                            <input type="number" name="sort_order" x-model="editServiceData.sort_order" min="0" max="9999"
+                                class="w-full text-xs rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-950 p-2.5 text-gray-900 dark:text-white">
+                        </div>
                     </div>
                     <div class="flex items-center gap-2 pt-1">
+                        <input type="hidden" name="is_active" value="0">
                         <input type="checkbox" name="is_active" id="edit_srv_is_active" value="1" :checked="editServiceData.is_active"
                             class="rounded border-gray-300 text-telkom-600 focus:ring-telkom-500">
                         <label for="edit_srv_is_active" class="font-semibold text-gray-700 dark:text-gray-300">Layanan Aktif</label>
@@ -633,6 +861,38 @@
                     <div class="flex justify-end gap-2 pt-2">
                         <x-button type="button" variant="secondary" size="sm" @click="editServiceModal = false">Batal</x-button>
                         <x-button type="submit" variant="primary" size="sm">Simpan Perubahan</x-button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        {{-- 3c. Modal Unified Import CSV Data Master --}}
+        <div x-show="bulkImportModal" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm" x-cloak>
+            <div @click.away="bulkImportModal = false" class="bg-white dark:bg-gray-900 rounded-2xl max-w-md w-full p-6 shadow-xl border border-gray-200 dark:border-gray-800 space-y-4">
+                <h3 class="font-bold text-base text-gray-900 dark:text-white">
+                    Import CSV <span x-text="bulkImportMeta.title"></span>
+                </h3>
+                <div class="text-xs text-gray-500 dark:text-gray-400 space-y-1.5 leading-relaxed">
+                    <p>Data yang sudah ada dengan kode atau nama yang sama akan diperbarui otomatis (upsert).</p>
+                    <p class="text-[11px] bg-gray-50 dark:bg-gray-950 border border-gray-200 dark:border-gray-800 rounded-xl px-3 py-2 font-mono text-gray-700 dark:text-gray-300">
+                        Kolom: <span x-text="bulkImportMeta.columns"></span>
+                    </p>
+                </div>
+                <form :action="bulkImportMeta.actionUrl" method="POST" enctype="multipart/form-data" class="space-y-3 text-xs">
+                    @csrf
+                    <div>
+                        <label class="block font-bold mb-1 text-gray-700 dark:text-gray-300">Berkas CSV (Maks 2 MB) *</label>
+                        <input type="file" name="file" accept=".csv,.txt" required
+                            class="w-full text-xs rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-950 p-2 text-gray-900 dark:text-white">
+                    </div>
+                    <div class="flex items-center justify-between pt-2">
+                        <a :href="bulkImportMeta.templateUrl" class="text-telkom-600 dark:text-telkom-400 font-semibold hover:underline">
+                            Unduh Template CSV
+                        </a>
+                        <div class="flex items-center gap-2">
+                            <x-button type="button" variant="secondary" size="sm" @click="bulkImportModal = false">Batal</x-button>
+                            <x-button type="submit" variant="primary" size="sm">Mulai Import</x-button>
+                        </div>
                     </div>
                 </form>
             </div>

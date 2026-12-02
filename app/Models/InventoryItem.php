@@ -133,6 +133,11 @@ class InventoryItem extends Model
             ->orderByDesc('tickets.created_at');
     }
 
+    public function primaryTickets(): HasMany
+    {
+        return $this->hasMany(Ticket::class, 'inventory_item_id');
+    }
+
     public function maintenances(): HasMany
     {
         return $this->hasMany(InventoryMaintenance::class, 'inventory_item_id')->orderBy('created_at', 'desc');
@@ -332,6 +337,13 @@ class InventoryItem extends Model
             $number = ((int) $matches[1]) + 1;
         }
 
-        return $prefix.str_pad((string) $number, 4, '0', STR_PAD_LEFT);
+        for ($attempt = 0; $attempt < 20; $attempt++) {
+            $candidate = $prefix.str_pad((string) ($number + $attempt), 4, '0', STR_PAD_LEFT);
+            if (! self::where('asset_code', $candidate)->exists()) {
+                return $candidate;
+            }
+        }
+
+        return $prefix.strtoupper(substr(bin2hex(random_bytes(3)), 0, 6));
     }
 }

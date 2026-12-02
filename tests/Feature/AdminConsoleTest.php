@@ -120,7 +120,7 @@ test('portal module returns curated color theme', function () {
 
 test('guest is redirected away from admin dashboard', function () {
     $this->get('/admin/dashboard')
-        ->assertRedirect('/');
+        ->assertRedirect('/login');
 });
 
 test('non-admin user receives 403 on admin dashboard', function () {

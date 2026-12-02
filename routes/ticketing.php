@@ -9,6 +9,9 @@ Route::prefix('ticket')->name('ticket.')->group(function () {
     Route::post('/', [TicketingController::class, 'store'])->name('store');
     Route::get('/my-tickets', [TicketingController::class, 'myTickets'])->name('my-tickets');
     Route::get('/tasks', [TicketingController::class, 'tasks'])->name('tasks');
+    Route::post('/bulk-assign', [TicketingController::class, 'bulkAssign'])
+        ->middleware(['can:assign-ticket', 'throttle:20,1'])
+        ->name('bulk-assign');
     Route::get('/tasks/poll', [TicketingController::class, 'tasksPoll'])->name('tasks-poll');
     Route::get('/task', [TicketingController::class, 'tasks']); // Alias for backward compatibility
     Route::get('/history', [TicketingController::class, 'history'])->name('history');

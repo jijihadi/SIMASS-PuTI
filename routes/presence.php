@@ -42,12 +42,14 @@ Route::prefix('presence')->name('presence.')->group(function () {
         ->middleware('can:manage-overtime')
         ->name('overtime.transfer');
 
-    // Student staff list
-    Route::get('/student-staff', [StudentStaffController::class, 'index'])->name('student-staff');
-    Route::post('/student-staff', [StudentStaffController::class, 'store'])->name('student-staff.store');
-    Route::patch('/student-staff/{user}/toggle-status', [StudentStaffController::class, 'toggleStatus'])->name('student-staff.toggle-status');
-    Route::put('/student-staff/{user}', [StudentStaffController::class, 'update'])->name('student-staff.update');
-    Route::delete('/student-staff/{user}', [StudentStaffController::class, 'destroy'])->name('student-staff.destroy');
+    // Student staff list (guarded by manage-presence permission)
+    Route::middleware('can:manage-presence')->group(function () {
+        Route::get('/student-staff', [StudentStaffController::class, 'index'])->name('student-staff');
+        Route::post('/student-staff', [StudentStaffController::class, 'store'])->name('student-staff.store');
+        Route::patch('/student-staff/{user}/toggle-status', [StudentStaffController::class, 'toggleStatus'])->name('student-staff.toggle-status');
+        Route::put('/student-staff/{user}', [StudentStaffController::class, 'update'])->name('student-staff.update');
+        Route::delete('/student-staff/{user}', [StudentStaffController::class, 'destroy'])->name('student-staff.destroy');
+    });
 
     // Calendar
     Route::get('/calendar', [CalendarController::class, 'index'])->name('calendar');

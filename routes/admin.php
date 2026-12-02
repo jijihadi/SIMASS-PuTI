@@ -16,7 +16,13 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
     })->name('dashboard');
 
     // User Management
-    Route::post('/users/import-csv', [UserController::class, 'importCsv'])->name('users.import-csv');
+    Route::get('/users/template', [UserController::class, 'templateCsv'])->name('users.template');
+    Route::post('/users/import-csv', [UserController::class, 'importCsv'])
+        ->middleware('throttle:10,1')
+        ->name('users.import-csv');
+    Route::post('/users/bulk-action', [UserController::class, 'bulkAction'])
+        ->middleware('throttle:20,1')
+        ->name('users.bulk-action');
     Route::patch('/users/{user}/toggle-status', [UserController::class, 'toggleStatus'])->name('users.toggle-status');
     Route::post('/users/{user}/reset-lockout', [UserController::class, 'resetLockout'])->name('users.reset-lockout');
     Route::resource('users', UserController::class)->except(['create', 'show', 'edit']);
@@ -26,6 +32,17 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
 
     // Master Data & Locations
     Route::get('/master-data', [MasterDataController::class, 'index'])->name('master-data.index');
+    Route::get('/master-data/{resource}/template', [MasterDataController::class, 'templateMasterData'])
+        ->whereIn('resource', ['units', 'locations', 'services', 'inventory-categories', 'inventory-types', 'inventory-statuses', 'inventory-conditions'])
+        ->name('master-data.template');
+    Route::post('/master-data/{resource}/import-csv', [MasterDataController::class, 'importMasterDataCsv'])
+        ->whereIn('resource', ['units', 'locations', 'services', 'inventory-categories', 'inventory-types', 'inventory-statuses', 'inventory-conditions'])
+        ->middleware('throttle:10,1')
+        ->name('master-data.import-csv');
+    Route::post('/master-data/{resource}/bulk-action', [MasterDataController::class, 'bulkMasterDataAction'])
+        ->whereIn('resource', ['units', 'locations', 'services', 'inventory-categories', 'inventory-types', 'inventory-statuses', 'inventory-conditions'])
+        ->middleware('throttle:20,1')
+        ->name('master-data.bulk-action');
     Route::post('/units', [MasterDataController::class, 'storeUnit'])->name('units.store');
     Route::put('/units/{unit}', [MasterDataController::class, 'updateUnit'])->name('units.update');
     Route::delete('/units/{unit}', [MasterDataController::class, 'destroyUnit'])->name('units.destroy');
@@ -34,6 +51,11 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
     Route::put('/locations/{location}', [MasterDataController::class, 'updateLocation'])->name('locations.update');
     Route::delete('/locations/{location}', [MasterDataController::class, 'destroyLocation'])->name('locations.destroy');
 
+    Route::get('/services/template', [MasterDataController::class, 'templateServices'])->name('services.template');
+    Route::post('/services/import-csv', [MasterDataController::class, 'importServicesCsv'])
+        ->middleware('throttle:10,1')
+        ->name('services.import-csv');
+    Route::patch('/services/bulk-status', [MasterDataController::class, 'bulkUpdateServiceStatus'])->name('services.bulk-status');
     Route::post('/services', [MasterDataController::class, 'storeService'])->name('services.store');
     Route::put('/services/{service}', [MasterDataController::class, 'updateService'])->name('services.update');
     Route::delete('/services/{service}', [MasterDataController::class, 'destroyService'])->name('services.destroy');

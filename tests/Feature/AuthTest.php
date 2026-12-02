@@ -12,9 +12,10 @@ use Tests\TestCase;
 // 1. Guest & Authentication Routing Guards
 // =========================================================================
 
-test('root redirects to login page', function () {
+test('root serves public service landing page', function () {
     $this->get('/')
-        ->assertRedirect('/login');
+        ->assertOk()
+        ->assertSee('Katalog Layanan');
 });
 
 test('login page is accessible to guests', function () {
@@ -23,9 +24,9 @@ test('login page is accessible to guests', function () {
         ->assertSee('Username SSO');
 });
 
-test('unauthenticated user is redirected to landing page from protected routes', function () {
+test('unauthenticated user is redirected to login page from protected routes', function () {
     $this->get('/presence/dashboard')
-        ->assertRedirect('/');
+        ->assertRedirect('/login');
 });
 
 test('authenticated user can access dashboard', function () {
@@ -38,13 +39,13 @@ test('authenticated user can access dashboard', function () {
 
 test('guest cannot access presence routes', function () {
     $this->get('/presence/')
-        ->assertRedirect('/');
+        ->assertRedirect('/login');
 
     $this->get('/presence/list')
-        ->assertRedirect('/');
+        ->assertRedirect('/login');
 
     $this->get('/presence/overtime')
-        ->assertRedirect('/');
+        ->assertRedirect('/login');
 });
 
 // =========================================================================

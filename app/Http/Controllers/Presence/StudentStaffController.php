@@ -6,7 +6,9 @@ use App\Http\Controllers\Controller;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\Password;
 use Illuminate\View\View;
 
@@ -111,7 +113,7 @@ class StudentStaffController extends Controller
             'type' => $data['type'],
             'position' => $data['position'],
             'is_active' => $request->boolean('is_active', true),
-            'password' => Hash::make($data['password'] ?? 'password'),
+            'password' => Hash::make($data['password'] ?: Str::password(16)),
         ]);
 
         if ($data['type'] === 'Student Staff') {
@@ -174,6 +176,10 @@ class StudentStaffController extends Controller
 
     public function toggleStatus(User $user): RedirectResponse
     {
+        if ($user->is_active && Gate::denies('deactivate', $user)) {
+            return back()->withErrors(['error' => 'Aksi diblokir oleh kebijakan keamanan akun (tidak dapat menonaktifkan akun sendiri atau super-admin terakhir).']);
+        }
+
         if ($user->id === auth()->id()) {
             return back()->withErrors(['error' => 'Anda tidak dapat menonaktifkan akun Anda sendiri.']);
         }
@@ -189,8 +195,8 @@ class StudentStaffController extends Controller
 
     public function destroy(User $user): RedirectResponse
     {
-        if ($user->id === auth()->id()) {
-            return back()->withErrors(['error' => 'Anda tidak dapat menghapus akun Anda sendiri.']);
+        if (Gate::denies('delete', $user)) {
+            return back()->withErrors(['error' => 'Aksi diblokir oleh kebijakan keamanan akun (tidak dapat menghapus akun sendiri atau super-admin terakhir).']);
         }
 
         $user->delete();

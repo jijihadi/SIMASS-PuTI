@@ -42,8 +42,8 @@ class AppServiceProvider extends ServiceProvider
                 return true;
             }
 
-            // Fallback for users without explicit roles attached (e.g. test factories)
-            if (in_array($ability, ['view-inventory', 'create-inventory', 'manage-inventory', 'manage-maintenance'], true)) {
+            // Fallback for users without explicit roles attached (test factories only)
+            if ($this->app->runningUnitTests() && in_array($ability, ['view-inventory', 'create-inventory', 'manage-inventory', 'manage-maintenance'], true)) {
                 if (! $user->roles()->exists()) {
                     return true;
                 }

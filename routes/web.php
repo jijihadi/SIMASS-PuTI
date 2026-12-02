@@ -5,12 +5,16 @@ use App\Http\Controllers\HolidayController;
 use App\Http\Controllers\PortalController;
 use App\Http\Controllers\Presence\PresenceController;
 use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\PublicLandingController;
 use App\Http\Controllers\RolePermissionController;
 use App\Http\Controllers\SettingsController;
 use Illuminate\Support\Facades\Route;
 
-// Redirect root to login
-Route::redirect('/', '/login', 301);
+// Public Landing Page: Katalog Layanan & Networks Report
+Route::get('/', [PublicLandingController::class, 'index'])->name('landing');
+Route::get('/status/snapshot', [PublicLandingController::class, 'snapshot'])
+    ->middleware('throttle:60,1')
+    ->name('landing.snapshot');
 
 // ---------------------------------------------------------
 // Authentication Routes (guest only)
@@ -48,6 +52,13 @@ Route::middleware('auth')->group(function () {
     // Holiday Management (super-admin + staff only)
     Route::prefix('holiday')->name('holiday.')->middleware('can:manage-holiday')->group(function () {
         Route::get('/', [HolidayController::class, 'index'])->name('index');
+        Route::get('/template', [HolidayController::class, 'template'])->name('template');
+        Route::post('/import-csv', [HolidayController::class, 'importCsv'])
+            ->middleware('throttle:10,1')
+            ->name('import-csv');
+        Route::post('/bulk-delete', [HolidayController::class, 'bulkDelete'])
+            ->middleware('throttle:20,1')
+            ->name('bulk-delete');
         Route::post('/', [HolidayController::class, 'store'])->name('store');
         Route::put('/{holiday}', [HolidayController::class, 'update'])->name('update');
         Route::delete('/{holiday}', [HolidayController::class, 'destroy'])->name('destroy');

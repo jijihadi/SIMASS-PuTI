@@ -262,4 +262,20 @@ window.SimassRealtime = {
             echo.leave(channelName);
         };
     },
+
+    subscribePublicNetworkStatus({ onUpdate, onConnectionChange } = {}) {
+        const stopConn = registerConnectionCallback(onConnectionChange);
+        if (!echo) {
+            return stopConn;
+        }
+
+        const channelName = 'public.network-status';
+        const channel = echo.channel(channelName);
+        safeListen(channel, '.public.network.status.updated', onUpdate);
+
+        return () => {
+            stopConn();
+            echo.leave(channelName);
+        };
+    },
 };

@@ -81,8 +81,11 @@
                         <select name="category" id="category" required
                             class="w-full px-4 py-3 rounded-2xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 text-sm focus:outline-none focus:ring-2 focus:ring-telkom-500 transition">
                             <option value="">-- Pilih Kategori --</option>
+                            @php
+                                $initialCategory = old('category', $selectedCategory ?? '');
+                            @endphp
                             @foreach ($services as $catName => $items)
-                                <option value="{{ $catName }}" {{ old('category') === $catName ? 'selected' : '' }}>
+                                <option value="{{ $catName }}" {{ $initialCategory === $catName ? 'selected' : '' }}>
                                     {{ $catName }}
                                 </option>
                             @endforeach
@@ -224,9 +227,9 @@
                 populateServices(this.value);
             });
 
-            // Prepopulate on initial load if old value exists
-            const oldCategory = @json(old('category'));
-            const oldService = @json(old('service_item'));
+            // Prepopulate on initial load if old value or query selection exists
+            const oldCategory = @json(old('category', $selectedCategory ?? ''));
+            const oldService = @json(old('service_item', $selectedServiceItem ?? ''));
             if (oldCategory) {
                 populateServices(oldCategory, oldService);
             }
