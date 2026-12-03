@@ -1,2 +1,7 @@
 User-agent: *
-Disallow:
+Disallow: /inside
+Disallow: /portal
+Disallow: /admin
+Disallow: /presence
+Disallow: /ticket
+Disallow: /inventory

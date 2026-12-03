@@ -20,8 +20,8 @@ Route::get('/status/snapshot', [PublicLandingController::class, 'snapshot'])
 // Authentication Routes (guest only)
 // ---------------------------------------------------------
 Route::middleware('guest')->group(function () {
-    Route::get('/login', [LoginController::class, 'index'])->name('login');
-    Route::post('/login', [LoginController::class, 'authenticate']);
+    Route::get('/inside', [LoginController::class, 'index'])->name('login');
+    Route::post('/inside', [LoginController::class, 'authenticate'])->middleware('throttle:20,1');
 });
 
 Route::post('/logout', [LoginController::class, 'logout'])

@@ -9,9 +9,9 @@ use Tests\TestCase;
 
 /** @var TestCase $this */
 test('guest cannot access ticketing routes', function () {
-    $this->get('/ticket')->assertRedirect('/login');
-    $this->get('/ticket/create')->assertRedirect('/login');
-    $this->get('/ticket/my-tickets')->assertRedirect('/login');
+    $this->get('/ticket')->assertRedirect('/inside');
+    $this->get('/ticket/create')->assertRedirect('/inside');
+    $this->get('/ticket/my-tickets')->assertRedirect('/inside');
 });
 
 test('authenticated user can view ticketing index and see categories', function () {

@@ -18,15 +18,18 @@ test('root serves public service landing page', function () {
         ->assertSee('Katalog Layanan');
 });
 
-test('login page is accessible to guests', function () {
-    $this->get('/login')
+test('login page is accessible at /inside with noindex and /login returns 404', function () {
+    $this->get('/login')->assertNotFound();
+
+    $this->get('/inside')
         ->assertStatus(200)
-        ->assertSee('Username SSO');
+        ->assertSee('Username SSO')
+        ->assertSee('<meta name="robots" content="noindex, nofollow">', false);
 });
 
 test('unauthenticated user is redirected to login page from protected routes', function () {
     $this->get('/presence/dashboard')
-        ->assertRedirect('/login');
+        ->assertRedirect('/inside');
 });
 
 test('authenticated user can access dashboard', function () {
@@ -39,13 +42,13 @@ test('authenticated user can access dashboard', function () {
 
 test('guest cannot access presence routes', function () {
     $this->get('/presence/')
-        ->assertRedirect('/login');
+        ->assertRedirect('/inside');
 
     $this->get('/presence/list')
-        ->assertRedirect('/login');
+        ->assertRedirect('/inside');
 
     $this->get('/presence/overtime')
-        ->assertRedirect('/login');
+        ->assertRedirect('/inside');
 });
 
 // =========================================================================
@@ -70,35 +73,35 @@ test('login is throttled after 3 failed attempts and only admin can reset lockou
     $throttleKey = 'login:testuser|127.0.0.1';
     RateLimiter::clear($throttleKey);
 
-    $this->from('/login')->post('/login', [
+    $this->from('/inside')->post('/inside', [
         'username' => 'testuser',
         'password' => 'wrong-pass-1',
-    ])->assertRedirect('/login')->assertSessionHasErrors(['username']);
+    ])->assertRedirect('/inside')->assertSessionHasErrors(['username']);
     expect(RateLimiter::attempts($throttleKey))->toBe(1);
 
-    $this->from('/login')->post('/login', [
+    $this->from('/inside')->post('/inside', [
         'username' => 'testuser',
         'password' => 'wrong-pass-2',
-    ])->assertRedirect('/login');
+    ])->assertRedirect('/inside');
     expect(RateLimiter::attempts($throttleKey))->toBe(2);
 
-    $this->from('/login')->post('/login', [
+    $this->from('/inside')->post('/inside', [
         'username' => 'testuser',
         'password' => 'wrong-pass-3',
-    ])->assertRedirect('/login');
+    ])->assertRedirect('/inside');
     expect(RateLimiter::tooManyAttempts($throttleKey, 3))->toBeTrue();
 
     // 4th attempt even with correct password is blocked due to lockout
-    $res4 = $this->from('/login')->post('/login', [
+    $res4 = $this->from('/inside')->post('/inside', [
         'username' => 'testuser',
         'password' => 'correct-password',
     ]);
-    $res4->assertRedirect('/login');
+    $res4->assertRedirect('/inside');
     $res4->assertSessionHasErrors(['username']);
     expect(session('errors')->first('username'))->toContain('Terlalu banyak percobaan login');
 
     // Public reset endpoint must not exist
-    $this->post('/login/reset-lockout', ['username' => 'testuser'])->assertNotFound();
+    $this->post('/inside/reset-lockout', ['username' => 'testuser'])->assertNotFound();
 
     // Non-admin cannot reset lockout
     $this->actingAs($user)->post("/admin/users/{$user->id}/reset-lockout")->assertForbidden();
@@ -114,14 +117,14 @@ test('login is throttled after 3 failed attempts and only admin can reset lockou
     $this->post('/logout');
 
     // Login succeeds after admin reset
-    $this->from('/login')->post('/login', [
+    $this->from('/inside')->post('/inside', [
         'username' => 'testuser',
         'password' => 'correct-password',
     ])->assertRedirect('/portal');
     $this->assertAuthenticatedAs($user);
 });
 
-test('inactive staff or student staff cannot login even with correct password', function () {
+test('inactive staff or student staff cannot login and wrong password does not enumerate inactive status', function () {
     User::factory()->create([
         'username' => 'inactivestaff',
         'email' => 'inactive@example.com',
@@ -129,10 +132,21 @@ test('inactive staff or student staff cannot login even with correct password', 
         'is_active' => false,
     ]);
 
-    $this->from('/login')->post('/login', [
+    RateLimiter::clear('login:inactivestaff|127.0.0.1');
+
+    // Wrong password returns generic error and increments rate limiter
+    $this->from('/inside')->post('/inside', [
+        'username' => 'inactivestaff',
+        'password' => 'wrong-password',
+    ])->assertRedirect('/inside')
+        ->assertSessionHasErrors(['username' => 'Username atau password yang Anda masukkan salah.']);
+    expect(RateLimiter::attempts('login:inactivestaff|127.0.0.1'))->toBe(1);
+
+    // Correct password discloses inactive status without signing in
+    $this->from('/inside')->post('/inside', [
         'username' => 'inactivestaff',
         'password' => 'password123',
-    ])->assertRedirect('/login')
+    ])->assertRedirect('/inside')
         ->assertSessionHasErrors(['username' => 'Akun Anda berstatus nonaktif. Silakan hubungi administrator.']);
     $this->assertGuest();
 });
@@ -146,7 +160,7 @@ test('login works case-insensitively with capital letter username or email', fun
         'is_active' => true,
     ]);
 
-    $this->post('/login', [
+    $this->post('/inside', [
         'username' => '  MarufOConnor ',
         'password' => 'SecretPass123',
     ])->assertRedirect('/portal');
@@ -154,7 +168,7 @@ test('login works case-insensitively with capital letter username or email', fun
 
     $this->post('/logout');
 
-    $this->post('/login', [
+    $this->post('/inside', [
         'username' => 'MARUF@Student.TelkomUniversity.ac.id',
         'password' => 'SecretPass123',
     ])->assertRedirect('/portal');

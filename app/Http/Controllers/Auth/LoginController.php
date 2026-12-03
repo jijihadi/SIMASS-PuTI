@@ -8,6 +8,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\View\View;
 
@@ -53,18 +54,8 @@ class LoginController extends Controller
             ->orWhereRaw('LOWER(email) = ?', [$loginIdentifier])
             ->first();
 
-        // Check if user account is active
-        if ($user && ! $user->is_active) {
-            return back()->withErrors([
-                'username' => 'Akun Anda berstatus nonaktif. Silakan hubungi administrator.',
-            ])->onlyInput('username');
-        }
-
-        if (! $user || ! Auth::attempt(
-            ['email' => $user->email, 'password' => $request->password],
-            $request->boolean('remember')
-        )) {
-            // Increment failed attempts & track key so Admin can unlock from any IP
+        // Verify password before disclosing inactive status to prevent account enumeration
+        if (! $user || ! Hash::check((string) $request->password, (string) $user->password)) {
             RateLimiter::hit($rateLimiterKey, self::DECAY_SECONDS);
             $this->trackThrottleKey($rateLimiterKey, $loginIdentifier, $user);
 
@@ -72,6 +63,17 @@ class LoginController extends Controller
                 'username' => 'Username atau password yang Anda masukkan salah.',
             ])->onlyInput('username');
         }
+
+        if (! $user->is_active) {
+            RateLimiter::hit($rateLimiterKey, self::DECAY_SECONDS);
+            $this->trackThrottleKey($rateLimiterKey, $loginIdentifier, $user);
+
+            return back()->withErrors([
+                'username' => 'Akun Anda berstatus nonaktif. Silakan hubungi administrator.',
+            ])->onlyInput('username');
+        }
+
+        Auth::login($user, $request->boolean('remember'));
 
         // Login success — clear rate limiter
         RateLimiter::clear($rateLimiterKey);
