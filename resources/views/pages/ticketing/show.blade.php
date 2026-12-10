@@ -275,11 +275,28 @@
                                 @endif
                             </p>
                         </div>
-                        <span class="text-xs text-gray-400">{{ $chatMessages->count() }} aktivitas</span>
+                        <span id="ticketMessageCount" class="text-xs text-gray-400">{{ $chatMessages->count() }} aktivitas</span>
+                    </div>
+
+                    <!-- Live Viewers / Agent Collision Prevention Bar -->
+                    <div id="ticketPresenceBar"
+                        class="hidden flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 rounded-2xl bg-gray-50 dark:bg-gray-800/60 border border-gray-200/70 dark:border-gray-700/70 text-xs">
+                        <div class="flex items-center gap-2 flex-wrap">
+                            <span class="inline-flex items-center gap-1.5 font-semibold text-gray-600 dark:text-gray-300">
+                                <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                                <span>Sedang melihat:</span>
+                            </span>
+                            <div id="ticketPresenceChips" class="flex items-center gap-1.5 flex-wrap"></div>
+                        </div>
+                        <span id="ticketStaffCollisionWarning"
+                            class="hidden inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-800">
+                            <i data-lucide="alert-circle" class="w-3.5 h-3.5"></i>
+                            <span>Teknisi lain sedang membuka tiket ini</span>
+                        </span>
                     </div>
 
                     <!-- Messages List -->
-                    <div class="space-y-4">
+                    <div id="ticketThreadContainer" class="space-y-4">
                         @forelse ($chatMessages as $msg)
                             @if ($msg->sender_type === 'system')
                                 <!-- System Log Message -->
@@ -398,6 +415,19 @@
                                 @endif
                             </div>
                         @endforelse
+                    </div>
+
+                    <!-- Live Typing Indicator -->
+                    <div id="ticketTypingIndicator"
+                        class="hidden flex items-center gap-2 text-xs text-gray-500 dark:text-gray-400 px-1">
+                        <span class="inline-flex gap-1">
+                            <span class="w-1.5 h-1.5 rounded-full bg-telkom-500 animate-bounce"></span>
+                            <span
+                                class="w-1.5 h-1.5 rounded-full bg-telkom-500 animate-bounce [animation-delay:120ms]"></span>
+                            <span
+                                class="w-1.5 h-1.5 rounded-full bg-telkom-500 animate-bounce [animation-delay:240ms]"></span>
+                        </span>
+                        <span id="ticketTypingText"></span>
                     </div>
 
                     <!-- Reply Box Form (Gated by Post-Assignment Rule) -->
@@ -1257,7 +1287,7 @@
                 const teamMembersEl = document.getElementById('ticketTeamMembers');
 
                 const renderedMessageIds = new Set(@js($ticket->messages->pluck('id')->all()));
-                let currentMessageCount = {{ $ticket->messages->count() }};
+                let currentMessageCount = {{ $chatMessages->count() }};
 
                 const badgeStyles = {
                     blue: 'bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/40 dark:text-blue-400 dark:border-blue-900',

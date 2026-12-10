@@ -258,6 +258,11 @@ test('complaint card renders description and Luna AI with formatted bold while k
         ->assertSee('Percakapan Pelapor & Teknisi', false)
         ->assertSee('0 aktivitas', false);
 
+    // Realtime JS mencari elemen ini lewat id; hilang = thread live & presence mati diam-diam.
+    foreach (['ticketMessageCount', 'ticketPresenceBar', 'ticketPresenceChips', 'ticketStaffCollisionWarning', 'ticketThreadContainer', 'ticketTypingIndicator', 'ticketTypingText'] as $id) {
+        $response->assertSee('id="'.$id.'"', false);
+    }
+
     // Staff who is the ticket reporter (and not the assignee) replies publicly -> stored as 'user'
     $this->actingAs($staffReporter)
         ->post(route('ticket.reply', $ticket), [
