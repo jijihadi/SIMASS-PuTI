@@ -5,6 +5,8 @@ namespace App\Models;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
@@ -31,6 +33,7 @@ class User extends Authenticatable
         'position',
         'unit_id',
         'is_active',
+        'can_be_pic',
         'face_descriptor',
     ];
 
@@ -56,6 +59,7 @@ class User extends Authenticatable
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'is_active' => 'boolean',
+            'can_be_pic' => 'boolean',
         ];
     }
 
@@ -92,9 +96,21 @@ class User extends Authenticatable
         return $this->hasMany(Ticket::class, 'user_id');
     }
 
-    public function assignedTickets()
+    public function assignedTickets(): HasMany
     {
         return $this->hasMany(Ticket::class, 'assigned_to');
+    }
+
+    public function collaboratingTickets(): BelongsToMany
+    {
+        return $this->belongsToMany(Ticket::class, 'ticket_assignees')
+            ->withPivot('assigned_by')
+            ->withTimestamps();
+    }
+
+    public function preferredServices(): HasMany
+    {
+        return $this->hasMany(ServiceCatalog::class, 'preferred_pic_id');
     }
 
     /**
@@ -104,5 +120,15 @@ class User extends Authenticatable
     {
         return $this->hasAnyRole(['super-admin', 'staff', 'student-staff', 'unit-head'])
             || $this->type === 'Staf';
+    }
+
+    /**
+     * Determine whether the user is eligible to be assigned as a ticket PIC.
+     */
+    public function canBeTicketPic(): bool
+    {
+        return (bool) $this->is_active
+            && (bool) ($this->can_be_pic ?? true)
+            && $this->isTicketingStaff();
     }
 }

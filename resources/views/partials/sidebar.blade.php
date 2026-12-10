@@ -174,6 +174,13 @@
                 'active' => ['ticket.tasks'],
             ],
             [
+                'icon' => 'sliders-horizontal',
+                'item' => 'Preferensi Auto-Assign',
+                'route' => 'ticket.routing.index',
+                'active' => ['ticket.routing.*'],
+                'permission' => 'assign-ticket',
+            ],
+            [
                 'icon' => 'history',
                 'item' => 'History Tiket',
                 'route' => 'ticket.history',
@@ -296,11 +303,31 @@
                         $isActive = isset($item['active'])
                             ? request()->routeIs(...(array) $item['active'])
                             : request()->routeIs($item['route']);
+                        $sidebarAssignedCount = (int) ($staffAssignedTicketsCount ?? 0);
+                        $sidebarUnassignedCount = (int) ($staffUnassignedTicketsCount ?? 0);
+                        $sidebarNotifyCount = (int) ($staffTotalNotifyCount ?? ($sidebarAssignedCount + $sidebarUnassignedCount));
+                        $showTaskNotify = $item['route'] === 'ticket.tasks' && $sidebarNotifyCount > 0;
+                        $sidebarTooltipParts = [];
+                        if ($sidebarAssignedCount > 0) {
+                            $sidebarTooltipParts[] = "{$sidebarAssignedCount} tugas Anda";
+                        }
+                        if ($sidebarUnassignedCount > 0) {
+                            $sidebarTooltipParts[] = "{$sidebarUnassignedCount} belum ditugaskan";
+                        }
+                        $sidebarTooltip = implode(', ', $sidebarTooltipParts);
                     @endphp
                     <a href="{{ route($item['route']) }}"
                         class="nav-item {{ $isActive ? 'active' : '' }} w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-gray-700 dark:text-gray-300 transition">
                         <i data-lucide="{{ $item['icon'] }}" class="w-5 h-5 shrink-0"></i>
                         <span class="truncate">{{ $item['item'] }}</span>
+                        @if ($showTaskNotify)
+                            <span
+                                title="{{ $sidebarTooltip }}"
+                                class="ml-auto inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 {{ $isActive ? 'bg-white/20 text-white' : (($staffHasUrgentAssigned ?? false) ? 'bg-rose-600 text-white' : 'bg-telkom-600 text-white') }}">
+                                <i data-lucide="bell-ring" class="w-3 h-3 shrink-0"></i>
+                                <span>{{ $sidebarNotifyCount > 99 ? '99+' : $sidebarNotifyCount }}</span>
+                            </span>
+                        @endif
                     </a>
                 @endif
             @endforeach

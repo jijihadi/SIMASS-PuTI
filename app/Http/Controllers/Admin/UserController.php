@@ -8,9 +8,11 @@ use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\BulkUserActionRequest;
 use App\Models\AuditLog;
+use App\Models\ServiceCatalog;
 use App\Models\Unit;
 use App\Models\User;
 use App\Policies\UserPolicy;
+use App\Services\PublicServiceHealthService;
 use App\Support\Csv\CsvTabularReader;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -31,7 +33,7 @@ class UserController extends Controller
         $status = $request->query('status', 'all');
         $roleFilter = $request->query('role');
 
-        $query = User::with(['roles', 'unit'])->latest();
+        $query = User::with(['roles', 'unit', 'preferredServices:id,preferred_pic_id,name'])->latest();
 
         if ($search) {
             $query->where(function ($q) use ($search): void {
@@ -55,8 +57,9 @@ class UserController extends Controller
         $users = $query->paginate(10)->withQueryString();
         $roles = Role::pluck('name');
         $units = Unit::orderBy('name')->get();
+        $services = ServiceCatalog::orderBy('category')->orderBy('sort_order')->orderBy('name')->get(['id', 'category', 'name', 'preferred_pic_id']);
 
-        return view('pages.admin.users.index', compact('users', 'roles', 'units', 'status', 'roleFilter', 'search'));
+        return view('pages.admin.users.index', compact('users', 'roles', 'units', 'services', 'status', 'roleFilter', 'search'));
     }
 
     public function store(Request $request): RedirectResponse
@@ -76,36 +79,53 @@ class UserController extends Controller
             'position' => ['nullable', 'string', 'max:100'],
             'unit_id' => ['nullable', 'exists:units,id'],
             'role' => ['required', 'string', 'exists:roles,name'],
+            'can_be_pic' => ['nullable', 'boolean'],
+            'sync_preferred_services' => ['nullable', 'boolean'],
+            'preferred_service_ids' => ['nullable', 'array', 'max:200'],
+            'preferred_service_ids.*' => ['integer', 'distinct', 'exists:service_catalogs,id'],
             'password' => ['nullable', 'string', 'min:8'],
         ]);
 
         $randomPassword = $validated['password'] ?? Str::password(12);
 
-        $user = User::create([
-            'name' => $validated['name'],
-            'username' => $validated['username'],
-            'email' => $validated['email'] ?? null,
-            'nim' => $validated['nim'] ?? null,
-            'phone' => $validated['phone'] ?? null,
-            'type' => $validated['type'] ?? 'Staff',
-            'position' => $validated['position'] ?? null,
-            'unit_id' => $validated['unit_id'] ?? null,
-            'is_active' => true,
-            'password' => Hash::make($randomPassword),
-        ]);
+        $user = DB::transaction(function () use ($validated, $request, $randomPassword): User {
+            $user = User::create([
+                'name' => $validated['name'],
+                'username' => $validated['username'],
+                'email' => $validated['email'] ?? null,
+                'nim' => $validated['nim'] ?? null,
+                'phone' => $validated['phone'] ?? null,
+                'type' => $validated['type'] ?? 'Staff',
+                'position' => $validated['position'] ?? null,
+                'unit_id' => $validated['unit_id'] ?? null,
+                'is_active' => true,
+                'can_be_pic' => $request->has('can_be_pic') ? $request->boolean('can_be_pic') : true,
+                'password' => Hash::make($randomPassword),
+            ]);
 
-        $user->assignRole($validated['role']);
+            $user->assignRole($validated['role']);
 
-        AuditLog::create([
-            'user_id' => Auth::id(),
-            'action' => 'user.created',
-            'model_type' => User::class,
-            'model_id' => $user->id,
-            'new_values' => ['username' => $user->username, 'role' => $validated['role']],
-            'ip_address' => $request->ip(),
-            'user_agent' => $request->userAgent(),
-            'created_at' => now(),
-        ]);
+            $this->syncPreferredServicesForUser(
+                $user,
+                $validated['preferred_service_ids'] ?? [],
+                $request->boolean('sync_preferred_services') || ! empty($validated['preferred_service_ids']),
+            );
+
+            AuditLog::create([
+                'user_id' => Auth::id(),
+                'action' => 'user.created',
+                'model_type' => User::class,
+                'model_id' => $user->id,
+                'new_values' => ['username' => $user->username, 'role' => $validated['role']],
+                'ip_address' => $request->ip(),
+                'user_agent' => $request->userAgent(),
+                'created_at' => now(),
+            ]);
+
+            return $user;
+        });
+
+        PublicServiceHealthService::forgetCache();
 
         return back()->with('success', "Pengguna {$user->name} berhasil ditambahkan!");
     }
@@ -127,6 +147,10 @@ class UserController extends Controller
             'position' => ['nullable', 'string', 'max:100'],
             'unit_id' => ['nullable', 'exists:units,id'],
             'role' => ['required', 'string', 'exists:roles,name'],
+            'can_be_pic' => ['nullable', 'boolean'],
+            'sync_preferred_services' => ['nullable', 'boolean'],
+            'preferred_service_ids' => ['nullable', 'array', 'max:200'],
+            'preferred_service_ids.*' => ['integer', 'distinct', 'exists:service_catalogs,id'],
             'password' => ['nullable', 'string', 'min:8'],
         ]);
 
@@ -146,16 +170,57 @@ class UserController extends Controller
             'type' => $validated['type'] ?? 'Staff',
             'position' => $validated['position'] ?? null,
             'unit_id' => $validated['unit_id'] ?? null,
+            'can_be_pic' => $request->has('can_be_pic') ? $request->boolean('can_be_pic') : ($user->can_be_pic ?? true),
         ];
 
         if (! empty($validated['password'])) {
             $userData['password'] = Hash::make($validated['password']);
         }
 
-        $user->update($userData);
-        $user->syncRoles([$validated['role']]);
+        DB::transaction(function () use ($user, $userData, $validated, $request): void {
+            $user->update($userData);
+            $user->syncRoles([$validated['role']]);
+
+            $this->syncPreferredServicesForUser(
+                $user->fresh(['roles']),
+                $validated['preferred_service_ids'] ?? [],
+                $request->boolean('sync_preferred_services'),
+            );
+        });
+
+        PublicServiceHealthService::forgetCache();
 
         return back()->with('success', "Data pengguna {$user->name} berhasil diperbarui!");
+    }
+
+    /**
+     * @param  list<int|string>  $serviceIds
+     */
+    private function syncPreferredServicesForUser(User $user, array $serviceIds, bool $shouldSync): void
+    {
+        if (! $user->canBeTicketPic()) {
+            ServiceCatalog::where('preferred_pic_id', $user->id)
+                ->update(['preferred_pic_id' => null]);
+
+            return;
+        }
+
+        if (! $shouldSync) {
+            return;
+        }
+
+        $selectedIds = array_values(array_unique(array_map('intval', $serviceIds)));
+
+        $clearQuery = ServiceCatalog::where('preferred_pic_id', $user->id);
+        if (! empty($selectedIds)) {
+            $clearQuery->whereNotIn('id', $selectedIds);
+        }
+        $clearQuery->update(['preferred_pic_id' => null]);
+
+        if (! empty($selectedIds)) {
+            ServiceCatalog::whereIn('id', $selectedIds)
+                ->update(['preferred_pic_id' => $user->id]);
+        }
     }
 
     public function toggleStatus(Request $request, User $user): RedirectResponse
@@ -178,18 +243,34 @@ class UserController extends Controller
             $user->is_active = ! $user->is_active;
         }
 
-        $user->save();
+        $clearedPreferredCount = 0;
 
-        AuditLog::create([
-            'user_id' => Auth::id(),
-            'action' => $user->is_active ? 'user.activated' : 'user.deactivated',
-            'model_type' => User::class,
-            'model_id' => $user->id,
-            'new_values' => ['is_active' => $user->is_active],
-            'ip_address' => $request->ip(),
-            'user_agent' => $request->userAgent(),
-            'created_at' => now(),
-        ]);
+        DB::transaction(function () use ($user, $request, &$clearedPreferredCount): void {
+            $user->save();
+
+            if (! $user->is_active) {
+                $clearedPreferredCount = ServiceCatalog::where('preferred_pic_id', $user->id)
+                    ->update(['preferred_pic_id' => null]);
+            }
+
+            AuditLog::create([
+                'user_id' => Auth::id(),
+                'action' => $user->is_active ? 'user.activated' : 'user.deactivated',
+                'model_type' => User::class,
+                'model_id' => $user->id,
+                'new_values' => [
+                    'is_active' => $user->is_active,
+                    'cleared_preferred_services' => $clearedPreferredCount,
+                ],
+                'ip_address' => $request->ip(),
+                'user_agent' => $request->userAgent(),
+                'created_at' => now(),
+            ]);
+        });
+
+        if ($clearedPreferredCount > 0) {
+            PublicServiceHealthService::forgetCache();
+        }
 
         $statusText = $user->is_active ? 'diaktifkan' : 'dinonaktifkan';
 

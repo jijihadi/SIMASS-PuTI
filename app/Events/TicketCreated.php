@@ -4,6 +4,7 @@ namespace App\Events;
 
 use App\Enums\RealtimeChannel;
 use App\Models\Ticket;
+use App\Models\User;
 use Illuminate\Broadcasting\InteractsWithSockets;
 use Illuminate\Broadcasting\PrivateChannel;
 use Illuminate\Contracts\Broadcasting\ShouldBroadcast;
@@ -25,8 +26,8 @@ final class TicketCreated implements ShouldBroadcast
     {
         $channels = [new PrivateChannel(RealtimeChannel::NocTickets->value)];
 
-        if ($this->ticket->assigned_to) {
-            $channels[] = new PrivateChannel(RealtimeChannel::userPersonal($this->ticket->assigned_to));
+        foreach ($this->ticket->teamUserIds() as $memberId) {
+            $channels[] = new PrivateChannel(RealtimeChannel::userPersonal($memberId));
         }
 
         if ($this->ticket->source_channel === 'whatsapp_luna') {
@@ -46,6 +47,10 @@ final class TicketCreated implements ShouldBroadcast
      */
     public function broadcastWith(): array
     {
+        $collaborators = $this->ticket->relationLoaded('collaborators')
+            ? $this->ticket->collaborators
+            : $this->ticket->collaborators()->get();
+
         return [
             'id' => $this->ticket->id,
             'ticket_number' => $this->ticket->ticket_number,
@@ -66,6 +71,10 @@ final class TicketCreated implements ShouldBroadcast
             'reporter_name' => $this->ticket->reporter_name ?: $this->ticket->user?->name,
             'assigned_to' => $this->ticket->assigned_to,
             'assignee_name' => $this->ticket->assignee?->name,
+            'team_members' => $collaborators->map(static fn (User $u): array => [
+                'id' => $u->id,
+                'name' => $u->name,
+            ])->values()->all(),
             'created_at' => $this->ticket->created_at?->toIso8601String(),
         ];
     }

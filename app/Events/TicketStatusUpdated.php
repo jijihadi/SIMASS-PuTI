@@ -4,6 +4,7 @@ namespace App\Events;
 
 use App\Enums\RealtimeChannel;
 use App\Models\Ticket;
+use App\Models\User;
 use Illuminate\Broadcasting\InteractsWithSockets;
 use Illuminate\Broadcasting\PrivateChannel;
 use Illuminate\Contracts\Broadcasting\ShouldBroadcast;
@@ -28,8 +29,13 @@ final class TicketStatusUpdated implements ShouldBroadcast
             new PrivateChannel(RealtimeChannel::ticketPublic($this->ticket->id)),
         ];
 
+        $personalIds = $this->ticket->teamUserIds();
         if ($this->ticket->user_id) {
-            $channels[] = new PrivateChannel(RealtimeChannel::userPersonal($this->ticket->user_id));
+            $personalIds[] = (int) $this->ticket->user_id;
+        }
+
+        foreach (array_values(array_unique($personalIds)) as $uid) {
+            $channels[] = new PrivateChannel(RealtimeChannel::userPersonal($uid));
         }
 
         if ($this->ticket->source_channel === 'whatsapp_luna') {
@@ -49,6 +55,10 @@ final class TicketStatusUpdated implements ShouldBroadcast
      */
     public function broadcastWith(): array
     {
+        $collaborators = $this->ticket->relationLoaded('collaborators')
+            ? $this->ticket->collaborators
+            : $this->ticket->collaborators()->get();
+
         return [
             'id' => $this->ticket->id,
             'ticket_number' => $this->ticket->ticket_number,
@@ -63,6 +73,10 @@ final class TicketStatusUpdated implements ShouldBroadcast
             ],
             'assigned_to' => $this->ticket->assigned_to,
             'assignee_name' => $this->ticket->assignee?->name,
+            'team_members' => $collaborators->map(static fn (User $u): array => [
+                'id' => $u->id,
+                'name' => $u->name,
+            ])->values()->all(),
             'sla_due_at' => $this->ticket->sla_due_at?->toIso8601String(),
         ];
     }

@@ -121,6 +121,7 @@
             @php
                 $tabList = [
                     'all' => ['label' => 'Semua Antrean Aktif', 'count' => $counts['all']],
+                    'my_tasks' => ['label' => 'Tugas Saya', 'count' => $counts['my_tasks']],
                     'unassigned' => ['label' => 'Belum Ditugaskan', 'count' => $counts['unassigned']],
                     'open' => ['label' => 'Diterima', 'count' => $counts['open']],
                     'in_progress' => ['label' => 'Sedang Dikerjakan', 'count' => $counts['in_progress']],
@@ -266,8 +267,15 @@
 
                             <div class="flex items-center justify-between text-gray-500">
                                 <span>Teknisi PIC:</span>
-                                <span class="font-semibold text-gray-900 dark:text-white">
-                                    {{ $ticket->assignee?->name ?? 'Belum Ditugaskan' }}
+                                <span class="font-semibold text-gray-900 dark:text-white flex items-center gap-1.5">
+                                    <span>{{ $ticket->assignee?->name ?? 'Belum Ditugaskan' }}</span>
+                                    @if ($ticket->collaborators->isNotEmpty())
+                                        <span
+                                            class="px-1.5 py-0.5 rounded-full bg-gray-100 dark:bg-gray-800 text-[10px] font-semibold text-gray-600 dark:text-gray-300"
+                                            title="{{ $ticket->collaborators->pluck('name')->join(', ') }}">
+                                            +{{ $ticket->collaborators->count() }} tim
+                                        </span>
+                                    @endif
                                 </span>
                             </div>
 

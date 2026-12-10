@@ -10,10 +10,22 @@
         selectedIds: [],
         allIds: {{ Js::from($users->pluck('id')->all()) }},
         bulkUnitId: '',
-        editUser: { id: null, name: '', username: '', email: '', nim: '', phone: '', type: 'Staff', position: '', unit_id: '', role: 'staff' },
+        editUser: { id: null, name: '', username: '', email: '', nim: '', phone: '', type: 'Staff', position: '', unit_id: '', role: 'staff', can_be_pic: true, preferred_service_ids: [] },
         openEdit(user) {
-            this.editUser = { ...user };
+            this.editUser = { ...user, preferred_service_ids: Array.isArray(user.preferred_service_ids) ? user.preferred_service_ids.map(String) : [] };
             this.editModal = true;
+            this.$nextTick(() => {
+                const applyPreferredServices = () => {
+                    if (typeof jQuery !== 'undefined') {
+                        const $sel = jQuery('#edit_user_preferred_services');
+                        if ($sel.length) {
+                            $sel.val(this.editUser.preferred_service_ids).trigger('change');
+                        }
+                    }
+                };
+                applyPreferredServices();
+                setTimeout(applyPreferredServices, 60);
+            });
         }
     }">
 
@@ -209,7 +221,12 @@
                                 <td class="px-5 py-3.5">
                                     <p class="text-gray-700 dark:text-gray-300 font-medium">
                                         {{ $user->unit?->name ?? ($user->type ?? '-') }}</p>
-                                    <p class="text-[11px] text-gray-400">{{ $user->position ?? '-' }}</p>
+                                    <p class="text-[11px] text-gray-400">
+                                        {{ $user->position ?? '-' }}
+                                        @if (! ($user->can_be_pic ?? true))
+                                            <span class="ml-1 inline-flex items-center px-1.5 py-0.5 rounded bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300 font-semibold">Non-PIC</span>
+                                        @endif
+                                    </p>
                                 </td>
                                 <td class="px-5 py-3.5 whitespace-nowrap">
                                     <form method="POST" action="{{ route('admin.users.toggle-status', $user) }}" class="inline-block">
@@ -275,6 +292,8 @@
                                                 'position' => $user->position ?? '',
                                                 'unit_id' => $user->unit_id ?? '',
                                                 'role' => $user->roles->first()?->name ?? 'staff',
+                                                'can_be_pic' => (bool) ($user->can_be_pic ?? true),
+                                                'preferred_service_ids' => $user->preferredServices->pluck('id')->all(),
                                             ]) }})" title="Edit Pengguna">
                                             Edit
                                         </x-button>
@@ -389,6 +408,30 @@
                         </div>
                     </div>
 
+                    <div class="flex items-center gap-2 pt-1">
+                        <input type="hidden" name="can_be_pic" value="0">
+                        <input type="checkbox" name="can_be_pic" id="create_user_can_be_pic" value="1" checked
+                            class="rounded border-gray-300 text-telkom-600 focus:ring-telkom-500">
+                        <label for="create_user_can_be_pic" class="text-xs font-semibold text-gray-700 dark:text-gray-300">
+                            Boleh menjadi PIC Tiket (hilangkan centang jika hanya boleh jadi anggota tim)
+                        </label>
+                    </div>
+
+                    <div class="pt-1">
+                        <input type="hidden" name="sync_preferred_services" value="1">
+                        <label for="create_user_preferred_services"
+                            class="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
+                            PIC Layanan Prioritas (Multi-Select, Opsional)
+                        </label>
+                        <select name="preferred_service_ids[]" id="create_user_preferred_services" multiple
+                            placeholder="Pilih layanan yang diprioritaskan untuk pegawai ini..."
+                            class="w-full text-xs rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-950 p-2.5">
+                            @foreach ($services as $svc)
+                                <option value="{{ $svc->id }}">{{ $svc->name }} ({{ $svc->category }})</option>
+                            @endforeach
+                        </select>
+                    </div>
+
                     <div class="flex justify-end gap-2 pt-3 border-t border-gray-100 dark:border-gray-800">
                         <button type="button" @click="createModal = false"
                             class="px-4 py-2 text-xs font-semibold text-gray-600 rounded-xl hover:bg-gray-100">Batal</button>
@@ -477,6 +520,34 @@
                             <input type="password" name="password" placeholder="Biarkan kosong jika tidak diubah"
                                 class="w-full text-xs rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-950 p-2.5">
                         </div>
+                    </div>
+
+                    <div class="flex items-center gap-2 pt-1">
+                        <input type="hidden" name="can_be_pic" value="0">
+                        <input type="checkbox" name="can_be_pic" id="edit_user_can_be_pic" value="1" x-model="editUser.can_be_pic"
+                            class="rounded border-gray-300 text-telkom-600 focus:ring-telkom-500">
+                        <label for="edit_user_can_be_pic" class="text-xs font-semibold text-gray-700 dark:text-gray-300">
+                            Boleh menjadi PIC Tiket (hilangkan centang jika hanya boleh jadi anggota tim)
+                        </label>
+                    </div>
+
+                    <div class="pt-1">
+                        <input type="hidden" name="sync_preferred_services" value="1">
+                        <label for="edit_user_preferred_services"
+                            class="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
+                            PIC Layanan Prioritas (Multi-Select)
+                        </label>
+                        <select name="preferred_service_ids[]" id="edit_user_preferred_services" multiple
+                            :disabled="!editUser.can_be_pic"
+                            placeholder="Pilih layanan yang diprioritaskan untuk pegawai ini..."
+                            class="w-full text-xs rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-950 p-2.5">
+                            @foreach ($services as $svc)
+                                <option value="{{ $svc->id }}">{{ $svc->name }} ({{ $svc->category }})</option>
+                            @endforeach
+                        </select>
+                        <p x-show="!editUser.can_be_pic" x-cloak class="text-[11px] text-gray-400 mt-1">
+                            Non-PIC tidak dapat menjadi PIC prioritas layanan; layanan sebelumnya akan direset saat disimpan.
+                        </p>
                     </div>
 
                     <div class="flex justify-end gap-2 pt-3 border-t border-gray-100 dark:border-gray-800">

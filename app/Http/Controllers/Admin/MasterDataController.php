@@ -13,13 +13,16 @@ use App\Models\InventoryStatusLookup;
 use App\Models\InventoryType;
 use App\Models\ServiceCatalog;
 use App\Models\Unit;
+use App\Models\User;
 use App\Services\PublicServiceHealthService;
+use App\Services\TicketAssignmentService;
 use App\Support\Csv\CsvTabularReader;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -29,7 +32,8 @@ class MasterDataController extends Controller
     {
         $units = Unit::withCount('users')->orderBy('name')->get();
         $locations = CampusLocation::with(['parent', 'children'])->orderBy('type')->orderBy('name')->get();
-        $services = ServiceCatalog::ordered()->get();
+        $services = ServiceCatalog::with(['defaultUnit', 'preferredPic'])->ordered()->get();
+        $picCandidates = app(TicketAssignmentService::class)->eligibleTechnicians(picOnly: true)->sortBy('name')->values();
         $inventoryCategories = InventoryCategory::withCount('items')->orderBy('id')->get();
         $inventoryTypes = InventoryType::withCount('items')->orderBy('id')->get();
         $inventoryStatuses = InventoryStatusLookup::withCount('items')->orderBy('id')->get();
@@ -39,6 +43,7 @@ class MasterDataController extends Controller
             'units',
             'locations',
             'services',
+            'picCandidates',
             'inventoryCategories',
             'inventoryTypes',
             'inventoryStatuses',
@@ -136,13 +141,28 @@ class MasterDataController extends Controller
             'description' => ['nullable', 'string', 'max:1000'],
             'icon' => ['nullable', 'string', 'max:50', 'regex:/^[a-z0-9-]+$/'],
             'authority' => ['nullable', 'in:local,central'],
+            'default_unit_id' => ['nullable', 'integer', 'exists:units,id'],
+            'preferred_pic_id' => ['nullable', 'integer', Rule::exists('users', 'id')->whereNull('deleted_at')],
+            'default_team_size' => ['nullable', 'integer', 'min:1', 'max:5'],
             'sla_resolution_hours' => ['required', 'integer', 'min:1', 'max:720'],
             'sort_order' => ['nullable', 'integer', 'min:0', 'max:9999'],
         ]);
 
+        if (! empty($validated['preferred_pic_id'])) {
+            $preferredPic = User::find((int) $validated['preferred_pic_id']);
+            if (! $preferredPic || ! $preferredPic->canBeTicketPic()) {
+                throw ValidationException::withMessages([
+                    'preferred_pic_id' => 'PIC prioritas harus merupakan staf/student staff aktif yang diizinkan menjadi PIC.',
+                ]);
+            }
+        }
+
         $validated['category'] = trim($validated['category']);
         $validated['name'] = trim($validated['name']);
         $validated['authority'] = $validated['authority'] ?? 'local';
+        $validated['default_unit_id'] = ! empty($validated['default_unit_id']) ? (int) $validated['default_unit_id'] : null;
+        $validated['preferred_pic_id'] = ! empty($validated['preferred_pic_id']) ? (int) $validated['preferred_pic_id'] : null;
+        $validated['default_team_size'] = (int) ($validated['default_team_size'] ?? 1);
         $validated['sort_order'] = (int) ($validated['sort_order'] ?? 0);
 
         $service = ServiceCatalog::create($validated);
@@ -159,14 +179,29 @@ class MasterDataController extends Controller
             'description' => ['nullable', 'string', 'max:1000'],
             'icon' => ['nullable', 'string', 'max:50', 'regex:/^[a-z0-9-]+$/'],
             'authority' => ['nullable', 'in:local,central'],
+            'default_unit_id' => ['nullable', 'integer', 'exists:units,id'],
+            'preferred_pic_id' => ['nullable', 'integer', Rule::exists('users', 'id')->whereNull('deleted_at')],
+            'default_team_size' => ['nullable', 'integer', 'min:1', 'max:5'],
             'sla_resolution_hours' => ['required', 'integer', 'min:1', 'max:720'],
             'sort_order' => ['nullable', 'integer', 'min:0', 'max:9999'],
             'is_active' => ['nullable', 'boolean'],
         ]);
 
+        if (! empty($validated['preferred_pic_id'])) {
+            $preferredPic = User::find((int) $validated['preferred_pic_id']);
+            if (! $preferredPic || ! $preferredPic->canBeTicketPic()) {
+                throw ValidationException::withMessages([
+                    'preferred_pic_id' => 'PIC prioritas harus merupakan staf/student staff aktif yang diizinkan menjadi PIC.',
+                ]);
+            }
+        }
+
         $validated['category'] = trim($validated['category']);
         $validated['name'] = trim($validated['name']);
         $validated['authority'] = $validated['authority'] ?? ($service->authority ?: 'local');
+        $validated['default_unit_id'] = ! empty($validated['default_unit_id']) ? (int) $validated['default_unit_id'] : null;
+        $validated['preferred_pic_id'] = ! empty($validated['preferred_pic_id']) ? (int) $validated['preferred_pic_id'] : null;
+        $validated['default_team_size'] = (int) ($validated['default_team_size'] ?? $service->default_team_size ?? 1);
         $validated['sort_order'] = (int) ($validated['sort_order'] ?? $service->sort_order ?? 0);
         $validated['is_active'] = $request->boolean('is_active');
 
@@ -192,10 +227,22 @@ class MasterDataController extends Controller
             'Content-Disposition' => 'attachment; filename="template-katalog-layanan-puti.csv"',
         ];
 
-        $columns = ['category', 'name', 'sla_resolution_hours', 'authority', 'icon', 'description', 'is_active', 'sort_order'];
+        $columns = [
+            'category',
+            'name',
+            'sla_resolution_hours',
+            'authority',
+            'icon',
+            'description',
+            'is_active',
+            'sort_order',
+            'default_unit_code',
+            'preferred_pic_username',
+            'default_team_size',
+        ];
         $sampleRows = [
-            ['Jaringan & Internet', 'Wi-Fi Kampus (Eduroam / TelU-Guest)', 4, 'local', 'wifi', 'Kendala koneksi Wi-Fi kampus dan login Eduroam di area gedung.', 1, 10],
-            ['Akun & Akses Terpadu', 'Akun iGracias & Single Sign-On (SSO)', 8, 'central', 'key-round', 'Pendampingan login SSO dan sinkronisasi akun iGracias.', 1, 20],
+            ['Jaringan & Internet', 'Wi-Fi Kampus (Eduroam / TelU-Guest)', 4, 'local', 'wifi', 'Kendala koneksi Wi-Fi kampus dan login Eduroam di area gedung.', 1, 10, 'NET', '', 1],
+            ['Akun & Akses Terpadu', 'Akun iGracias & Single Sign-On (SSO)', 8, 'central', 'key-round', 'Pendampingan login SSO dan sinkronisasi akun iGracias.', 1, 20, '', '', 1],
         ];
 
         return response()->stream(function () use ($columns, $sampleRows): void {
@@ -249,7 +296,22 @@ class MasterDataController extends Controller
         $updated = 0;
         $skipped = 0;
 
-        DB::transaction(function () use ($handle, $header, $request, &$created, &$updated, &$skipped): void {
+        $unitLookup = [];
+        foreach (Unit::get(['id', 'code', 'name']) as $unit) {
+            if ($unit->code) {
+                $unitLookup[mb_strtolower(trim($unit->code))] = $unit->id;
+            }
+            $unitLookup[mb_strtolower(trim($unit->name))] = $unit->id;
+        }
+
+        $picLookup = [];
+        foreach (User::where('is_active', true)->where('can_be_pic', true)->get() as $candidateUser) {
+            if ($candidateUser->username && $candidateUser->canBeTicketPic()) {
+                $picLookup[mb_strtolower(trim($candidateUser->username))] = $candidateUser->id;
+            }
+        }
+
+        DB::transaction(function () use ($handle, $header, $request, $unitLookup, $picLookup, &$created, &$updated, &$skipped): void {
             while (($row = fgetcsv($handle)) !== false) {
                 if (count($row) === 1 && trim((string) $row[0]) === '') {
                     continue;
@@ -266,6 +328,9 @@ class MasterDataController extends Controller
                 $description = ($data['description'] ?? '') !== '' ? mb_substr($data['description'], 0, 1000) : null;
                 $sortOrderRaw = $data['sort_order'] ?? '0';
                 $isActiveRaw = strtolower($data['is_active'] ?? '1');
+                $unitRef = mb_strtolower($data['default_unit_code'] ?? '');
+                $picRef = mb_strtolower($data['preferred_pic_username'] ?? '');
+                $teamSizeRaw = $data['default_team_size'] ?? '';
 
                 if ($category === '' || mb_strlen($category) > 100 || $name === '' || mb_strlen($name) > 255) {
                     $skipped++;
@@ -297,11 +362,26 @@ class MasterDataController extends Controller
                     ->whereRaw('LOWER(name) = ?', [mb_strtolower($name)])
                     ->first();
 
+                $defaultUnitId = $unitRef !== ''
+                    ? ($unitLookup[$unitRef] ?? $existing?->default_unit_id)
+                    : ($existing?->default_unit_id);
+
+                $preferredPicId = $picRef !== ''
+                    ? ($picLookup[$picRef] ?? $existing?->preferred_pic_id)
+                    : ($existing?->preferred_pic_id);
+
+                $defaultTeamSize = is_numeric($teamSizeRaw)
+                    ? max(1, min(5, (int) $teamSizeRaw))
+                    : ($existing?->default_team_size ?? 1);
+
                 $payload = [
                     'category' => $category,
                     'name' => $name,
                     'sla_resolution_hours' => (int) $slaRaw,
                     'authority' => $authority,
+                    'default_unit_id' => $defaultUnitId,
+                    'preferred_pic_id' => $preferredPicId,
+                    'default_team_size' => $defaultTeamSize,
                     'icon' => $icon ?? $existing?->icon,
                     'description' => $description ?? $existing?->description,
                     'is_active' => $isActive,

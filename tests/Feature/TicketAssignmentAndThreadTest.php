@@ -10,12 +10,12 @@ use Spatie\Permission\Models\Role;
 use Tests\TestCase;
 
 /** @var TestCase $this */
-test('assign-ticket permission is seeded on super-admin, unit-head, and staff but not student-staff or user, and exposed under e-Ticket PuTI', function (): void {
+test('assign-ticket permission is seeded on super-admin and unit-head but not staff, student-staff, or user, and exposed under e-Ticket PuTI', function (): void {
     expect(Permission::where('name', 'assign-ticket')->exists())->toBeTrue();
 
     expect(Role::findByName('super-admin')->hasPermissionTo('assign-ticket'))->toBeTrue();
     expect(Role::findByName('unit-head')->hasPermissionTo('assign-ticket'))->toBeTrue();
-    expect(Role::findByName('staff')->hasPermissionTo('assign-ticket'))->toBeTrue();
+    expect(Role::findByName('staff')->hasPermissionTo('assign-ticket'))->toBeFalse();
 
     $studentStaffRole = Role::firstOrCreate(['name' => 'student-staff', 'guard_name' => 'web']);
     $userRole = Role::firstOrCreate(['name' => 'user', 'guard_name' => 'web']);
@@ -36,7 +36,7 @@ test('assign-ticket permission is seeded on super-admin, unit-head, and staff bu
 
 test('user with assign-ticket permission can assign, reassign, and unassign technician with system logs', function (): void {
     $coordinator = User::factory()->create(['is_active' => true, 'type' => 'Staf', 'name' => 'Koordinator PuTI']);
-    $coordinator->assignRole('staff');
+    $coordinator->assignRole('unit-head');
 
     $techA = User::factory()->create(['is_active' => true, 'type' => 'Staf', 'name' => 'Teknisi Alpha']);
     $techB = User::factory()->create(['is_active' => true, 'type' => 'Staf', 'name' => 'Teknisi Beta']);
@@ -108,12 +108,25 @@ test('users without assign-ticket permission receive 403 and do not see manual a
         'assigned_to' => null,
     ]);
 
-    // Student staff without direct assign-ticket permission -> 403 & form hidden
+    $plainStaff = User::factory()->create(['is_active' => true, 'type' => 'Staf']);
+    $plainStaff->assignRole('staff');
+
+    // Student staff without direct assign-ticket permission or PIC -> 403 & form hidden
     $this->actingAs($studentStaff)
         ->patch(route('ticket.assign', $ticket), ['assigned_to' => $tech->id])
         ->assertForbidden();
 
     $this->actingAs($studentStaff)
+        ->get(route('ticket.show', $ticket))
+        ->assertOk()
+        ->assertDontSee('Penugasan Teknisi (PIC)');
+
+    // Regular staff who is not PIC and has no assign-ticket permission -> 403 & form hidden
+    $this->actingAs($plainStaff)
+        ->patch(route('ticket.assign', $ticket), ['assigned_to' => $tech->id])
+        ->assertForbidden();
+
+    $this->actingAs($plainStaff)
         ->get(route('ticket.show', $ticket))
         ->assertOk()
         ->assertDontSee('Penugasan Teknisi (PIC)');
@@ -136,7 +149,7 @@ test('users without assign-ticket permission receive 403 and do not see manual a
 
 test('manual assignment rejects non-staff, inactive technician, and finalized tickets', function (): void {
     $staff = User::factory()->create(['is_active' => true, 'type' => 'Staf']);
-    $staff->assignRole('staff');
+    $staff->assignRole('unit-head');
 
     $mahasiswa = User::factory()->create(['is_active' => true, 'type' => 'Mahasiswa']);
     $inactiveTech = User::factory()->create(['is_active' => false, 'type' => 'Staf']);
@@ -165,7 +178,7 @@ test('manual assignment rejects non-staff, inactive technician, and finalized ti
 test('chat replies are locked until ticket is assigned except reporter clarification, and unlock after assignment', function (): void {
     $reporter = User::factory()->create(['is_active' => true, 'type' => 'Mahasiswa', 'name' => 'Pelapor Kampus']);
     $staff = User::factory()->create(['is_active' => true, 'type' => 'Staf', 'name' => 'Teknisi PIC']);
-    $staff->assignRole('staff');
+    $staff->assignRole('unit-head');
 
     $unassignedTicket = Ticket::factory()->open()->create([
         'user_id' => $reporter->id,
@@ -270,7 +283,7 @@ test('complaint card renders description and Luna AI with formatted bold while k
 
 test('soft-deleted technicians cannot be assigned and unassigning a soft-deleted assignee works cleanly', function (): void {
     $coordinator = User::factory()->create(['is_active' => true, 'type' => 'Staf']);
-    $coordinator->assignRole('staff');
+    $coordinator->assignRole('unit-head');
 
     $deletedTech = User::factory()->create(['is_active' => true, 'type' => 'Staf', 'name' => 'Eks Teknisi']);
     $ticket = Ticket::factory()->open()->create(['assigned_to' => $deletedTech->id]);
@@ -325,10 +338,22 @@ test('double-tapped identical replies within 10 seconds are deduplicated and for
         'message' => "<script>alert(1)</script> **aman**\n**tidak-ditutup\nbaris baru",
     ]);
 
-    $formatted = $xssMessage->formatted_message;
+    $formatted = (string) $xssMessage->formattedMessage();
     expect($formatted)
         ->toContain('&lt;script&gt;alert(1)&lt;/script&gt;')
+        ->toContain('**aman**')
+        ->toContain('**tidak-ditutup<br />')
+        ->not->toContain('<script>');
+
+    $sysMessage = TicketMessage::create([
+        'ticket_id' => $ticket->id,
+        'user_id' => $tech->id,
+        'sender_type' => 'system',
+        'message' => '<script>alert(1)</script> **aman**',
+    ]);
+
+    expect((string) $sysMessage->formattedMessage())
+        ->toContain('&lt;script&gt;alert(1)&lt;/script&gt;')
         ->toContain('<strong>aman</strong>')
-        ->toContain('**tidak-ditutup<br>')
         ->not->toContain('<script>');
 });

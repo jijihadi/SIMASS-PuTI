@@ -26,10 +26,19 @@
                                 class="w-13 h-13 rounded-2xl flex items-center justify-center shadow-xs {{ $theme['bg_icon'] }}">
                                 <i data-lucide="{{ $mod->icon }}" class="w-6 h-6"></i>
                             </div>
-                            <span
-                                class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold {{ $theme['badge'] }}">
-                                Aktif
-                            </span>
+                            <div class="flex items-center gap-1.5">
+                                @if (($staffTotalNotifyCount ?? 0) > 0 && str_contains((string) $mod->getTargetUrl(), '/ticket'))
+                                    <span
+                                        class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold {{ ($staffHasUrgentAssigned ?? false) ? 'bg-rose-600 text-white' : 'bg-telkom-600 text-white' }}">
+                                        <i data-lucide="bell-ring" class="w-3.5 h-3.5"></i>
+                                        <span>{{ $staffTotalNotifyCount > 99 ? '99+' : $staffTotalNotifyCount }} Tiket</span>
+                                    </span>
+                                @endif
+                                <span
+                                    class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold {{ $theme['badge'] }}">
+                                    Aktif
+                                </span>
+                            </div>
                         </div>
                         <h3
                             class="font-bold text-xl text-gray-900 dark:text-white transition-colors">

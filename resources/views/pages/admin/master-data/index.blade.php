@@ -13,7 +13,7 @@
         editLocationData: { id: null, type: 'building', name: '', parent_id: '', code: '' },
         serviceModal: false,
         editServiceModal: false,
-        editServiceData: { id: null, category: '', name: '', description: '', icon: '', authority: 'local', sla_resolution_hours: 24, sort_order: 0, is_active: true },
+        editServiceData: { id: null, category: '', name: '', description: '', icon: '', authority: 'local', default_unit_id: '', preferred_pic_id: '', default_team_size: 1, sla_resolution_hours: 24, sort_order: 0, is_active: true },
         bulkImportModal: false,
         bulkImportMeta: { resource: '', title: '', columns: '', actionUrl: '', templateUrl: '' },
         selected: {
@@ -242,7 +242,7 @@
                         Template CSV
                     </x-button>
                     <x-button type="button" variant="secondary" size="sm" icon="upload"
-                        @click="openBulkImport('services', 'Katalog Layanan & SLA', 'category, name, sla_resolution_hours, authority, icon, description, is_active, sort_order', {{ Js::from(route('admin.services.import-csv')) }}, {{ Js::from(route('admin.services.template')) }})">
+                        @click="openBulkImport('services', 'Katalog Layanan & SLA', 'category, name, sla_resolution_hours, authority, icon, description, is_active, sort_order, default_unit_code, preferred_pic_username, default_team_size', {{ Js::from(route('admin.services.import-csv')) }}, {{ Js::from(route('admin.services.template')) }})">
                         Import CSV
                     </x-button>
                     <x-button type="button" variant="primary" size="sm" icon="plus" @click="serviceModal = true">
@@ -265,6 +265,7 @@
                             </th>
                             <th class="px-5 py-3.5">Kategori</th>
                             <th class="px-5 py-3.5">Layanan</th>
+                            <th class="px-5 py-3.5">Routing Tim</th>
                             <th class="px-5 py-3.5">Target SLA</th>
                             <th class="px-5 py-3.5">Status</th>
                             <th class="px-5 py-3.5 text-center">AKSI</th>
@@ -285,6 +286,21 @@
                                         <p class="text-[11px] text-gray-500 dark:text-gray-400 mt-0.5 line-clamp-1">{{ $s->description }}</p>
                                     @endif
                                 </td>
+                                <td class="px-5 py-3.5">
+                                    <div class="flex flex-wrap items-center gap-1">
+                                        @if ($s->defaultUnit)
+                                            <span class="px-2 py-0.5 rounded bg-blue-50 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300 font-semibold">{{ $s->defaultUnit->name }}</span>
+                                        @else
+                                            <span class="text-gray-400">Semua Unit</span>
+                                        @endif
+                                        @if ((int) ($s->default_team_size ?? 1) > 1)
+                                            <span class="px-2 py-0.5 rounded bg-purple-50 text-purple-700 dark:bg-purple-950/60 dark:text-purple-300 font-semibold">Tim {{ $s->default_team_size }}</span>
+                                        @endif
+                                    </div>
+                                    @if ($s->preferredPic)
+                                        <p class="text-[11px] text-gray-500 dark:text-gray-400 mt-0.5">PIC: {{ $s->preferredPic->name }}</p>
+                                    @endif
+                                </td>
                                 <td class="px-5 py-3.5 whitespace-nowrap">
                                     <span class="px-2 py-0.5 rounded bg-amber-50 text-amber-700 font-semibold">{{ $s->sla_resolution_hours }} Jam</span>
                                 </td>
@@ -295,7 +311,7 @@
                                 </td>
                                 <td class="px-5 py-3.5 text-center whitespace-nowrap">
                                     <x-button type="button" variant="table-blue" icon="edit-3"
-                                        @click="editServiceData = {{ Js::from(['id' => $s->id, 'category' => $s->category, 'name' => $s->name, 'description' => $s->description ?? '', 'icon' => $s->icon ?? '', 'authority' => $s->authority ?: 'local', 'sla_resolution_hours' => $s->sla_resolution_hours, 'sort_order' => (int) ($s->sort_order ?? 0), 'is_active' => (bool) $s->is_active]) }}; editServiceModal = true"
+                                        @click="editServiceData = {{ Js::from(['id' => $s->id, 'category' => $s->category, 'name' => $s->name, 'description' => $s->description ?? '', 'icon' => $s->icon ?? '', 'authority' => $s->authority ?: 'local', 'default_unit_id' => $s->default_unit_id ? (string) $s->default_unit_id : '', 'preferred_pic_id' => $s->preferred_pic_id ? (string) $s->preferred_pic_id : '', 'default_team_size' => (int) ($s->default_team_size ?? 1), 'sla_resolution_hours' => $s->sla_resolution_hours, 'sort_order' => (int) ($s->sort_order ?? 0), 'is_active' => (bool) $s->is_active]) }}; editServiceModal = true"
                                         class="mr-2">
                                         Edit
                                     </x-button>
@@ -306,7 +322,7 @@
                                 </td>
                             </tr>
                         @empty
-                            <tr><td colspan="6" class="px-5 py-8 text-center text-gray-400">Belum ada katalog layanan terdaftar.</td></tr>
+                            <tr><td colspan="7" class="px-5 py-8 text-center text-gray-400">Belum ada katalog layanan terdaftar.</td></tr>
                         @endforelse
                     </tbody>
                 </table>
@@ -786,6 +802,31 @@
                     </div>
                     <div class="grid grid-cols-2 gap-3">
                         <div>
+                            <label class="block font-bold mb-1 text-gray-700 dark:text-gray-300">Unit Penanggung Jawab</label>
+                            <select name="default_unit_id" class="w-full text-xs rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-950 p-2.5 text-gray-900 dark:text-white">
+                                <option value="">-- Semua Unit --</option>
+                                @foreach ($units as $u)
+                                    <option value="{{ $u->id }}">{{ $u->name }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block font-bold mb-1 text-gray-700 dark:text-gray-300">Ukuran Tim Otomatis</label>
+                            <input type="number" name="default_team_size" value="1" min="1" max="5"
+                                class="w-full text-xs rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-950 p-2.5 text-gray-900 dark:text-white">
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block font-bold mb-1 text-gray-700 dark:text-gray-300">PIC Prioritas (Opsional)</label>
+                        <select name="preferred_pic_id" class="w-full text-xs rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-950 p-2.5 text-gray-900 dark:text-white">
+                            <option value="">-- Otomatis (Least-Busy di Unit) --</option>
+                            @foreach ($picCandidates as $pic)
+                                <option value="{{ $pic->id }}">{{ $pic->name }}{{ $pic->unit ? ' — ' . $pic->unit->name : '' }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
                             <label class="block font-bold mb-1 text-gray-700 dark:text-gray-300">Ikon Lucide</label>
                             <input type="text" name="icon" placeholder="wifi / key-round / monitor"
                                 class="w-full text-xs rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-950 p-2.5 text-gray-900 dark:text-white">
@@ -839,6 +880,31 @@
                                 <option value="central">Koordinasi Pusat</option>
                             </select>
                         </div>
+                    </div>
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block font-bold mb-1 text-gray-700 dark:text-gray-300">Unit Penanggung Jawab</label>
+                            <select name="default_unit_id" x-model="editServiceData.default_unit_id" class="w-full text-xs rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-950 p-2.5 text-gray-900 dark:text-white">
+                                <option value="">-- Semua Unit --</option>
+                                @foreach ($units as $u)
+                                    <option value="{{ $u->id }}">{{ $u->name }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block font-bold mb-1 text-gray-700 dark:text-gray-300">Ukuran Tim Otomatis</label>
+                            <input type="number" name="default_team_size" x-model="editServiceData.default_team_size" min="1" max="5"
+                                class="w-full text-xs rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-950 p-2.5 text-gray-900 dark:text-white">
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block font-bold mb-1 text-gray-700 dark:text-gray-300">PIC Prioritas (Opsional)</label>
+                        <select name="preferred_pic_id" x-model="editServiceData.preferred_pic_id" class="w-full text-xs rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-950 p-2.5 text-gray-900 dark:text-white">
+                            <option value="">-- Otomatis (Least-Busy di Unit) --</option>
+                            @foreach ($picCandidates as $pic)
+                                <option value="{{ $pic->id }}">{{ $pic->name }}{{ $pic->unit ? ' — ' . $pic->unit->name : '' }}</option>
+                            @endforeach
+                        </select>
                     </div>
                     <div class="grid grid-cols-2 gap-3">
                         <div>

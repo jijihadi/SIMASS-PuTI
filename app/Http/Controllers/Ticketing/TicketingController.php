@@ -6,7 +6,9 @@ use App\Enums\InventoryCondition;
 use App\Enums\InventoryStatus;
 use App\Enums\TicketAssetResolution;
 use App\Enums\TicketStatus;
+use App\Events\TicketStatusUpdated;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\AssignTicketTeamRequest;
 use App\Http\Requests\BulkAssignTicketsRequest;
 use App\Models\AuditLog;
 use App\Models\InventoryItem;
@@ -154,6 +156,7 @@ class TicketingController extends Controller
         // 3. Routing & Status determination
         $now = now();
         $assignedTo = null;
+        $autoTeamMemberIds = [];
         $slaDueAt = null;
         $slaPausedAt = null;
 
@@ -168,7 +171,9 @@ class TicketingController extends Controller
         } else {
             $scope = 'internal_surabaya';
             $status = TicketStatus::Open->value;
-            $assignedTo = $this->assignmentService->assignTechnician()?->id;
+            $teamPlan = $this->assignmentService->assignTeam($validated['category'], $validated['service_item']);
+            $assignedTo = $teamPlan['pic']?->id;
+            $autoTeamMemberIds = collect($teamPlan['members'])->pluck('id')->all();
 
             // SLA Hours based on priority
             $hours = match ($validated['priority']) {
@@ -200,6 +205,7 @@ class TicketingController extends Controller
             $linkedItem,
             $linkedItemIds,
             $assignedTo,
+            $autoTeamMemberIds,
             $validated,
             $authority,
             $scope,
@@ -231,6 +237,10 @@ class TicketingController extends Controller
                 'sla_due_at' => $slaDueAt,
                 'sla_paused_at' => $slaPausedAt,
             ]);
+
+            if (! empty($autoTeamMemberIds)) {
+                $ticket->syncCollaborators($autoTeamMemberIds, null);
+            }
 
             if (! empty($linkedItemIds)) {
                 $ticket->syncInventoryItems($linkedItemIds);
@@ -313,14 +323,17 @@ class TicketingController extends Controller
             abort(403, 'Anda tidak memiliki akses ke tiket ini.');
         }
 
-        $ticket->load(['user', 'assignee', 'inventoryItem', 'inventoryItems', 'maintenances.inventoryItem', 'maintenances.performer', 'messages.user', 'slaLogs.creator']);
+        $ticket->load(['user', 'assignee', 'collaborators', 'inventoryItem', 'inventoryItems', 'maintenances.inventoryItem', 'maintenances.performer', 'messages.user', 'slaLogs.creator']);
         $inventoryItems = InventoryItem::where('condition', '!=', 'retired')
             ->orderBy('asset_code')
             ->get();
 
-        $canAssignTicket = $user->can('assign-ticket');
+        $canAssignTicket = $ticket->canBeAssignedBy($user);
+        $assignablePicStaff = $canAssignTicket
+            ? $this->assignmentService->eligibleTechnicians(picOnly: true)
+            : collect();
         $assignableStaff = $canAssignTicket
-            ? $this->assignmentService->eligibleTechnicians()
+            ? $this->assignmentService->eligibleTechnicians(picOnly: false)
             : collect();
 
         $hasAssignee = $ticket->assigned_to !== null && $ticket->assignee !== null;
@@ -353,6 +366,7 @@ class TicketingController extends Controller
             'isStaff',
             'inventoryItems',
             'canAssignTicket',
+            'assignablePicStaff',
             'assignableStaff',
             'canReplyToChat',
             'replacementAssetsMap',
@@ -414,8 +428,10 @@ class TicketingController extends Controller
             $attachmentPath = $request->file('attachment')->store('tickets/attachments', 'public');
         }
 
+        $isCollaborator = $ticket->collaborators()->where('users.id', $user->id)->exists();
         $isActingAsReporter = ($ticket->user_id === $user->id)
-            && ($ticket->assigned_to !== $user->id)
+            && ((int) $ticket->assigned_to !== (int) $user->id)
+            && ! $isCollaborator
             && ! $isInternal;
         $senderType = ($isStaff && ! $isActingAsReporter) ? 'staff' : 'user';
 
@@ -450,8 +466,14 @@ class TicketingController extends Controller
                 // Push SLA due date forward
                 $newDueAt = $ticket->sla_due_at ? $ticket->sla_due_at->copy()->addMinutes($pausedMinutes) : $now->copy()->addHours(24);
 
-                // Auto-assign if not assigned
-                $assigneeId = $ticket->assigned_to ?: $this->assignmentService->assignTechnician()?->id;
+                // Auto-assign team if not assigned
+                $assigneeId = $ticket->assigned_to;
+                $autoMemberIds = [];
+                if (! $assigneeId) {
+                    $teamPlan = $this->assignmentService->assignTeam($ticket->category, $ticket->service_item);
+                    $assigneeId = $teamPlan['pic']?->id;
+                    $autoMemberIds = collect($teamPlan['members'])->pluck('id')->all();
+                }
 
                 $ticket->update([
                     'status' => TicketStatus::Open->value,
@@ -460,6 +482,10 @@ class TicketingController extends Controller
                     'sla_due_at' => $newDueAt,
                     'sla_paused_at' => null,
                 ]);
+
+                if (! empty($autoMemberIds)) {
+                    $ticket->syncCollaborators($autoMemberIds, null);
+                }
 
                 TicketMessage::create([
                     'ticket_id' => $ticket->id,
@@ -474,15 +500,12 @@ class TicketingController extends Controller
     }
 
     /**
-     * Manually assign, reassign, or unassign a technician (Permission: assign-ticket)
+     * Assign, reassign, or unassign ticket PIC and optional team collaborators.
+     * Authorized for super-admin, unit-head (assign-ticket), or the current ticket PIC.
      */
-    public function assign(Request $request, Ticket $ticket): RedirectResponse
+    public function assign(AssignTicketTeamRequest $request, Ticket $ticket): RedirectResponse
     {
         $user = $this->currentUser();
-
-        if (! $user->can('assign-ticket')) {
-            abort(403, 'Anda tidak memiliki izin untuk menugaskan teknisi pada tiket.');
-        }
 
         if ($ticket->isFinalStatus()) {
             throw ValidationException::withMessages([
@@ -490,14 +513,7 @@ class TicketingController extends Controller
             ]);
         }
 
-        $validated = $request->validate([
-            'assigned_to' => [
-                'nullable',
-                'integer',
-                Rule::exists('users', 'id')->whereNull('deleted_at'),
-            ],
-        ]);
-
+        $validated = $request->validated();
         $newAssigneeId = isset($validated['assigned_to']) ? (int) $validated['assigned_to'] : null;
         $newAssignee = null;
 
@@ -509,43 +525,177 @@ class TicketingController extends Controller
                     'assigned_to' => 'Teknisi yang dipilih harus merupakan akun staf PuTI yang aktif.',
                 ]);
             }
+
+            if (! $newAssignee->canBeTicketPic()) {
+                throw ValidationException::withMessages([
+                    'assigned_to' => 'Pengguna yang dipilih tidak diizinkan menjadi PIC tiket.',
+                ]);
+            }
         }
 
         $currentAssigneeId = $ticket->assigned_to !== null ? (int) $ticket->assigned_to : null;
-        if ($currentAssigneeId === $newAssigneeId) {
-            return back()->with('success', 'Penugasan teknisi PIC tidak berubah.');
+        $currentMemberIds = $ticket->collaborators()->pluck('users.id')->map(static fn ($id): int => (int) $id)->all();
+        sort($currentMemberIds);
+
+        $teamSubmitted = $request->has('team_member_ids') || $request->boolean('sync_team');
+        if ($teamSubmitted) {
+            $rawIds = array_values(array_unique(array_filter(
+                array_map('intval', $validated['team_member_ids'] ?? []),
+                static fn (int $id): bool => $id > 0 && $id !== $newAssigneeId
+            )));
+
+            $candidateMembers = empty($rawIds) ? collect() : User::with('roles')->whereIn('id', $rawIds)->get()->keyBy('id');
+            foreach ($rawIds as $memberId) {
+                $member = $candidateMembers->get($memberId);
+                if (! $member || ! $member->is_active || ! $member->isTicketingStaff()) {
+                    throw ValidationException::withMessages([
+                        'team_member_ids' => 'Seluruh anggota tim harus merupakan akun staf atau student staff PuTI yang aktif.',
+                    ]);
+                }
+            }
+
+            $nextMemberIds = $rawIds;
+            $nextMembers = $rawIds ? $candidateMembers->only($rawIds)->values() : collect();
+        } else {
+            $nextMemberIds = array_values(array_filter(
+                $currentMemberIds,
+                static fn (int $id): bool => $id !== $newAssigneeId
+            ));
+            $nextMembers = empty($nextMemberIds) ? collect() : User::whereIn('id', $nextMemberIds)->get();
+        }
+
+        $sortedNextMemberIds = $nextMemberIds;
+        sort($sortedNextMemberIds);
+
+        $picChanged = $currentAssigneeId !== $newAssigneeId;
+        $teamChanged = $currentMemberIds !== $sortedNextMemberIds;
+
+        if (! $picChanged && ! $teamChanged) {
+            return back()->with('success', 'Penugasan tim tidak berubah.');
         }
 
         $previousAssigneeName = $ticket->assignee()->withTrashed()->first()?->name;
 
-        DB::transaction(function () use ($ticket, $newAssigneeId, $newAssignee, $previousAssigneeName, $user): void {
-            $ticket->update([
-                'assigned_to' => $newAssigneeId,
-            ]);
+        DB::transaction(function () use ($request, $ticket, $newAssigneeId, $newAssignee, $nextMemberIds, $nextMembers, $previousAssigneeName, $picChanged, $teamChanged, $user): void {
+            if ($teamChanged) {
+                $ticket->syncCollaborators($nextMemberIds, $user->id);
+                $ticket->unsetRelation('collaborators');
+            }
 
-            if ($newAssignee && $previousAssigneeName) {
-                $logMessage = "👤 **Penugasan Teknisi:** PIC dialihkan dari **{$previousAssigneeName}** kepada **{$newAssignee->name}** oleh **{$user->name}**.";
-            } elseif ($newAssignee) {
-                $logMessage = "👤 **Penugasan Teknisi:** Tiket ditugaskan kepada **{$newAssignee->name}** oleh **{$user->name}**.";
-            } elseif ($previousAssigneeName) {
-                $logMessage = "👤 **Penugasan Teknisi:** Penugasan teknisi (**{$previousAssigneeName}**) dilepas oleh **{$user->name}**.";
-            } else {
-                $logMessage = "👤 **Penugasan Teknisi:** Penugasan teknisi dilepas oleh **{$user->name}**.";
+            if ($picChanged) {
+                $ticket->update([
+                    'assigned_to' => $newAssigneeId,
+                ]);
+            }
+
+            $parts = [];
+            if ($picChanged) {
+                if ($newAssignee && $previousAssigneeName) {
+                    $parts[] = "**Penugasan Teknisi:** PIC dialihkan dari **{$previousAssigneeName}** kepada **{$newAssignee->name}** oleh **{$user->name}**.";
+                } elseif ($newAssignee) {
+                    $parts[] = "**Penugasan Teknisi:** Tiket ditugaskan kepada **{$newAssignee->name}** oleh **{$user->name}**.";
+                } elseif ($previousAssigneeName) {
+                    $parts[] = "**Penugasan Teknisi:** Penugasan teknisi (**{$previousAssigneeName}**) dilepas oleh **{$user->name}**.";
+                } else {
+                    $parts[] = "**Penugasan Teknisi:** Penugasan teknisi dilepas oleh **{$user->name}**.";
+                }
+            }
+
+            if ($teamChanged) {
+                $memberNames = $nextMembers->pluck('name')->sort()->values()->all();
+                $parts[] = ! empty($memberNames)
+                    ? '**Anggota Tim:** '.implode(', ', $memberNames)." (diperbarui oleh {$user->name})."
+                    : "**Anggota Tim:** Daftar anggota tim tambahan dikosongkan oleh {$user->name}.";
             }
 
             TicketMessage::create([
                 'ticket_id' => $ticket->id,
                 'user_id' => $user->id,
                 'sender_type' => 'system',
-                'message' => $logMessage,
+                'message' => implode("\n", $parts),
             ]);
+
+            AuditLog::create([
+                'user_id' => $user->id,
+                'action' => 'ticket.team_updated',
+                'model_type' => Ticket::class,
+                'model_id' => $ticket->id,
+                'new_values' => [
+                    'assigned_to' => $newAssigneeId,
+                    'team_member_ids' => $nextMemberIds,
+                ],
+                'ip_address' => $request->ip(),
+                'user_agent' => $request->userAgent(),
+                'created_at' => now(),
+            ]);
+
+            if (! $picChanged && $teamChanged) {
+                $freshTicket = $ticket->fresh(['assignee', 'collaborators']);
+                if ($freshTicket) {
+                    TicketStatusUpdated::dispatch($freshTicket);
+                }
+            }
         });
 
-        $flashMessage = $newAssignee
-            ? "Tiket berhasil ditugaskan kepada {$newAssignee->name}."
-            : 'Penugasan teknisi PIC berhasil dilepas.';
+        if ($picChanged) {
+            $flashMessage = $newAssignee
+                ? "Tiket berhasil ditugaskan kepada {$newAssignee->name}."
+                : 'Penugasan teknisi PIC berhasil dilepas.';
+        } else {
+            $flashMessage = 'Anggota tim tiket berhasil diperbarui.';
+        }
 
         return back()->with('success', $flashMessage);
+    }
+
+    /**
+     * Remove a single collaborator from the ticket team.
+     */
+    public function removeTeamMember(Request $request, Ticket $ticket, User $member): RedirectResponse
+    {
+        $user = $this->currentUser();
+
+        if (! $ticket->canBeAssignedBy($user)) {
+            abort(403, 'Hanya PIC tiket, Kepala Unit, atau Super Admin yang dapat mengubah tim tiket.');
+        }
+
+        if ($ticket->isFinalStatus()) {
+            return back()->withErrors(['team_member_ids' => 'Tiket yang sudah selesai atau dibatalkan tidak dapat diubah timnya.']);
+        }
+
+        if (! $ticket->collaborators()->where('users.id', $member->id)->exists()) {
+            return back()->with('success', 'Anggota tim tidak ditemukan pada tiket ini.');
+        }
+
+        DB::transaction(function () use ($request, $ticket, $member, $user): void {
+            $ticket->collaborators()->detach($member->id);
+            $ticket->unsetRelation('collaborators');
+
+            TicketMessage::create([
+                'ticket_id' => $ticket->id,
+                'user_id' => $user->id,
+                'sender_type' => 'system',
+                'message' => "**Anggota Tim:** {$member->name} dilepas dari tim oleh **{$user->name}**.",
+            ]);
+
+            AuditLog::create([
+                'user_id' => $user->id,
+                'action' => 'ticket.team_member_removed',
+                'model_type' => Ticket::class,
+                'model_id' => $ticket->id,
+                'new_values' => ['removed_user_id' => $member->id],
+                'ip_address' => $request->ip(),
+                'user_agent' => $request->userAgent(),
+                'created_at' => now(),
+            ]);
+
+            $freshTicket = $ticket->fresh(['assignee', 'collaborators']);
+            if ($freshTicket) {
+                TicketStatusUpdated::dispatch($freshTicket);
+            }
+        });
+
+        return back()->with('success', "{$member->name} dihapus dari anggota tim.");
     }
 
     /**
@@ -1070,9 +1220,10 @@ class TicketingController extends Controller
         $tab = $request->query('tab', 'all');
         $finalStatuses = [TicketStatus::Finished->value, TicketStatus::Canceled->value];
 
-        $query = Ticket::with(['user', 'assignee'])->latest();
+        $query = Ticket::with(['user', 'assignee', 'collaborators'])->orderByUrgency();
 
         match ($tab) {
+            'my_tasks' => $query->assignedToMember((int) $user->id)->whereNotIn('status', $finalStatuses),
             'unassigned' => $query->whereNull('assigned_to')->whereNotIn('status', $finalStatuses),
             'open' => $query->where('status', TicketStatus::Open->value),
             'in_progress' => $query->where('status', TicketStatus::InProgress->value),
@@ -1087,6 +1238,7 @@ class TicketingController extends Controller
 
         $counts = [
             'all' => Ticket::whereNotIn('status', $finalStatuses)->count(),
+            'my_tasks' => Ticket::assignedToMember((int) $user->id)->whereNotIn('status', $finalStatuses)->count(),
             'unassigned' => Ticket::whereNull('assigned_to')->whereNotIn('status', $finalStatuses)->count(),
             'open' => Ticket::where('status', TicketStatus::Open->value)->count(),
             'in_progress' => Ticket::where('status', TicketStatus::InProgress->value)->count(),
@@ -1097,7 +1249,7 @@ class TicketingController extends Controller
         ];
 
         $eligibleTechnicians = $user->can('assign-ticket')
-            ? $this->assignmentService->eligibleTechnicians()
+            ? $this->assignmentService->eligibleTechnicians(picOnly: true)
             : collect();
 
         return view('pages.ticketing.tasks', compact('tickets', 'tab', 'counts', 'eligibleTechnicians'));
@@ -1112,9 +1264,9 @@ class TicketingController extends Controller
         $ticketIds = array_values(array_unique(array_map('intval', $request->validated('ticket_ids'))));
         $assigneeId = (int) $request->validated('assigned_to');
 
-        $assignee = $this->assignmentService->eligibleTechnicians()->firstWhere('id', $assigneeId);
+        $assignee = $this->assignmentService->eligibleTechnicians(picOnly: true)->firstWhere('id', $assigneeId);
         if (! $assignee) {
-            return back()->withErrors(['assigned_to' => 'Teknisi yang dipilih tidak valid atau tidak aktif.']);
+            return back()->withErrors(['assigned_to' => 'Teknisi yang dipilih tidak valid, tidak aktif, atau tidak diizinkan menjadi PIC.']);
         }
 
         $tickets = Ticket::whereIn('id', $ticketIds)->get();
@@ -1129,6 +1281,8 @@ class TicketingController extends Controller
                     continue;
                 }
 
+                $ticket->collaborators()->detach($assignee->id);
+                $ticket->unsetRelation('collaborators');
                 $ticket->update(['assigned_to' => $assignee->id]);
 
                 TicketMessage::create([

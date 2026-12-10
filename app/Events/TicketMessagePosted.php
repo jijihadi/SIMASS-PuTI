@@ -33,8 +33,10 @@ final class TicketMessagePosted implements ShouldBroadcast
 
         if ($this->message->sender_type === 'staff' && $ticket?->user_id) {
             $channels[] = new PrivateChannel(RealtimeChannel::userPersonal($ticket->user_id));
-        } elseif ($this->message->sender_type === 'user' && $ticket?->assigned_to) {
-            $channels[] = new PrivateChannel(RealtimeChannel::userPersonal($ticket->assigned_to));
+        } elseif ($this->message->sender_type === 'user' && $ticket) {
+            foreach ($ticket->teamUserIds() as $memberId) {
+                $channels[] = new PrivateChannel(RealtimeChannel::userPersonal($memberId));
+            }
         }
 
         return $channels;

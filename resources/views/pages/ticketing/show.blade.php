@@ -151,7 +151,11 @@
                         'whatsapp_luna' => 'WhatsApp Luna',
                         default => 'Web Portal',
                     };
-                    $viewerIsReporter = auth()->id() === $ticket->user_id && auth()->id() !== $ticket->assigned_to;
+                    $viewerIsCollaborator = $ticket->collaborators->contains('id', auth()->id());
+                    $viewerIsReporter =
+                        auth()->id() === $ticket->user_id &&
+                        auth()->id() !== $ticket->assigned_to &&
+                        !$viewerIsCollaborator;
                 @endphp
 
                 <!-- Card #1: Detail Keluhan & Laporan (includes Luna AI intake triage) -->
@@ -234,7 +238,7 @@
                             @foreach ($lunaMessages as $lunaMsg)
                                 <div
                                     class="p-4 rounded-2xl bg-telkom-50/40 dark:bg-telkom-950/20 border border-telkom-200/70 dark:border-telkom-900/60 text-xs text-gray-800 dark:text-gray-200 leading-relaxed space-y-1">
-                                    <div>{!! $lunaMsg->formatted_message !!}</div>
+                                    <div>{{ $lunaMsg->formattedMessage() }}</div>
                                     <span
                                         class="block text-[10px] text-gray-400 pt-1">{{ $lunaMsg->created_at->format('d M Y, H:i') }}</span>
                                 </div>
@@ -262,6 +266,13 @@
                                     class="font-semibold {{ $ticket->assignee ? 'text-purple-600 dark:text-purple-400' : 'text-amber-600 dark:text-amber-400' }}">
                                     {{ $ticket->assignee?->name ?? 'Belum Ditugaskan' }}
                                 </span>
+                                @if ($ticket->collaborators->isNotEmpty())
+                                    <span
+                                        class="px-1.5 py-0.5 rounded-full bg-gray-100 dark:bg-gray-800 text-[10px] font-semibold text-gray-600 dark:text-gray-300"
+                                        title="{{ $ticket->collaborators->pluck('name')->join(', ') }}">
+                                        +{{ $ticket->collaborators->count() }} tim
+                                    </span>
+                                @endif
                             </p>
                         </div>
                         <span class="text-xs text-gray-400">{{ $chatMessages->count() }} aktivitas</span>
@@ -274,7 +285,7 @@
                                 <!-- System Log Message -->
                                 <div
                                     class="my-3 px-4 py-2.5 rounded-2xl bg-gray-50 dark:bg-gray-850/60 border border-gray-200/60 dark:border-gray-800 text-xs text-gray-600 dark:text-gray-400 text-center font-medium">
-                                    {!! $msg->formatted_message !!}
+                                    {{ $msg->formattedMessage() }}
                                     <span
                                         class="block text-[10px] text-gray-400 mt-0.5">{{ $msg->created_at->format('d M Y, H:i') }}</span>
                                 </div>
@@ -293,7 +304,7 @@
                                                 class="font-normal text-amber-600 dark:text-amber-400 text-[10px]">{{ $msg->created_at->diffForHumans() }}</span>
                                         </div>
                                         <p class="text-xs text-amber-900 dark:text-amber-200 leading-relaxed">
-                                            {!! $msg->formatted_message !!}</p>
+                                            {{ $msg->formattedMessage() }}</p>
                                     </div>
                                 @endif
                             @else
@@ -328,7 +339,7 @@
                                                 </span>
                                                 <span>{{ $msg->created_at->format('H:i') }}</span>
                                             </div>
-                                            <p class="text-xs text-white leading-relaxed">{!! $msg->formatted_message !!}</p>
+                                            <p class="text-xs text-white leading-relaxed">{{ $msg->formattedMessage() }}</p>
                                             @if ($msg->attachment)
                                                 <div
                                                     class="mt-2 pt-2 border-t {{ $isStaffSender ? 'border-purple-500' : 'border-telkom-500' }}">
@@ -364,7 +375,7 @@
                                                     class="text-[10px] text-gray-400 ml-auto">{{ $msg->created_at->format('H:i') }}</span>
                                             </div>
                                             <p class="text-xs text-gray-700 dark:text-gray-300 leading-relaxed">
-                                                {!! $msg->formatted_message !!}</p>
+                                                {{ $msg->formattedMessage() }}</p>
                                             @if ($msg->attachment)
                                                 <div
                                                     class="mt-2 pt-2 border-t {{ $isStaffSender ? 'border-purple-100 dark:border-purple-900/60' : 'border-gray-200 dark:border-gray-700' }}">
@@ -677,6 +688,14 @@
                                 {{ $ticket->assignee?->name ?? 'Belum Ditugaskan' }}
                             </span>
                         </div>
+                        <div id="ticketTeamRow"
+                            class="flex items-start justify-between gap-3 {{ $ticket->collaborators->isEmpty() ? 'hidden' : '' }}">
+                            <span class="text-gray-500 shrink-0">Anggota Tim:</span>
+                            <span id="ticketTeamMembers"
+                                class="text-right font-medium text-gray-800 dark:text-gray-200 text-[11px] leading-snug">
+                                {{ $ticket->collaborators->pluck('name')->join(', ') }}
+                            </span>
+                        </div>
 
                         <!-- SLA Target -->
                         @if ($ticket->sla_due_at)
@@ -736,13 +755,22 @@
                         </h3>
 
                         @if ($canAssignTicket && !$ticket->isFinalStatus())
-                            <!-- Manual Technician Assignment Form (Permission: assign-ticket) -->
+                            <!-- Manual Technician & Team Assignment Form (Super Admin, Unit Head, or Current PIC) -->
+                            @php
+                                $selectedCollaboratorIds = collect(
+                                    old('team_member_ids', $ticket->collaborators->pluck('id')->all()),
+                                )
+                                    ->map(fn($id) => (int) $id)
+                                    ->all();
+                            @endphp
                             <div class="pb-4 border-b border-gray-100 dark:border-gray-800 space-y-2.5">
-                                <form action="{{ route('ticket.assign', $ticket) }}" method="POST" class="space-y-2.5"
+                                <form action="{{ route('ticket.assign', $ticket) }}" method="POST" class="space-y-3"
                                     x-data="{ submitting: false }"
                                     @submit="if (submitting) { $event.preventDefault(); return; } submitting = true; setTimeout(() => submitting = false, 8000);">
                                     @csrf
                                     @method('PATCH')
+                                    <input type="hidden" name="sync_team" value="1">
+
                                     <div class="space-y-1">
                                         <label for="assigned_to"
                                             class="block text-xs font-semibold text-gray-700 dark:text-gray-300">
@@ -751,25 +779,85 @@
                                         <select name="assigned_to" id="assigned_to" placeholder="Pilih teknisi PIC..."
                                             class="w-full px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 text-xs">
                                             <option value="">-- Belum Ditugaskan --</option>
-                                            @foreach ($assignableStaff ?? [] as $tech)
+                                            @foreach ($assignablePicStaff ?? [] as $tech)
                                                 <option value="{{ $tech->id }}"
                                                     data-selection-label="{{ $tech->name }}"
                                                     {{ (int) old('assigned_to', $ticket->assigned_to) === (int) $tech->id ? 'selected' : '' }}>
-                                                    {{ $tech->name }} —
-                                                    {{ $tech->is_present_today ? 'Hadir Hari Ini' : 'Belum Absen' }}
+                                                    {{ $tech->name }}
+                                                    @if ($tech->unit?->name)
+                                                        ({{ $tech->unit->name }})
+                                                    @endif
+                                                    — {{ $tech->is_present_today ? 'Hadir Hari Ini' : 'Belum Absen' }}
                                                     ({{ $tech->active_tickets_count }} aktif)
                                                 </option>
                                             @endforeach
                                         </select>
                                     </div>
+
+                                    <div class="space-y-1.5">
+                                        <span class="block text-xs font-semibold text-gray-700 dark:text-gray-300">
+                                            Anggota Tim Kolaborator
+                                        </span>
+                                        <div
+                                            class="max-h-36 overflow-y-auto rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800/70 divide-y divide-gray-100 dark:divide-gray-800">
+                                            @foreach ($assignableStaff ?? [] as $memberOption)
+                                                <label
+                                                    class="flex items-center justify-between gap-2 px-2.5 py-1.5 text-[11px] cursor-pointer hover:bg-white dark:hover:bg-gray-800 transition">
+                                                    <span class="flex items-center gap-2 min-w-0">
+                                                        <input type="checkbox" name="team_member_ids[]"
+                                                            value="{{ $memberOption->id }}"
+                                                            {{ in_array((int) $memberOption->id, $selectedCollaboratorIds, true) ? 'checked' : '' }}
+                                                            class="rounded border-gray-300 dark:border-gray-600 text-telkom-600 focus:ring-telkom-500">
+                                                        <span class="truncate font-medium text-gray-800 dark:text-gray-200">
+                                                            {{ $memberOption->name }}
+                                                        </span>
+                                                        @if (!($memberOption->can_be_pic ?? true))
+                                                            <span
+                                                                class="px-1.5 py-0.5 rounded bg-gray-200 dark:bg-gray-700 text-[9px] font-bold text-gray-600 dark:text-gray-300 shrink-0">
+                                                                Non-PIC
+                                                            </span>
+                                                        @endif
+                                                    </span>
+                                                    <span class="text-[10px] text-gray-400 shrink-0">
+                                                        {{ $memberOption->active_tickets_count }} aktif
+                                                    </span>
+                                                </label>
+                                            @endforeach
+                                        </div>
+                                    </div>
+
                                     <button type="submit" :disabled="submitting"
                                         class="w-full py-2 rounded-xl bg-telkom-600 hover:bg-telkom-700 disabled:opacity-60 disabled:cursor-not-allowed text-white font-semibold text-xs shadow-sm active:scale-[0.98] transition duration-150">
-                                        <span x-text="submitting ? 'Menyimpan...' : 'Simpan Teknisi PIC'">Simpan Teknisi
-                                            PIC</span>
+                                        <span x-text="submitting ? 'Menyimpan...' : 'Simpan PIC & Tim'">Simpan PIC &
+                                            Tim</span>
                                     </button>
                                 </form>
 
-                                @if (auth()->id() !== $ticket->assigned_to)
+                                @if ($ticket->collaborators->isNotEmpty())
+                                    <div class="pt-1 space-y-1.5">
+                                        <span class="block text-[11px] font-semibold text-gray-500 dark:text-gray-400">
+                                            Tim Aktif Saat Ini:
+                                        </span>
+                                        <div class="flex flex-wrap gap-1.5">
+                                            @foreach ($ticket->collaborators as $member)
+                                                <form action="{{ route('ticket.team.remove', [$ticket, $member]) }}"
+                                                    method="POST" class="inline-flex" x-data="{ removing: false }"
+                                                    @submit="if (removing) { $event.preventDefault(); return; } removing = true;">
+                                                    @csrf
+                                                    @method('DELETE')
+                                                    <button type="submit" :disabled="removing"
+                                                        title="Hapus {{ $member->name }} dari tim"
+                                                        class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-gray-100 hover:bg-rose-50 dark:bg-gray-800 dark:hover:bg-rose-950/40 text-[11px] font-semibold text-gray-700 hover:text-rose-700 dark:text-gray-300 dark:hover:text-rose-300 border border-gray-200 dark:border-gray-700 transition">
+                                                        <span>{{ $member->name }}</span>
+                                                        <i data-lucide="x" class="w-3 h-3"></i>
+                                                    </button>
+                                                </form>
+                                            @endforeach
+                                        </div>
+                                    </div>
+                                @endif
+
+                                @if (auth()->id() !== $ticket->assigned_to && (auth()->user()?->canBeTicketPic() ?? true))
                                     <form action="{{ route('ticket.assign', $ticket) }}" method="POST"
                                         x-data="{ submitting: false }"
                                         @submit="if (submitting) { $event.preventDefault(); return; } submitting = true; setTimeout(() => submitting = false, 8000);">
@@ -1165,6 +1253,8 @@
                 const countEl = document.getElementById('ticketMessageCount');
                 const statusBadge = document.getElementById('ticketStatusBadge');
                 const assigneeNameEl = document.getElementById('ticketAssigneeName');
+                const teamRowEl = document.getElementById('ticketTeamRow');
+                const teamMembersEl = document.getElementById('ticketTeamMembers');
 
                 const renderedMessageIds = new Set(@js($ticket->messages->pluck('id')->all()));
                 let currentMessageCount = {{ $ticket->messages->count() }};
@@ -1434,6 +1524,11 @@
                         }
                         if (assigneeNameEl) {
                             assigneeNameEl.textContent = e.assignee_name || 'Belum Ditugaskan';
+                        }
+                        if (teamRowEl && teamMembersEl && Array.isArray(e.team_members)) {
+                            const names = e.team_members.map(m => m?.name).filter(Boolean);
+                            teamMembersEl.textContent = names.join(', ');
+                            teamRowEl.classList.toggle('hidden', names.length === 0);
                         }
                         if (typeof window.showToast === 'function' && e.status?.label) {
                             window.showToast(`Status tiket diperbarui menjadi ${e.status.label}`, 'info', 4000);

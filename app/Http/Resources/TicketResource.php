@@ -50,6 +50,11 @@ class TicketResource extends JsonResource
                 'id' => $this->assignee->id,
                 'name' => $this->assignee->name,
             ] : null,
+            'team_members' => ($this->relationLoaded('collaborators') ? $this->collaborators : $this->collaborators()->get())
+                ->map(static fn ($member): array => [
+                    'id' => $member->id,
+                    'name' => $member->name,
+                ])->values()->all(),
             'inventory_item' => $this->inventoryItem ? [
                 'id' => $this->inventoryItem->id,
                 'asset_code' => $this->inventoryItem->asset_code,

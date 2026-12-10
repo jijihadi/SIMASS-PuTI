@@ -139,6 +139,19 @@
             </nav>
 
             <div class="flex items-center gap-2 ml-auto lg:ml-0">
+                @if (($staffTotalNotifyCount ?? 0) > 0)
+                    <a href="{{ route('ticket.tasks', ['tab' => $staffNotifyTargetTab ?? 'my_tasks']) }}"
+                        title="Tiket aktif yang perlu ditangani ({{ $staffTotalNotifyCount }})"
+                        aria-label="Tiket aktif yang perlu ditangani ({{ $staffTotalNotifyCount }})"
+                        class="relative w-11 h-11 rounded-full border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-telkom-600 dark:text-telkom-400 inline-flex items-center justify-center transition duration-150 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-900 dark:focus-visible:outline-zinc-100">
+                        <i data-lucide="bell-ring" class="w-[18px] h-[18px]" aria-hidden="true"></i>
+                        <span
+                            class="absolute -top-1 -right-1 min-w-[20px] h-5 px-1 rounded-full {{ ($staffHasUrgentAssigned ?? false) ? 'bg-rose-600' : 'bg-telkom-600' }} text-white text-[10px] font-bold flex items-center justify-center ring-2 ring-white dark:ring-zinc-950">
+                            {{ $staffTotalNotifyCount > 99 ? '99+' : $staffTotalNotifyCount }}
+                        </span>
+                    </a>
+                @endif
+
                 <button type="button" @click="toggleTheme()" aria-label="Ganti tema terang atau gelap"
                     class="w-11 h-11 rounded-full border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 inline-flex items-center justify-center transition duration-150 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-900 dark:focus-visible:outline-zinc-100">
                     <i x-show="!isDark" data-lucide="moon" class="w-[18px] h-[18px]" aria-hidden="true"></i>

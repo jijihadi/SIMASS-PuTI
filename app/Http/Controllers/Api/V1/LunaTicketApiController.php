@@ -332,6 +332,7 @@ class LunaTicketApiController extends Controller
 
         $now = now();
         $assignedTo = null;
+        $autoTeamMemberIds = [];
         $slaDueAt = null;
         $slaPausedAt = null;
 
@@ -346,7 +347,9 @@ class LunaTicketApiController extends Controller
         } else {
             $scope = 'internal_surabaya';
             $status = TicketStatus::Open->value;
-            $assignedTo = $this->assignmentService->assignTechnician()?->id;
+            $teamPlan = $this->assignmentService->assignTeam($category, $serviceItem);
+            $assignedTo = $teamPlan['pic']?->id;
+            $autoTeamMemberIds = collect($teamPlan['members'])->pluck('id')->all();
 
             $catalogSla = ServiceCatalog::where('is_active', true)
                 ->where('name', $serviceItem)
@@ -367,6 +370,7 @@ class LunaTicketApiController extends Controller
             $linkedItem,
             $linkedItemIds,
             $assignedTo,
+            $autoTeamMemberIds,
             $category,
             $serviceItem,
             $authority,
@@ -451,6 +455,10 @@ class LunaTicketApiController extends Controller
                 ]);
             }
 
+            if (! empty($autoTeamMemberIds)) {
+                $ticket->syncCollaborators($autoTeamMemberIds, null);
+            }
+
             if (! empty($linkedItemIds)) {
                 $ticket->syncInventoryItems($linkedItemIds);
                 $this->inventorySync->syncFromTicket($ticket, $reporter);
@@ -459,7 +467,7 @@ class LunaTicketApiController extends Controller
             return $ticket;
         });
 
-        $ticket->load(['user', 'assignee', 'inventoryItem', 'inventoryItems', 'messages.user']);
+        $ticket->load(['user', 'assignee', 'collaborators', 'inventoryItem', 'inventoryItems', 'messages.user']);
 
         $response = [
             'success' => true,
@@ -482,7 +490,7 @@ class LunaTicketApiController extends Controller
     {
         $normalizedNumber = $this->normalizeTicketNumber($ticketNumber);
 
-        $ticket = Ticket::with(['user', 'assignee', 'inventoryItem', 'inventoryItems', 'messages.user'])
+        $ticket = Ticket::with(['user', 'assignee', 'collaborators', 'inventoryItem', 'inventoryItems', 'messages.user'])
             ->whereRaw('UPPER(ticket_number) = ?', [$normalizedNumber])
             ->first();
 
@@ -574,7 +582,13 @@ class LunaTicketApiController extends Controller
                 ? $ticket->sla_due_at->copy()->addMinutes($pausedMinutes)
                 : $now->copy()->addHours(24);
 
-            $assigneeId = $ticket->assigned_to ?: $this->assignmentService->assignTechnician()?->id;
+            $assigneeId = $ticket->assigned_to;
+            $autoMemberIds = [];
+            if (! $assigneeId) {
+                $teamPlan = $this->assignmentService->assignTeam($ticket->category, $ticket->service_item);
+                $assigneeId = $teamPlan['pic']?->id;
+                $autoMemberIds = collect($teamPlan['members'])->pluck('id')->all();
+            }
 
             $ticket->update([
                 'status' => TicketStatus::Open->value,
@@ -584,6 +598,10 @@ class LunaTicketApiController extends Controller
                 'sla_paused_at' => null,
             ]);
 
+            if (! empty($autoMemberIds)) {
+                $ticket->syncCollaborators($autoMemberIds, null);
+            }
+
             TicketMessage::create([
                 'ticket_id' => $ticket->id,
                 'user_id' => null,
@@ -592,7 +610,7 @@ class LunaTicketApiController extends Controller
             ]);
         }
 
-        $ticket->load(['user', 'assignee', 'inventoryItem', 'inventoryItems', 'messages.user']);
+        $ticket->load(['user', 'assignee', 'collaborators', 'inventoryItem', 'inventoryItems', 'messages.user']);
 
         return response()->json([
             'success' => true,
@@ -671,7 +689,7 @@ class LunaTicketApiController extends Controller
             ]);
         });
 
-        $ticket->load(['user', 'assignee', 'inventoryItem', 'inventoryItems', 'messages.user']);
+        $ticket->load(['user', 'assignee', 'collaborators', 'inventoryItem', 'inventoryItems', 'messages.user']);
 
         return response()->json([
             'success' => true,

@@ -127,7 +127,9 @@ class NingWebhookController extends Controller
                 return ['ticket' => null, 'status_code' => 503, 'deduplicated' => false, 'resolved' => false];
             }
 
-            $assignee = $this->assignmentService->assignTechnician();
+            $teamPlan = $this->assignmentService->assignTeam('Jaringan & Internet', 'Jaringan Kabel LAN Gedung / Ruangan');
+            $assignee = $teamPlan['pic'];
+            $autoMemberIds = collect($teamPlan['members'])->pluck('id')->all();
             $priority = $eventType === NingEventType::OutageDetected ? 'high' : 'medium';
             $slaHours = $priority === 'high' ? 4 : 12;
 
@@ -151,6 +153,10 @@ class NingWebhookController extends Controller
                 'sla_due_at' => now()->addHours($slaHours),
             ]);
 
+            if (! empty($autoMemberIds)) {
+                $ticket->syncCollaborators($autoMemberIds, null);
+            }
+
             if (! empty($linkedItemIds)) {
                 $ticket->syncInventoryItems($linkedItemIds);
             }
@@ -163,7 +169,7 @@ class NingWebhookController extends Controller
                 'is_internal' => false,
             ]);
 
-            return ['ticket' => $ticket->fresh(['user', 'assignee', 'inventoryItem', 'inventoryItems']), 'status_code' => 201, 'deduplicated' => false, 'resolved' => false];
+            return ['ticket' => $ticket->fresh(['user', 'assignee', 'collaborators', 'inventoryItem', 'inventoryItems']), 'status_code' => 201, 'deduplicated' => false, 'resolved' => false];
         });
 
         if ($result['status_code'] === 503) {

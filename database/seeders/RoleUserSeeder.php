@@ -108,7 +108,6 @@ class RoleUserSeeder extends Seeder
             'create-inventory',
             'manage-inventory',
             'manage-maintenance',
-            'assign-ticket',
         ]);
 
         /** @var Role $user */

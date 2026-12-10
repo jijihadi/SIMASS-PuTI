@@ -59,17 +59,121 @@
 
             <!-- Notif -->
             @auth
+                @php
+                    $assignedCount = (int) ($staffAssignedTicketsCount ?? 0);
+                    $assignedItems = $staffAssignedTickets ?? collect();
+                    $unassignedCount = (int) ($staffUnassignedTicketsCount ?? 0);
+                    $unassignedItems = $staffUnassignedTickets ?? collect();
+                    $totalNotifyCount = (int) ($staffTotalNotifyCount ?? ($assignedCount + $unassignedCount));
+                    $hasUrgentAssigned = (bool) ($staffHasUrgentAssigned ?? false);
+                    $priorityBadgeStyles = [
+                        'urgent' => 'bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300',
+                        'high' => 'bg-amber-100 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300',
+                        'medium' => 'bg-blue-100 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300',
+                        'low' => 'bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-300',
+                    ];
+                    $notifTooltipParts = [];
+                    if ($assignedCount > 0) {
+                        $notifTooltipParts[] = "{$assignedCount} tugas Anda";
+                    }
+                    if ($unassignedCount > 0) {
+                        $notifTooltipParts[] = "{$unassignedCount} belum ditugaskan";
+                    }
+                    $notifTooltip = !empty($notifTooltipParts) ? implode(', ', $notifTooltipParts) : 'Notifikasi';
+                @endphp
                 <div class="relative" id="notifDropdownContainer">
                     <button type="button" id="notifBellBtn" onclick="toggleNotifDropdown(event)" aria-label="Notifikasi"
                         aria-expanded="false"
+                        title="{{ $notifTooltip }}"
                         class="relative p-2.5 rounded-xl bg-gray-100 dark:bg-gray-800 hover:bg-gray-200 dark:hover:bg-gray-700 active:scale-[0.98] transition duration-150 flex items-center justify-center">
-                        <i data-lucide="bell" class="w-5 h-5 text-gray-700 dark:text-gray-300"></i>
+                        <i data-lucide="{{ $totalNotifyCount > 0 ? 'bell-ring' : 'bell' }}"
+                            class="w-5 h-5 {{ $totalNotifyCount > 0 ? 'text-telkom-600 dark:text-telkom-400' : 'text-gray-700 dark:text-gray-300' }}"></i>
+                        @if ($totalNotifyCount > 0)
+                            <span id="headerAssignedBadge"
+                                class="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full {{ $hasUrgentAssigned ? 'bg-rose-600' : 'bg-telkom-600' }} text-white text-[10px] font-bold flex items-center justify-center ring-2 ring-white dark:ring-gray-900">
+                                {{ $totalNotifyCount > 99 ? '99+' : $totalNotifyCount }}
+                            </span>
+                        @endif
                         <span id="notifUnreadDot"
                             class="hidden absolute top-2 right-2 w-2 h-2 bg-telkom-600 rounded-full ring-2 ring-white dark:ring-gray-900"></span>
                     </button>
 
                     <div id="notifDropdownMenu"
                         class="hidden opacity-0 scale-[0.97] transition duration-150 ease-out origin-top-right absolute right-0 mt-2 w-80 max-w-[calc(100vw-2rem)] rounded-2xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 shadow-xl z-50 overflow-hidden">
+                        @if ($unassignedCount > 0)
+                            <div class="border-b border-gray-100 dark:border-gray-800">
+                                <div
+                                    class="flex items-center justify-between px-4 py-2.5 bg-amber-50/70 dark:bg-amber-950/30 border-b border-gray-100 dark:border-gray-800">
+                                    <span class="text-[11px] font-bold uppercase tracking-wider text-amber-800 dark:text-amber-300">
+                                        Belum Ditugaskan ({{ $unassignedCount }})
+                                    </span>
+                                    <a href="{{ route('ticket.tasks', ['tab' => 'unassigned']) }}"
+                                        class="text-[11px] font-semibold text-telkom-600 hover:text-telkom-700 dark:text-telkom-400 transition">
+                                        Lihat Semua
+                                    </a>
+                                </div>
+                                <div class="max-h-44 overflow-y-auto divide-y divide-gray-100 dark:divide-gray-800">
+                                    @foreach ($unassignedItems as $unassignedTicket)
+                                        @php
+                                            $prio = strtolower((string) ($unassignedTicket->priority ?? 'low'));
+                                            $prioClass = $priorityBadgeStyles[$prio] ?? $priorityBadgeStyles['low'];
+                                        @endphp
+                                        <a href="{{ route('ticket.show', $unassignedTicket) }}"
+                                            class="block px-4 py-2.5 hover:bg-gray-50 dark:hover:bg-gray-800/60 transition">
+                                            <div class="flex items-center justify-between gap-2">
+                                                <span class="font-mono text-[10px] font-bold text-gray-500 dark:text-gray-400">
+                                                    #{{ $unassignedTicket->ticket_number }}
+                                                </span>
+                                                <span class="px-1.5 py-0.5 rounded-full text-[9px] font-bold uppercase {{ $prioClass }}">
+                                                    {{ $prio }}
+                                                </span>
+                                            </div>
+                                            <p class="text-xs font-semibold text-gray-900 dark:text-white truncate mt-0.5">
+                                                {{ $unassignedTicket->title }}
+                                            </p>
+                                        </a>
+                                    @endforeach
+                                </div>
+                            </div>
+                        @endif
+
+                        @if ($assignedCount > 0)
+                            <div class="border-b border-gray-100 dark:border-gray-800">
+                                <div
+                                    class="flex items-center justify-between px-4 py-2.5 bg-gray-50/80 dark:bg-gray-950/60 border-b border-gray-100 dark:border-gray-800">
+                                    <span class="text-[11px] font-bold uppercase tracking-wider text-gray-700 dark:text-gray-200">
+                                        Tugas Ditugaskan ({{ $assignedCount }})
+                                    </span>
+                                    <a href="{{ route('ticket.tasks', ['tab' => 'my_tasks']) }}"
+                                        class="text-[11px] font-semibold text-telkom-600 hover:text-telkom-700 dark:text-telkom-400 transition">
+                                        Lihat Semua
+                                    </a>
+                                </div>
+                                <div class="max-h-44 overflow-y-auto divide-y divide-gray-100 dark:divide-gray-800">
+                                    @foreach ($assignedItems as $assignedTicket)
+                                        @php
+                                            $prio = strtolower((string) ($assignedTicket->priority ?? 'low'));
+                                            $prioClass = $priorityBadgeStyles[$prio] ?? $priorityBadgeStyles['low'];
+                                        @endphp
+                                        <a href="{{ route('ticket.show', $assignedTicket) }}"
+                                            class="block px-4 py-2.5 hover:bg-gray-50 dark:hover:bg-gray-800/60 transition">
+                                            <div class="flex items-center justify-between gap-2">
+                                                <span class="font-mono text-[10px] font-bold text-gray-500 dark:text-gray-400">
+                                                    #{{ $assignedTicket->ticket_number }}
+                                                </span>
+                                                <span class="px-1.5 py-0.5 rounded-full text-[9px] font-bold uppercase {{ $prioClass }}">
+                                                    {{ $prio }}
+                                                </span>
+                                            </div>
+                                            <p class="text-xs font-semibold text-gray-900 dark:text-white truncate mt-0.5">
+                                                {{ $assignedTicket->title }}
+                                            </p>
+                                        </a>
+                                    @endforeach
+                                </div>
+                            </div>
+                        @endif
+
                         <div class="flex items-center justify-between px-4 py-3 border-b border-gray-100 dark:border-gray-800">
                             <span class="text-xs font-bold uppercase tracking-wider text-gray-700 dark:text-gray-200">Notifikasi Live</span>
                             <button type="button" onclick="clearNotifications()"

@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\TicketStatus;
 use Database\Factories\TicketFactory;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -88,6 +89,101 @@ class Ticket extends Model
     public function assignee(): BelongsTo
     {
         return $this->belongsTo(User::class, 'assigned_to');
+    }
+
+    public function collaborators(): BelongsToMany
+    {
+        return $this->belongsToMany(User::class, 'ticket_assignees')
+            ->withPivot('assigned_by')
+            ->withTimestamps()
+            ->orderBy('users.name');
+    }
+
+    /**
+     * Order tickets from highest priority (urgent -> high -> medium -> low),
+     * then earliest SLA due date, then newest.
+     *
+     * @param  Builder<Ticket>  $query
+     * @return Builder<Ticket>
+     */
+    public function scopeOrderByUrgency(Builder $query): Builder
+    {
+        return $query
+            ->orderByRaw("CASE priority WHEN 'urgent' THEN 1 WHEN 'high' THEN 2 WHEN 'medium' THEN 3 WHEN 'low' THEN 4 ELSE 5 END ASC")
+            ->orderByRaw('CASE WHEN sla_due_at IS NULL THEN 1 ELSE 0 END ASC')
+            ->orderBy('sla_due_at', 'asc')
+            ->latest('created_at');
+    }
+
+    /**
+     * Scope tickets where the given user is either the PIC or a collaborator.
+     *
+     * @param  Builder<Ticket>  $query
+     * @return Builder<Ticket>
+     */
+    public function scopeAssignedToMember(Builder $query, int $userId): Builder
+    {
+        return $query->where(function (Builder $q) use ($userId): void {
+            $q->where('assigned_to', $userId)
+                ->orWhereHas('collaborators', function (Builder $cq) use ($userId): void {
+                    $cq->where('users.id', $userId);
+                });
+        });
+    }
+
+    /**
+     * Sync additional team collaborators, deduplicating and excluding the current PIC.
+     *
+     * @param  list<int|string>  $memberIds
+     */
+    public function syncCollaborators(array $memberIds, ?int $assignedBy = null): void
+    {
+        $picId = $this->assigned_to !== null ? (int) $this->assigned_to : null;
+        $uniqueIds = array_values(array_unique(array_filter(
+            array_map('intval', $memberIds),
+            static fn (int $id): bool => $id > 0 && $id !== $picId
+        )));
+
+        $pivotData = [];
+        foreach ($uniqueIds as $id) {
+            $pivotData[$id] = ['assigned_by' => $assignedBy];
+        }
+
+        $this->collaborators()->sync($pivotData);
+    }
+
+    /**
+     * Return unique user IDs for everyone assigned to this ticket (PIC + collaborators).
+     *
+     * @return list<int>
+     */
+    public function teamUserIds(): array
+    {
+        $collabIds = $this->relationLoaded('collaborators')
+            ? $this->collaborators->pluck('id')->all()
+            : $this->collaborators()->pluck('users.id')->all();
+
+        $ids = [];
+        if ($this->assigned_to !== null) {
+            $ids[] = (int) $this->assigned_to;
+        }
+        foreach ($collabIds as $id) {
+            $ids[] = (int) $id;
+        }
+
+        return array_values(array_unique($ids));
+    }
+
+    /**
+     * Determine whether the given user can assign PIC or team collaborators on this ticket.
+     */
+    public function canBeAssignedBy(User $user): bool
+    {
+        if ($user->hasAnyRole(['super-admin', 'unit-head']) || $user->can('assign-ticket')) {
+            return true;
+        }
+
+        return $this->assigned_to !== null && (int) $this->assigned_to === (int) $user->id;
     }
 
     public function inventoryItem(): BelongsTo

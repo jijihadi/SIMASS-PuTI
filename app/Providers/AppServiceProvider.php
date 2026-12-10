@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Enums\TicketStatus;
 use App\Models\AuditLog;
 use App\Models\InventoryItem;
 use App\Models\Presence;
@@ -12,8 +13,10 @@ use App\Observers\InventoryItemObserver;
 use App\Observers\PresenceObserver;
 use App\Observers\TicketMessageObserver;
 use App\Observers\TicketObserver;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\URL;
+use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -36,6 +39,87 @@ class AppServiceProvider extends ServiceProvider
         Presence::observe(PresenceObserver::class);
         InventoryItem::observe(InventoryItemObserver::class);
         AuditLog::observe(AuditLogObserver::class);
+
+        View::composer(
+            ['partials.navbar', 'partials.sidebar', 'pages.landing.index', 'layouts.portal-layout', 'pages.portal.index'],
+            function ($view): void {
+                $request = request();
+                $cachedPayload = $request->attributes->get('_staff_assigned_notif');
+
+                if (is_array($cachedPayload)) {
+                    $view->with($cachedPayload);
+
+                    return;
+                }
+
+                $user = Auth::user();
+
+                if (! $user || ! $user->isTicketingStaff()) {
+                    $payload = [
+                        'staffAssignedTicketsCount' => 0,
+                        'staffAssignedTickets' => collect(),
+                        'staffUnassignedTicketsCount' => 0,
+                        'staffUnassignedTickets' => collect(),
+                        'staffTotalNotifyCount' => 0,
+                        'staffHasUrgentAssigned' => false,
+                        'staffNotifyTargetTab' => 'my_tasks',
+                    ];
+                    $request->attributes->set('_staff_assigned_notif', $payload);
+                    $view->with($payload);
+
+                    return;
+                }
+
+                $finalStatuses = [TicketStatus::Finished->value, TicketStatus::Canceled->value];
+
+                $assignedQuery = Ticket::query()
+                    ->whereNotIn('status', $finalStatuses)
+                    ->assignedToMember((int) $user->id);
+
+                $assignedCount = (clone $assignedQuery)->count();
+                $assignedTickets = $assignedCount > 0
+                    ? (clone $assignedQuery)
+                        ->orderByUrgency()
+                        ->take(5)
+                        ->get(['id', 'ticket_number', 'title', 'priority', 'status', 'sla_due_at', 'assigned_to'])
+                    : collect();
+
+                $canSeeUnassigned = $user->hasAnyRole(['super-admin', 'unit-head', 'staff'])
+                    || $user->can('assign-ticket')
+                    || $user->type === 'Staf';
+
+                $unassignedCount = 0;
+                $unassignedTickets = collect();
+
+                if ($canSeeUnassigned) {
+                    $unassignedQuery = Ticket::query()
+                        ->whereNotIn('status', $finalStatuses)
+                        ->whereNull('assigned_to');
+
+                    $unassignedCount = (clone $unassignedQuery)->count();
+                    $unassignedTickets = $unassignedCount > 0
+                        ? (clone $unassignedQuery)
+                            ->orderByUrgency()
+                            ->take(5)
+                            ->get(['id', 'ticket_number', 'title', 'priority', 'status', 'sla_due_at', 'assigned_to'])
+                        : collect();
+                }
+
+                $payload = [
+                    'staffAssignedTicketsCount' => $assignedCount,
+                    'staffAssignedTickets' => $assignedTickets,
+                    'staffUnassignedTicketsCount' => $unassignedCount,
+                    'staffUnassignedTickets' => $unassignedTickets,
+                    'staffTotalNotifyCount' => $assignedCount + $unassignedCount,
+                    'staffHasUrgentAssigned' => $assignedTickets->contains('priority', 'urgent')
+                        || $unassignedTickets->contains('priority', 'urgent'),
+                    'staffNotifyTargetTab' => $assignedCount > 0 ? 'my_tasks' : 'unassigned',
+                ];
+
+                $request->attributes->set('_staff_assigned_notif', $payload);
+                $view->with($payload);
+            }
+        );
 
         Gate::before(function ($user, string $ability) {
             if ($user->hasRole('super-admin')) {

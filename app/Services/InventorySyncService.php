@@ -727,7 +727,9 @@ class InventorySyncService
             // Spawn corrective ticket if asset is found damaged and no ticket is linked yet
             if ($spawnTicketOnDamage && ! $maintenance->ticket_id && $resultCondition === InventoryCondition::Damaged->value) {
                 $reporterId = $actor?->id ?? $maintenance->performed_by ?? User::query()->value('id');
-                $assigneeId = $this->assignmentService->assignTechnician()?->id ?? $reporterId;
+                $teamPlan = $this->assignmentService->assignTeam('Fasilitas & Lab IT', 'Komputer Laboratorium / PC Kerja');
+                $assigneeId = $teamPlan['pic']?->id ?? $reporterId;
+                $autoMemberIds = collect($teamPlan['members'])->pluck('id')->all();
 
                 $ticket = Ticket::create([
                     'ticket_number' => Ticket::generateTicketNumber(),
@@ -746,6 +748,10 @@ class InventorySyncService
                     'source_channel' => $maintenance->bulk_batch_id ? 'bulk_maintenance' : 'web',
                     'sla_due_at' => $now->copy()->addHours(12),
                 ]);
+
+                if (! empty($autoMemberIds)) {
+                    $ticket->syncCollaborators($autoMemberIds, null);
+                }
 
                 TicketMessage::create([
                     'ticket_id' => $ticket->id,
