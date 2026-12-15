@@ -237,7 +237,7 @@
                                 <h4 class="font-bold text-sm text-gray-900 dark:text-white">{{ $sched->title }}</h4>
                                 <p class="text-[11px] text-gray-600 dark:text-gray-400">
                                     Jadwal: <strong>{{ $sched->schedule_summary }}</strong>
-                                    · Berikutnya: <strong>{{ $sched->next_run_at?->format('d M Y H:i') ?? '-' }}</strong>
+                                    · Berikutnya: <strong>{{ $sched->next_run_at?->translatedFormat('j F Y, H:i') ?? '-' }}</strong>
                                     · PIC: <strong>{{ $sched->pic?->name ?? '-' }}</strong>
                                     @if ($sched->notify_unit_head)
                                         · <span class="text-amber-700 dark:text-amber-400">+ Unit Head</span>
@@ -249,7 +249,7 @@
                                     / {{ $sched->campusLocation?->name ?? 'Semua Lokasi' }}
                                     / {{ $sched->category_filter ?: 'Semua Kategori' }}
                                     @if ($sched->last_completed_at)
-                                        · Terakhir selesai: {{ $sched->last_completed_at->format('d M Y H:i') }}
+                                        · Terakhir selesai: {{ $sched->last_completed_at->translatedFormat('j F Y, H:i') }}
                                     @endif
                                 </p>
                             </div>

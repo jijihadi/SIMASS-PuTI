@@ -15,11 +15,13 @@
                 <p class="text-sm text-gray-500 dark:text-gray-400 mt-1">Sampaikan keluhan kendala teknis jaringan, akun
                     kampus, atau fasilitas IT Anda.</p>
             </div>
-            <div class="flex items-center gap-3 w-full sm:w-auto">
-                <x-button variant="secondary" size="md" icon="bot" href="{{ route('ticket.luna') }}"
-                    class="flex-1 sm:flex-none">
-                    Tanya Luna AI
-                </x-button>
+            <div class="flex flex-wrap items-center gap-3 w-full sm:w-auto">
+                @if (config('services.puti_hotline.wa_url'))
+                    <x-button variant="secondary" size="md" icon="message-circle" href="{{ config('services.puti_hotline.wa_url') }}"
+                        target="_blank" rel="noopener noreferrer" class="flex-1 sm:flex-none">
+                        Hotline WA (Luna)
+                    </x-button>
+                @endif
                 <x-button variant="primary" size="md" icon="plus-circle" href="{{ route('ticket.create') }}"
                     class="flex-1 sm:flex-none">
                     Buat Tiket Baru

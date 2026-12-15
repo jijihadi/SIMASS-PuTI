@@ -311,6 +311,8 @@ class ProcurementEscalationService
             'markup_pct' => 0,
             'harga_satuan_jual' => (float) $item->unit_estimate,
             'subtotal_internal' => (float) $item->unit_estimate * (int) $item->quantity,
+            'reference_url' => $item->safe_reference_url,
+            'reference_image_path' => $item->reference_image_path,
         ];
     }
 

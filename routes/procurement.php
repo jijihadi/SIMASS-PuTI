@@ -27,6 +27,9 @@ Route::prefix('procurements')->name('procurements.')->group(function () {
     Route::post('/{procurement}/items', [ProcurementController::class, 'addItem'])
         ->middleware('can:manage-inventory')
         ->name('items.store');
+    Route::patch('/{procurement}/items/{item}/reference', [ProcurementController::class, 'updateItemReference'])
+        ->middleware('can:manage-inventory')
+        ->name('items.reference');
     Route::patch('/{procurement}/submit-spec', [ProcurementController::class, 'submitSpec'])
         ->middleware('can:manage-inventory')
         ->name('submit-spec');

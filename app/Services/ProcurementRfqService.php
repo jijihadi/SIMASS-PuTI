@@ -108,6 +108,7 @@ class ProcurementRfqService
 
         $publicColumns = $this->buildPublicColumns($schema['columns'] ?? []);
         $publicRowKeys = array_values(array_map(static fn (array $col): string => (string) $col['key'], $publicColumns));
+        $procurementItems = $procurement->items()->orderBy('id')->get()->values();
 
         $publicRows = [];
         foreach ($evaluated['rows'] as $idx => $row) {
@@ -118,6 +119,25 @@ class ProcurementRfqService
                 }
                 $projected[$key] = $row[$key] ?? '';
             }
+
+            $matchedItem = $procurementItems->get($idx);
+            $rawRefUrl = $matchedItem?->safe_reference_url
+                ?? (isset($row['reference_url']) ? trim((string) $row['reference_url']) : null);
+            $safeRefUrl = null;
+            if ($rawRefUrl !== null && $rawRefUrl !== '') {
+                $scheme = strtolower((string) parse_url($rawRefUrl, PHP_URL_SCHEME));
+                if (in_array($scheme, ['http', 'https'], true) && filter_var($rawRefUrl, FILTER_VALIDATE_URL) !== false) {
+                    $safeRefUrl = $rawRefUrl;
+                }
+            }
+
+            $refImagePath = $matchedItem?->reference_image_path
+                ?? (isset($row['reference_image_path']) && trim((string) $row['reference_image_path']) !== ''
+                    ? trim((string) $row['reference_image_path'])
+                    : null);
+
+            $projected['reference_url'] = $safeRefUrl;
+            $projected['reference_image_path'] = $refImagePath;
             $publicRows[] = $projected;
         }
 

@@ -108,7 +108,7 @@
                   {{ $ticket->assignee?->name ?? 'Menunggu Penugasan' }}
                 </td>
                 <td class="px-6 py-4 text-xs text-gray-500">
-                  {{ $ticket->created_at->format('d M Y, H:i') }}
+                  {{ $ticket->created_at->translatedFormat('j F Y, H:i') }}
                 </td>
                 <td class="px-6 py-4 text-center">
                   <x-button variant="table" icon="chevron-right" href="{{ route('ticket.show', $ticket) }}">

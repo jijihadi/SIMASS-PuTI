@@ -120,7 +120,7 @@
                   {{ $ticket->reporter_display_name }}
                 </td>
                 <td class="px-6 py-4 text-xs text-gray-500">
-                  {{ $ticket->resolved_at ? $ticket->resolved_at->format('d M Y') : $ticket->updated_at->diffForHumans() }}
+                  {{ $ticket->resolved_at ? $ticket->resolved_at->translatedFormat('j F Y') : $ticket->updated_at->diffForHumans() }}
                 </td>
                 <td class="px-6 py-4 text-center">
                   <x-button variant="table" icon="chevron-right" href="{{ route('ticket.show', $ticket) }}">

@@ -11,6 +11,9 @@ use App\Models\InventoryMaintenance;
 use App\Models\InventoryProcurement;
 use App\Models\Ticket;
 use App\Models\User;
+use App\Services\ProcurementRfqService;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
 use Tests\TestCase;
@@ -227,4 +230,107 @@ test('staff can create multi-item procurement at once and addItem syncs into dra
         ->and($rabDoc->rows_json)->toHaveCount(3)
         ->and((float) $rabDoc->computed_totals_json['dpp_internal'])->toBe(25000000.0)
         ->and($techDoc->rows_json)->toHaveCount(3);
+});
+
+test('procurement item reference link and image flow safely to vendor RFQ portal and CSV export', function () {
+    Storage::fake('public');
+
+    $staff = User::factory()->create(['is_active' => true]);
+    $staff->givePermissionTo(['view-inventory', 'manage-inventory']);
+
+    // Reject javascript: XSS reference URL
+    $this->actingAs($staff)
+        ->post(route('inventory.procurements.store'), [
+            'title' => 'Pengadaan Uji XSS URL',
+            'type' => 'new_procurement',
+            'items' => [
+                [
+                    'item_name' => 'Switch 24 Port',
+                    'category' => 'Jaringan & Switch',
+                    'asset_type' => 'physical',
+                    'quantity' => 1,
+                    'reference_url' => 'javascript:alert(1)',
+                ],
+            ],
+        ])
+        ->assertSessionHasErrors('items.0.reference_url');
+
+    $fakeImage = UploadedFile::fake()->image('switch-ref.png', 300, 300);
+
+    $this->actingAs($staff)
+        ->post(route('inventory.procurements.store'), [
+            'title' => 'Pengadaan Switch & AP Dengan Referensi',
+            'type' => 'new_procurement',
+            'items' => [
+                [
+                    'item_name' => 'Switch Core 24 Port PoE',
+                    'category' => 'Jaringan & Switch',
+                    'asset_type' => 'physical',
+                    'brand_model' => 'MikroTik CRS328',
+                    'reference_url' => 'https://e-katalog.lkpp.go.id/katalog/produk/detail/12345',
+                    'reference_image' => $fakeImage,
+                    'quantity' => 2,
+                    'unit_estimate' => 5500000,
+                ],
+            ],
+        ])
+        ->assertRedirect();
+
+    $proc = InventoryProcurement::with('items')->latest('id')->first();
+    expect($proc)->not->toBeNull();
+
+    $item = $proc->items->first();
+    expect($item->reference_url)->toBe('https://e-katalog.lkpp.go.id/katalog/produk/detail/12345')
+        ->and($item->reference_image_path)->not->toBeNull();
+    Storage::disk('public')->assertExists($item->reference_image_path);
+
+    // Issue vendor RFQ invite and verify public vendor view + CSV expose reference link & image
+    $rfqService = app(ProcurementRfqService::class);
+    $issued = $rfqService->createVendorInvite($proc, [
+        'vendor_name' => 'PT Vendor Jaringan Nusantara',
+        'vendor_email' => 'sales@vendor.example',
+    ], now()->addDays(7), $staff->id);
+
+    $plainToken = $issued['plain_token'];
+
+    $this->get(route('rfq.show', ['token' => $plainToken]))
+        ->assertOk()
+        ->assertSee('https://e-katalog.lkpp.go.id/katalog/produk/detail/12345')
+        ->assertSee('Lihat Referensi')
+        ->assertSee('Perbesar Foto')
+        ->assertSee($item->reference_image_path);
+
+    $csvResponse = $this->get(route('rfq.csv', ['token' => $plainToken]))->assertOk();
+    $csvContent = $csvResponse->streamedContent();
+    expect($csvContent)->toContain('Referensi URL')
+        ->and($csvContent)->toContain('https://e-katalog.lkpp.go.id/katalog/produk/detail/12345');
+
+    // Update reference URL and remove image
+    $oldPath = $item->reference_image_path;
+    $this->actingAs($staff)
+        ->patch(route('inventory.procurements.items.reference', [$proc, $item]), [
+            'reference_url' => 'https://mikrotik.com/product/crs328_24p_4s_rm',
+            'remove_reference_image' => '1',
+        ])
+        ->assertRedirect();
+
+    $item->refresh();
+    expect($item->reference_url)->toBe('https://mikrotik.com/product/crs328_24p_4s_rm')
+        ->and($item->reference_image_path)->toBeNull();
+    Storage::disk('public')->assertMissing($oldPath);
+
+    // Anti-IDOR: cannot update item reference under a different procurement
+    $otherProc = InventoryProcurement::create([
+        'procurement_code' => InventoryProcurement::generateProcurementCode(),
+        'title' => 'Pengadaan Lain',
+        'type' => 'new_procurement',
+        'status' => ProcurementStatus::Draft->value,
+        'created_by' => $staff->id,
+    ]);
+
+    $this->actingAs($staff)
+        ->patch(route('inventory.procurements.items.reference', [$otherProc, $item]), [
+            'reference_url' => 'https://example.com/hijack',
+        ])
+        ->assertNotFound();
 });

@@ -36,7 +36,7 @@
             </div>
             <div class="text-right text-xs">
                 <p class="font-mono font-bold">{{ $procurement->procurement_code }}</p>
-                <p class="text-gray-500">{{ $document->created_at?->format('d M Y') }}</p>
+                <p class="text-gray-500">{{ $document->created_at?->translatedFormat('j F Y') }}</p>
             </div>
         </header>
 
@@ -108,6 +108,41 @@
                     @endforeach
                 </table>
             </div>
+        @endif
+
+        @php
+            $referenceItems = $procurement->items->filter(fn ($it) => $it->safe_reference_url || $it->reference_image_url);
+        @endphp
+
+        @if ($referenceItems->isNotEmpty())
+            <section class="space-y-3 pt-2">
+                <h2 class="text-xs font-bold uppercase tracking-wider text-gray-700 border-b border-gray-300 pb-1">
+                    Lampiran Referensi Produk untuk Vendor
+                </h2>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                    @foreach ($referenceItems as $refItem)
+                        <div class="p-3 rounded-xl border border-gray-300 flex items-start gap-3 break-inside-avoid">
+                            @if ($refItem->reference_image_url)
+                                <img src="{{ $refItem->reference_image_url }}" alt="Referensi {{ $refItem->item_name }}"
+                                    class="w-16 h-16 object-cover rounded-lg border border-gray-200 shrink-0">
+                            @endif
+                            <div class="min-w-0 space-y-1">
+                                <p class="font-bold text-gray-900">{{ $refItem->item_name }}</p>
+                                @if ($refItem->brand_model)
+                                    <p class="text-[11px] text-gray-600">{{ $refItem->brand_model }}</p>
+                                @endif
+                                @if ($refItem->safe_reference_url)
+                                    <p class="text-[11px] text-blue-700 break-all">
+                                        <a href="{{ $refItem->safe_reference_url }}" target="_blank" rel="noopener noreferrer" class="underline">
+                                            {{ $refItem->safe_reference_url }}
+                                        </a>
+                                    </p>
+                                @endif
+                            </div>
+                        </div>
+                    @endforeach
+                </div>
+            </section>
         @endif
 
         <footer class="pt-10 grid grid-cols-2 gap-8 text-xs text-center">

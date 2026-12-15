@@ -182,7 +182,6 @@
                 'route' => 'ticket.history',
                 'active' => ['ticket.history'],
             ],
-            ['icon' => 'bot', 'item' => 'Luna AI', 'route' => 'ticket.luna', 'active' => ['ticket.luna']],
         ],
         'Inventaris' => [
             [

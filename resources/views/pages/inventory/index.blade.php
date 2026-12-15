@@ -330,20 +330,20 @@
                                                         <span
                                                             class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-rose-100 text-rose-700 dark:bg-rose-950/70 dark:text-rose-300 border border-rose-300 dark:border-rose-800">
                                                             <iconify-icon icon="lucide:alert-circle" class="text-xs" aria-hidden="true"></iconify-icon>
-                                                            Lewat Tempo ({{ $item->renewal_date->format('d M Y') }})
+                                                            Lewat Tempo ({{ $item->renewal_date->translatedFormat('j F Y') }})
                                                         </span>
                                                     @elseif($item->isRenewalComingSoon())
                                                         <span
                                                             class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300 border border-amber-300 dark:border-amber-700">
                                                             <iconify-icon icon="lucide:clock" class="text-xs" aria-hidden="true"></iconify-icon>
                                                             Segera Diperbarui (H-{{ $item->renewalDaysRemaining() }} •
-                                                            {{ $item->renewal_date->format('d M Y') }})
+                                                            {{ $item->renewal_date->translatedFormat('j F Y') }})
                                                         </span>
                                                     @else
                                                         <span
                                                             class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 text-[11px]">
                                                             <iconify-icon icon="lucide:calendar" class="text-xs text-emerald-500" aria-hidden="true"></iconify-icon>
-                                                            Perbarui: {{ $item->renewal_date->format('d M Y') }}
+                                                            Perbarui: {{ $item->renewal_date->translatedFormat('j F Y') }}
                                                         </span>
                                                     @endif
                                                 @endif
@@ -364,21 +364,21 @@
                                                             class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-rose-100 text-rose-700 dark:bg-rose-950/70 dark:text-rose-300 border border-rose-300 dark:border-rose-800">
                                                             <iconify-icon icon="lucide:alert-octagon" class="text-xs" aria-hidden="true"></iconify-icon>
                                                             Maintenance Terlewat
-                                                            ({{ $item->next_maintenance_date->format('d M Y') }})
+                                                            ({{ $item->next_maintenance_date->translatedFormat('j F Y') }})
                                                         </span>
                                                     @elseif($item->isMaintenanceComingSoon())
                                                         <span
                                                             class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300 border border-amber-300 dark:border-amber-700">
                                                             <iconify-icon icon="lucide:wrench" class="text-xs" aria-hidden="true"></iconify-icon>
                                                             Perlu Maintenance (H-{{ $item->maintenanceDaysRemaining() }} •
-                                                            {{ $item->next_maintenance_date->format('d M Y') }})
+                                                            {{ $item->next_maintenance_date->translatedFormat('j F Y') }})
                                                         </span>
                                                     @else
                                                         <span
                                                             class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-blue-50 text-blue-700 dark:bg-blue-950/50 dark:text-blue-300 border border-blue-200 dark:border-blue-800 text-[11px]">
                                                             <iconify-icon icon="lucide:calendar" class="text-xs text-blue-500" aria-hidden="true"></iconify-icon>
                                                             Jadwal Rawat:
-                                                            {{ $item->next_maintenance_date->format('d M Y') }}
+                                                            {{ $item->next_maintenance_date->translatedFormat('j F Y') }}
                                                         </span>
                                                     @endif
                                                 @endif

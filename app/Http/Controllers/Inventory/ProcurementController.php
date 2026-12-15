@@ -17,6 +17,7 @@ use App\Models\CampusLocation;
 use App\Models\InventoryItem;
 use App\Models\InventoryProcurement;
 use App\Models\InventoryProcurementDocument;
+use App\Models\InventoryProcurementItem;
 use App\Models\InventoryRfqInvite;
 use App\Models\Ticket;
 use App\Models\User;
@@ -120,6 +121,8 @@ class ProcurementController extends Controller
             'items.*.category' => ['required', 'string', 'max:100'],
             'items.*.asset_type' => ['required', Rule::enum(InventoryAssetType::class)],
             'items.*.brand_model' => ['nullable', 'string', 'max:255'],
+            'items.*.reference_url' => ['nullable', 'url:http,https', 'max:500'],
+            'items.*.reference_image' => ['nullable', 'file', 'mimes:jpg,jpeg,png,webp,heic,heif', 'max:10240'],
             'items.*.quantity' => ['required', 'integer', 'min:1', 'max:500'],
             'items.*.unit_estimate' => ['nullable', 'numeric', 'min:0'],
             'items.*.target_location_id' => ['nullable', 'exists:campus_locations,id'],
@@ -131,24 +134,34 @@ class ProcurementController extends Controller
             'category' => ['required_without:items', 'string', 'max:100'],
             'asset_type' => ['required_without:items', Rule::enum(InventoryAssetType::class)],
             'brand_model' => ['nullable', 'string', 'max:255'],
+            'reference_url' => ['nullable', 'url:http,https', 'max:500'],
+            'reference_image' => ['nullable', 'file', 'mimes:jpg,jpeg,png,webp,heic,heif', 'max:10240'],
             'quantity' => ['required_without:items', 'integer', 'min:1', 'max:500'],
             'unit_estimate' => ['nullable', 'numeric', 'min:0'],
             'source_item_id' => ['nullable', 'exists:inventory_items,id'],
         ]);
 
-        $rawItems = ! empty($validated['items'])
-            ? array_values($validated['items'])
-            : [[
+        $rawItems = [];
+        if (! empty($validated['items'])) {
+            foreach ($validated['items'] as $idx => $itemInput) {
+                $itemInput['_uploaded_image'] = $request->file("items.{$idx}.reference_image");
+                $rawItems[] = $itemInput;
+            }
+        } else {
+            $rawItems[] = [
                 'item_name' => $validated['item_name'],
                 'category' => $validated['category'],
                 'asset_type' => $validated['asset_type'],
                 'brand_model' => $validated['brand_model'] ?? null,
+                'reference_url' => $validated['reference_url'] ?? null,
+                '_uploaded_image' => $request->file('reference_image'),
                 'quantity' => $validated['quantity'],
                 'unit_estimate' => $validated['unit_estimate'] ?? 0,
                 'target_location_id' => $validated['campus_location_id'] ?? null,
                 'source_item_id' => $validated['source_item_id'] ?? null,
                 'notes' => null,
-            ]];
+            ];
+        }
 
         $sourceIds = array_values(array_filter(array_map(
             static fn (array $row): int => (int) ($row['source_item_id'] ?? 0),
@@ -160,65 +173,85 @@ class ProcurementController extends Controller
             ]);
         }
 
-        $procurement = DB::transaction(function () use ($validated, $rawItems, $sourceIds, $request): InventoryProcurement {
-            if ($sourceIds !== []) {
-                InventoryItem::whereIn('id', $sourceIds)->lockForUpdate()->get();
-                $this->escalationService->assertSourceItemsUnlocked($sourceIds);
-            }
+        $storedImagePaths = [];
+        try {
+            $procurement = DB::transaction(function () use ($validated, $rawItems, $sourceIds, $request, &$storedImagePaths): InventoryProcurement {
+                if ($sourceIds !== []) {
+                    InventoryItem::whereIn('id', $sourceIds)->lockForUpdate()->get();
+                    $this->escalationService->assertSourceItemsUnlocked($sourceIds);
+                }
 
-            $procurement = InventoryProcurement::create([
-                'procurement_code' => InventoryProcurement::generateProcurementCode(),
-                'title' => trim($validated['title']),
-                'type' => $validated['type'],
-                'status' => ProcurementStatus::Draft->value,
-                'campus_location_id' => $validated['campus_location_id'] ?? null,
-                'pic_user_id' => $validated['pic_user_id'] ?? Auth::id(),
-                'created_by' => Auth::id(),
-                'budget_ceiling' => $validated['budget_ceiling'] ?? null,
-                'notes' => $validated['notes'] ?? null,
-            ]);
-
-            foreach ($rawItems as $row) {
-                $rowSourceId = ! empty($row['source_item_id']) ? (int) $row['source_item_id'] : null;
-                $actionType = ($validated['type'] === ProcurementType::ReplacementFullChange->value || $rowSourceId !== null)
-                    ? 'full_replacement'
-                    : 'new_unit';
-
-                $procurement->items()->create([
-                    'action_type' => $actionType,
-                    'source_item_id' => $rowSourceId,
-                    'category' => $row['category'],
-                    'asset_type' => $row['asset_type'],
-                    'item_name' => trim($row['item_name']),
-                    'brand_model' => $row['brand_model'] ?? null,
-                    'quantity' => (int) $row['quantity'],
-                    'unit_estimate' => (float) ($row['unit_estimate'] ?? 0),
-                    'target_location_id' => $row['target_location_id'] ?? $validated['campus_location_id'] ?? null,
-                    'status' => 'planned',
-                    'notes' => $row['notes'] ?? null,
+                $procurement = InventoryProcurement::create([
+                    'procurement_code' => InventoryProcurement::generateProcurementCode(),
+                    'title' => trim($validated['title']),
+                    'type' => $validated['type'],
+                    'status' => ProcurementStatus::Draft->value,
+                    'campus_location_id' => $validated['campus_location_id'] ?? null,
+                    'pic_user_id' => $validated['pic_user_id'] ?? Auth::id(),
+                    'created_by' => Auth::id(),
+                    'budget_ceiling' => $validated['budget_ceiling'] ?? null,
+                    'notes' => $validated['notes'] ?? null,
                 ]);
+
+                foreach ($rawItems as $row) {
+                    $rowSourceId = ! empty($row['source_item_id']) ? (int) $row['source_item_id'] : null;
+                    $actionType = ($validated['type'] === ProcurementType::ReplacementFullChange->value || $rowSourceId !== null)
+                        ? 'full_replacement'
+                        : 'new_unit';
+
+                    $referenceImagePath = null;
+                    if (! empty($row['_uploaded_image'])) {
+                        $referenceImagePath = $row['_uploaded_image']->store('procurements/references', 'public');
+                        $storedImagePaths[] = $referenceImagePath;
+                    }
+
+                    $referenceUrl = isset($row['reference_url']) && trim((string) $row['reference_url']) !== ''
+                        ? trim((string) $row['reference_url'])
+                        : null;
+
+                    $procurement->items()->create([
+                        'action_type' => $actionType,
+                        'source_item_id' => $rowSourceId,
+                        'category' => $row['category'],
+                        'asset_type' => $row['asset_type'],
+                        'item_name' => trim($row['item_name']),
+                        'brand_model' => $row['brand_model'] ?? null,
+                        'reference_url' => $referenceUrl,
+                        'reference_image_path' => $referenceImagePath,
+                        'quantity' => (int) $row['quantity'],
+                        'unit_estimate' => (float) ($row['unit_estimate'] ?? 0),
+                        'target_location_id' => $row['target_location_id'] ?? $validated['campus_location_id'] ?? null,
+                        'status' => 'planned',
+                        'notes' => $row['notes'] ?? null,
+                    ]);
+                }
+
+                $this->escalationService->seedStarterDocuments($procurement, Auth::id());
+
+                AuditLog::create([
+                    'user_id' => Auth::id(),
+                    'action' => 'procurement.created',
+                    'model_type' => InventoryProcurement::class,
+                    'model_id' => $procurement->id,
+                    'new_values' => [
+                        'procurement_code' => $procurement->procurement_code,
+                        'title' => $procurement->title,
+                        'type' => $procurement->type,
+                        'items_count' => count($rawItems),
+                    ],
+                    'ip_address' => $request->ip(),
+                    'user_agent' => $request->userAgent(),
+                    'created_at' => now(),
+                ]);
+
+                return $procurement;
+            });
+        } catch (\Throwable $e) {
+            foreach ($storedImagePaths as $path) {
+                Storage::disk('public')->delete($path);
             }
-
-            $this->escalationService->seedStarterDocuments($procurement, Auth::id());
-
-            AuditLog::create([
-                'user_id' => Auth::id(),
-                'action' => 'procurement.created',
-                'model_type' => InventoryProcurement::class,
-                'model_id' => $procurement->id,
-                'new_values' => [
-                    'procurement_code' => $procurement->procurement_code,
-                    'title' => $procurement->title,
-                    'type' => $procurement->type,
-                    'items_count' => count($rawItems),
-                ],
-                'ip_address' => $request->ip(),
-                'user_agent' => $request->userAgent(),
-                'created_at' => now(),
-            ]);
-
-            return $procurement;
-        });
+            throw $e;
+        }
 
         $itemCount = count($rawItems);
 
@@ -280,6 +313,8 @@ class ProcurementController extends Controller
             'category' => ['required', 'string', 'max:100'],
             'asset_type' => ['required', Rule::enum(InventoryAssetType::class)],
             'brand_model' => ['nullable', 'string', 'max:255'],
+            'reference_url' => ['nullable', 'url:http,https', 'max:500'],
+            'reference_image' => ['nullable', 'file', 'mimes:jpg,jpeg,png,webp,heic,heif', 'max:10240'],
             'quantity' => ['required', 'integer', 'min:1', 'max:500'],
             'unit_estimate' => ['nullable', 'numeric', 'min:0'],
             'target_location_id' => ['nullable', 'exists:campus_locations,id'],
@@ -287,32 +322,108 @@ class ProcurementController extends Controller
             'notes' => ['nullable', 'string', 'max:1000'],
         ]);
 
-        DB::transaction(function () use ($procurement, $validated): void {
-            if (! empty($validated['source_item_id'])) {
-                $sourceId = (int) $validated['source_item_id'];
-                InventoryItem::whereKey($sourceId)->lockForUpdate()->first();
-                $this->escalationService->assertSourceItemsUnlocked([$sourceId], $procurement->id);
+        $uploadedPath = null;
+        try {
+            DB::transaction(function () use ($procurement, $validated, $request, &$uploadedPath): void {
+                if (! empty($validated['source_item_id'])) {
+                    $sourceId = (int) $validated['source_item_id'];
+                    InventoryItem::whereKey($sourceId)->lockForUpdate()->first();
+                    $this->escalationService->assertSourceItemsUnlocked([$sourceId], $procurement->id);
+                }
+
+                if ($request->hasFile('reference_image')) {
+                    $uploadedPath = $request->file('reference_image')->store('procurements/references', 'public');
+                }
+
+                $referenceUrl = isset($validated['reference_url']) && trim((string) $validated['reference_url']) !== ''
+                    ? trim((string) $validated['reference_url'])
+                    : null;
+
+                $item = $procurement->items()->create([
+                    'action_type' => ! empty($validated['source_item_id']) ? 'full_replacement' : 'new_unit',
+                    'source_item_id' => $validated['source_item_id'] ?? null,
+                    'category' => $validated['category'],
+                    'asset_type' => $validated['asset_type'],
+                    'item_name' => trim($validated['item_name']),
+                    'brand_model' => $validated['brand_model'] ?? null,
+                    'reference_url' => $referenceUrl,
+                    'reference_image_path' => $uploadedPath,
+                    'quantity' => (int) $validated['quantity'],
+                    'unit_estimate' => (float) ($validated['unit_estimate'] ?? 0),
+                    'target_location_id' => $validated['target_location_id'] ?? $procurement->campus_location_id,
+                    'status' => 'planned',
+                    'notes' => $validated['notes'] ?? null,
+                ]);
+
+                $this->escalationService->appendItemToDraftDocuments($procurement, $item, Auth::id());
+            });
+        } catch (\Throwable $e) {
+            if ($uploadedPath !== null) {
+                Storage::disk('public')->delete($uploadedPath);
             }
-
-            $item = $procurement->items()->create([
-                'action_type' => ! empty($validated['source_item_id']) ? 'full_replacement' : 'new_unit',
-                'source_item_id' => $validated['source_item_id'] ?? null,
-                'category' => $validated['category'],
-                'asset_type' => $validated['asset_type'],
-                'item_name' => trim($validated['item_name']),
-                'brand_model' => $validated['brand_model'] ?? null,
-                'quantity' => (int) $validated['quantity'],
-                'unit_estimate' => (float) ($validated['unit_estimate'] ?? 0),
-                'target_location_id' => $validated['target_location_id'] ?? $procurement->campus_location_id,
-                'status' => 'planned',
-                'notes' => $validated['notes'] ?? null,
-            ]);
-
-            $this->escalationService->appendItemToDraftDocuments($procurement, $item, Auth::id());
-        });
+            throw $e;
+        }
 
         return redirect()->route('inventory.procurements.show', $procurement)
             ->with('success', 'Item pengadaan berhasil ditambahkan.');
+    }
+
+    public function updateItemReference(
+        Request $request,
+        InventoryProcurement $procurement,
+        InventoryProcurementItem $item
+    ): RedirectResponse {
+        if ((int) $item->procurement_id !== (int) $procurement->id) {
+            abort(404);
+        }
+
+        if ($procurement->statusEnum()?->isTerminal()) {
+            return redirect()->route('inventory.procurements.show', $procurement)
+                ->with('error', 'Referensi item tidak dapat diubah karena pengadaan sudah selesai atau dibatalkan.');
+        }
+
+        $validated = $request->validate([
+            'reference_url' => ['nullable', 'url:http,https', 'max:500'],
+            'reference_image' => ['nullable', 'file', 'mimes:jpg,jpeg,png,webp,heic,heif', 'max:10240'],
+            'remove_reference_image' => ['nullable', 'boolean'],
+        ]);
+
+        $newImagePath = null;
+        $oldImagePath = $item->reference_image_path;
+
+        try {
+            DB::transaction(function () use ($request, $validated, $item, &$newImagePath): void {
+                $referenceUrl = isset($validated['reference_url']) && trim((string) $validated['reference_url']) !== ''
+                    ? trim((string) $validated['reference_url'])
+                    : null;
+
+                $finalImagePath = $item->reference_image_path;
+                if ($request->boolean('remove_reference_image')) {
+                    $finalImagePath = null;
+                }
+                if ($request->hasFile('reference_image')) {
+                    $newImagePath = $request->file('reference_image')->store('procurements/references', 'public');
+                    $finalImagePath = $newImagePath;
+                }
+
+                $item->update([
+                    'reference_url' => $referenceUrl,
+                    'reference_image_path' => $finalImagePath,
+                ]);
+            });
+        } catch (\Throwable $e) {
+            if ($newImagePath !== null) {
+                Storage::disk('public')->delete($newImagePath);
+            }
+            throw $e;
+        }
+
+        if ($oldImagePath && ($newImagePath !== null || $request->boolean('remove_reference_image'))) {
+            Storage::disk('public')->delete($oldImagePath);
+        }
+
+        return redirect()->route('inventory.procurements.show', $procurement)
+            ->with('success', "Referensi untuk item '{$item->item_name}' berhasil diperbarui.");
     }
 
     public function submitSpec(InventoryProcurement $procurement): RedirectResponse
@@ -608,7 +719,7 @@ class ProcurementController extends Controller
             abort(404);
         }
 
-        $procurement->load(['campusLocation', 'pic', 'approver', 'sourceTicket', 'sourceBulkBatch']);
+        $procurement->load(['campusLocation', 'pic', 'approver', 'sourceTicket', 'sourceBulkBatch', 'items']);
 
         return view('pages.inventory.procurements.print-document', compact('procurement', 'document'));
     }

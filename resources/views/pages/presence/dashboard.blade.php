@@ -152,13 +152,15 @@
                     </div>
                     <span class="text-[10px] font-medium truncate w-full text-center">Tiket Saya</span>
                 </a>
-                <a href="{{ route('ticket.luna') }}"
-                    class="flex flex-col items-center gap-2 p-3 bg-white dark:bg-gray-900 rounded-2xl border border-gray-200 dark:border-gray-800 card-hover w-20 shrink-0">
-                    <div class="w-11 h-11 rounded-xl bg-teal-500 flex items-center justify-center shrink-0">
-                        <iconify-icon icon="lucide:bot" class="text-xl text-white shrink-0" aria-hidden="true"></iconify-icon>
-                    </div>
-                    <span class="text-[10px] font-medium truncate w-full text-center">Luna AI</span>
-                </a>
+                @if (config('services.puti_hotline.wa_url'))
+                    <a href="{{ config('services.puti_hotline.wa_url') }}" target="_blank" rel="noopener noreferrer"
+                        class="flex flex-col items-center gap-2 p-3 bg-white dark:bg-gray-900 rounded-2xl border border-gray-200 dark:border-gray-800 card-hover w-20 shrink-0">
+                        <div class="w-11 h-11 rounded-xl bg-teal-500 flex items-center justify-center shrink-0">
+                            <iconify-icon icon="lucide:message-circle" class="text-xl text-white shrink-0" aria-hidden="true"></iconify-icon>
+                        </div>
+                        <span class="text-[10px] font-medium truncate w-full text-center">Hotline WA</span>
+                    </a>
+                @endif
             </div>
         </div>
 

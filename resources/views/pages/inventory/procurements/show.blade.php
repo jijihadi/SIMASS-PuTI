@@ -152,8 +152,41 @@
                         @foreach ($procurement->items as $item)
                             <tr>
                                 <td class="px-5 py-3.5">
-                                    <p class="font-bold text-gray-900 dark:text-white">{{ $item->item_name }}</p>
-                                    <p class="text-[11px] text-gray-500">{{ $item->category }} • {{ $item->brand_model ?: '-' }}</p>
+                                    <div class="flex items-start gap-3">
+                                        @if ($item->reference_image_url)
+                                            <a href="{{ $item->reference_image_url }}" target="_blank" rel="noopener noreferrer"
+                                                title="Lihat foto referensi {{ $item->item_name }}"
+                                                class="shrink-0">
+                                                <img src="{{ $item->reference_image_url }}" alt="Referensi {{ $item->item_name }}"
+                                                    class="w-11 h-11 rounded-xl object-cover border border-gray-200 dark:border-gray-700 hover:opacity-90 transition">
+                                            </a>
+                                        @endif
+                                        <div class="min-w-0">
+                                            <p class="font-bold text-gray-900 dark:text-white">{{ $item->item_name }}</p>
+                                            <p class="text-[11px] text-gray-500">{{ $item->category }} • {{ $item->brand_model ?: '-' }}</p>
+                                            <div class="flex flex-wrap items-center gap-2 mt-1">
+                                                @if ($item->safe_reference_url)
+                                                    <a href="{{ $item->safe_reference_url }}" target="_blank" rel="noopener noreferrer"
+                                                        class="inline-flex items-center gap-1 text-[11px] font-semibold text-blue-600 dark:text-blue-400 hover:underline">
+                                                        <iconify-icon icon="lucide:external-link" class="text-xs" aria-hidden="true"></iconify-icon>
+                                                        <span>Link Referensi</span>
+                                                    </a>
+                                                @endif
+                                                @if (! $isTerminal && $canManage)
+                                                    <button type="button"
+                                                        data-ref-action="{{ route('inventory.procurements.items.reference', [$procurement, $item]) }}"
+                                                        data-ref-name="{{ $item->item_name }}"
+                                                        data-ref-url="{{ $item->reference_url ?? '' }}"
+                                                        data-ref-image="{{ $item->reference_image_url ?? '' }}"
+                                                        onclick="openEditItemRefModal(this)"
+                                                        class="inline-flex items-center gap-1 text-[11px] font-semibold text-gray-500 hover:text-telkom-600 dark:text-gray-400 dark:hover:text-telkom-400">
+                                                        <iconify-icon icon="lucide:image-plus" class="text-xs" aria-hidden="true"></iconify-icon>
+                                                        <span>{{ $item->safe_reference_url || $item->reference_image_url ? 'Ubah Referensi' : 'Tambah Referensi' }}</span>
+                                                    </button>
+                                                @endif
+                                            </div>
+                                        </div>
+                                    </div>
                                 </td>
                                 <td class="px-5 py-3.5">
                                     <span class="font-semibold text-gray-700 dark:text-gray-300">{{ $item->action_type_label }}</span>
@@ -204,7 +237,7 @@
                         <div class="min-w-0">
                             <p class="text-[11px] font-bold uppercase text-telkom-600">{{ $doc->doc_type_label }} • v{{ $doc->version }}</p>
                             <p class="font-bold text-xs text-gray-900 dark:text-white truncate mt-0.5">{{ $doc->title }}</p>
-                            <p class="text-[11px] text-gray-500 mt-0.5">{{ $doc->created_at?->format('d M Y H:i') }}</p>
+                            <p class="text-[11px] text-gray-500 mt-0.5">{{ $doc->created_at?->translatedFormat('j F Y, H:i') }}</p>
                         </div>
                         <x-button :href="route('inventory.procurements.documents.print', [$procurement, $doc])" target="_blank" variant="table" size="table" icon="printer">
                             Cetak
@@ -265,7 +298,15 @@
                                 <td class="px-3 py-2"><input type="text" x-model="row.spesifikasi" class="w-full px-2.5 py-1.5 rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-950"></td>
                                 <td class="px-3 py-2"><input type="number" min="1" x-model.number="row.qty" class="w-full px-2 py-1.5 rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-950"></td>
                                 <td class="px-3 py-2"><input type="text" x-model="row.satuan" class="w-full px-2 py-1.5 rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-950"></td>
-                                <td class="px-3 py-2"><input type="number" min="0" step="100" x-model.number="row.harga_satuan_modal" class="w-full px-2.5 py-1.5 rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-950"></td>
+                                <td class="px-3 py-2">
+                                    <div class="relative">
+                                        <span class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-2.5 text-gray-400 font-semibold">Rp</span>
+                                        <input type="text" inputmode="numeric" autocomplete="off"
+                                            :value="formatDigits(row.harga_satuan_modal)"
+                                            @input="row.harga_satuan_modal = parseDigits($event.target.value); $event.target.value = formatDigits(row.harga_satuan_modal)"
+                                            class="w-full pl-8 pr-2.5 py-1.5 rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-950 font-mono">
+                                    </div>
+                                </td>
                                 <td class="px-3 py-2"><input type="number" min="0" max="500" step="0.5" x-model.number="row.markup_pct" class="w-full px-2 py-1.5 rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-950"></td>
                                 <td class="px-3 py-2 text-right font-mono font-bold text-gray-900 dark:text-white" x-text="formatRp(calcSubtotal(row))"></td>
                                 @if (! $isTerminal && $canManage)
@@ -385,7 +426,7 @@
                                     <span class="px-2.5 py-1 rounded-full text-[11px] font-semibold border {{ $invite->status_badge_class }}">
                                         {{ $invite->status_label }}
                                     </span>
-                                    <p class="text-[11px] text-gray-500 mt-1">Exp: {{ $invite->expires_at?->format('d M Y H:i') ?? '-' }}</p>
+                                    <p class="text-[11px] text-gray-500 mt-1">Exp: {{ $invite->expires_at?->translatedFormat('j F Y, H:i') ?? '-' }}</p>
                                 </td>
                                 <td class="px-5 py-3.5 text-right font-mono font-bold">
                                     {{ $invite->quoted_total !== null ? 'Rp '.number_format((float) $invite->quoted_total, 0, ',', '.') : '-' }}
@@ -498,7 +539,7 @@
 
 @if (! $isTerminal && $canManage)
 <x-modal id="addProcItemModal" size="md" title="Tambah Item Pengadaan">
-    <form method="POST" action="{{ route('inventory.procurements.items.store', $procurement) }}" class="space-y-4 text-xs">
+    <form method="POST" action="{{ route('inventory.procurements.items.store', $procurement) }}" enctype="multipart/form-data" class="space-y-4 text-xs">
         @csrf
         <div>
             <label for="add_item_name" class="block font-semibold mb-1">Nama Perangkat / Lisensi <span class="text-red-500">*</span></label>
@@ -524,9 +565,15 @@
                 <label for="add_qty" class="block font-semibold mb-1">Qty</label>
                 <input id="add_qty" type="number" min="1" max="500" name="quantity" value="1" required class="w-full h-10 px-3 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-950">
             </div>
-            <div>
+            <div x-data="{ rawEstimate: 0 }">
                 <label for="add_est" class="block font-semibold mb-1">Estimasi Satuan (Rp)</label>
-                <input id="add_est" type="number" min="0" name="unit_estimate" value="0" class="w-full h-10 px-3 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-950">
+                <input type="hidden" name="unit_estimate" :value="rawEstimate">
+                <div class="relative">
+                    <span class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3 text-gray-500 font-semibold">Rp</span>
+                    <input id="add_est" type="text" inputmode="numeric" autocomplete="off" value="0"
+                        @input="const c = $event.target.value.replace(/[^0-9]/g, ''); rawEstimate = c === '' ? 0 : Number(c); $event.target.value = rawEstimate.toLocaleString('id-ID')"
+                        class="w-full h-10 pl-9 pr-3 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-950 font-mono">
+                </div>
             </div>
         </div>
         <div>
@@ -538,9 +585,54 @@
                 @endforeach
             </select>
         </div>
+        <div>
+            <label for="add_reference_url" class="block font-semibold mb-1">Link Referensi Produk (Opsional)</label>
+            <input id="add_reference_url" type="url" name="reference_url" placeholder="https://e-katalog.lkpp.go.id/... atau link datasheet"
+                class="w-full h-10 px-3 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-950">
+        </div>
+        <div>
+            <label for="add_reference_image" class="block font-semibold mb-1">Foto / Gambar Referensi (Opsional, maks. 10 MB)</label>
+            <input id="add_reference_image" type="file" name="reference_image" accept=".jpg,.jpeg,.png,.webp,.heic,.heif"
+                class="block w-full text-xs text-gray-600 dark:text-gray-300 file:mr-2.5 file:py-2 file:px-3 file:rounded-xl file:border file:border-gray-200 dark:file:border-gray-700 file:bg-white dark:file:bg-gray-900 file:font-semibold">
+        </div>
         <div class="pt-2 flex justify-end gap-2">
             <x-button type="button" variant="secondary" size="sm" onclick="closeModal('addProcItemModal')">Batal</x-button>
             <x-button type="submit" variant="primary" size="sm" icon="plus">Simpan Item</x-button>
+        </div>
+    </form>
+</x-modal>
+
+<x-modal id="editProcItemRefModal" size="md" title="Referensi Produk untuk Vendor">
+    <form id="editProcItemRefForm" method="POST" action="" enctype="multipart/form-data" class="space-y-4 text-xs">
+        @csrf
+        @method('PATCH')
+        <p class="text-xs text-gray-500">
+            Item: <strong id="editProcItemRefName" class="text-gray-900 dark:text-white">-</strong>
+        </p>
+        <div>
+            <label for="edit_reference_url" class="block font-semibold mb-1">Link Referensi Produk (Opsional)</label>
+            <input id="edit_reference_url" type="url" name="reference_url" placeholder="https://..."
+                class="w-full h-10 px-3 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-950">
+        </div>
+        <div id="editProcItemCurrentImageWrap" class="hidden space-y-2 p-3 rounded-2xl bg-gray-50 dark:bg-gray-950 border border-gray-200 dark:border-gray-800">
+            <p class="font-semibold text-gray-700 dark:text-gray-300">Foto Referensi Saat Ini</p>
+            <img id="editProcItemCurrentImage" src="" alt="Foto referensi saat ini"
+                class="max-h-36 rounded-xl object-contain border border-gray-200 dark:border-gray-700">
+            <div class="flex items-center gap-2">
+                <input id="remove_reference_image" type="checkbox" name="remove_reference_image" value="1"
+                    class="rounded border-gray-300 text-rose-600 focus:ring-rose-500">
+                <label for="remove_reference_image" class="cursor-pointer font-semibold text-rose-600">Hapus foto referensi ini</label>
+            </div>
+        </div>
+        <div>
+            <label for="edit_reference_image" class="block font-semibold mb-1">Unggah / Ganti Foto Referensi (Opsional, maks. 10 MB)</label>
+            <input id="edit_reference_image" type="file" name="reference_image" accept=".jpg,.jpeg,.png,.webp,.heic,.heif"
+                class="block w-full text-xs text-gray-600 dark:text-gray-300 file:mr-2.5 file:py-2 file:px-3 file:rounded-xl file:border file:border-gray-200 dark:file:border-gray-700 file:bg-white dark:file:bg-gray-900 file:font-semibold">
+            <p class="text-[11px] text-gray-400 mt-1">Setelah mengubah referensi, klik <strong>Bekukan Snapshot Publik</strong> di tab RAB jika ingin memperbarui tautan RFQ baru.</p>
+        </div>
+        <div class="pt-2 flex justify-end gap-2">
+            <x-button type="button" variant="secondary" size="sm" onclick="closeModal('editProcItemRefModal')">Batal</x-button>
+            <x-button type="submit" variant="primary" size="sm" icon="save">Simpan Referensi</x-button>
         </div>
     </form>
 </x-modal>
@@ -548,6 +640,32 @@
 
 @push('scripts')
 <script>
+function openEditItemRefModal(btn) {
+    const form = document.getElementById('editProcItemRefForm');
+    const nameEl = document.getElementById('editProcItemRefName');
+    const urlInput = document.getElementById('edit_reference_url');
+    const fileInput = document.getElementById('edit_reference_image');
+    const removeCb = document.getElementById('remove_reference_image');
+    const imgWrap = document.getElementById('editProcItemCurrentImageWrap');
+    const imgEl = document.getElementById('editProcItemCurrentImage');
+
+    if (form) form.action = btn.dataset.refAction || '';
+    if (nameEl) nameEl.textContent = btn.dataset.refName || '-';
+    if (urlInput) urlInput.value = btn.dataset.refUrl || '';
+    if (fileInput) fileInput.value = '';
+    if (removeCb) removeCb.checked = false;
+
+    const currentImg = btn.dataset.refImage || '';
+    if (currentImg && imgWrap && imgEl) {
+        imgEl.src = currentImg;
+        imgWrap.classList.remove('hidden');
+    } else if (imgWrap) {
+        imgWrap.classList.add('hidden');
+    }
+
+    openModal('editProcItemRefModal');
+}
+
 function rabEditor(schema, initialRows, summaryRules) {
     return {
         schema: schema || { columns: [] },
@@ -575,6 +693,15 @@ function rabEditor(schema, initialRows, summaryRules) {
         },
         formatRp(n) {
             return 'Rp ' + Number(n || 0).toLocaleString('id-ID');
+        },
+        formatDigits(val) {
+            const n = Number(val);
+            if (Number.isNaN(n)) return '0';
+            return Math.round(n).toLocaleString('id-ID');
+        },
+        parseDigits(val) {
+            const cleaned = String(val ?? '').replace(/[^0-9]/g, '');
+            return cleaned === '' ? 0 : Number(cleaned);
         },
         prepareSubmit() {
             this.rows = this.rows.map((r) => ({

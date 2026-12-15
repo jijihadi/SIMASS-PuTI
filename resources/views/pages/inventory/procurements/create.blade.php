@@ -12,6 +12,7 @@
             'category' => $defaultCategory,
             'asset_type' => 'physical',
             'brand_model' => '',
+            'reference_url' => '',
             'quantity' => 1,
             'unit_estimate' => 0,
             'target_location_id' => '',
@@ -57,8 +58,8 @@
         </div>
     @endif
 
-    <form method="POST" action="{{ route('inventory.procurements.store') }}" class="space-y-6 text-xs"
-        x-data="createProcurementPage(@js($initialType), @js(array_values($initialItems)), @js($defaultCategory))">
+    <form method="POST" action="{{ route('inventory.procurements.store') }}" enctype="multipart/form-data" class="space-y-6 text-xs"
+        x-data="createProcurementPage(@js($initialType), @js(array_values($initialItems)), @js($defaultCategory), @js(old('budget_ceiling')))">
         @csrf
 
         <!-- Section 1: Informasi Proyek -->
@@ -113,9 +114,15 @@
 
                 <div>
                     <label for="proc_ceiling" class="block font-semibold text-gray-700 dark:text-gray-300 mb-1">Pagu Anggaran Internal (HPS Opsional)</label>
-                    <input id="proc_ceiling" type="number" step="1" min="0" name="budget_ceiling" value="{{ old('budget_ceiling') }}"
-                        placeholder="Contoh: 50000000"
-                        class="w-full h-10 px-3 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-950">
+                    <input type="hidden" name="budget_ceiling" :value="budgetCeiling === null ? '' : budgetCeiling">
+                    <div class="relative">
+                        <span class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3 text-gray-500 font-semibold">Rp</span>
+                        <input id="proc_ceiling" type="text" inputmode="numeric" autocomplete="off"
+                            :value="formatDigits(budgetCeiling, true)"
+                            @input="budgetCeiling = parseNullableDigits($event.target.value); $event.target.value = formatDigits(budgetCeiling, true)"
+                            placeholder="50.000.000"
+                            class="w-full h-10 pl-9 pr-3 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-950 font-mono">
+                    </div>
                 </div>
 
                 <div class="sm:col-span-2">
@@ -198,8 +205,15 @@
 
                             <div>
                                 <label :for="'proc_est_' + idx" class="block font-semibold text-gray-700 dark:text-gray-300 mb-1">Est. Satuan (Rp)</label>
-                                <input :id="'proc_est_' + idx" type="number" min="0" step="100" :name="`items[${idx}][unit_estimate]`" x-model.number="row.unit_estimate"
-                                    class="w-full h-10 px-3 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900">
+                                <input type="hidden" :name="`items[${idx}][unit_estimate]`" :value="row.unit_estimate">
+                                <div class="relative">
+                                    <span class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3 text-gray-500 font-semibold">Rp</span>
+                                    <input :id="'proc_est_' + idx" type="text" inputmode="numeric" autocomplete="off"
+                                        :value="formatDigits(row.unit_estimate)"
+                                        @input="row.unit_estimate = parseDigits($event.target.value); $event.target.value = formatDigits(row.unit_estimate)"
+                                        placeholder="0"
+                                        class="w-full h-10 pl-9 pr-3 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 font-mono">
+                                </div>
                             </div>
 
                             <div class="lg:col-span-2">
@@ -230,6 +244,31 @@
                                     @endforeach
                                 </select>
                             </div>
+
+                            <div class="lg:col-span-3">
+                                <label :for="'proc_ref_url_' + idx" class="block font-semibold text-gray-700 dark:text-gray-300 mb-1">
+                                    Link Referensi Produk untuk Vendor (Opsional)
+                                </label>
+                                <input :id="'proc_ref_url_' + idx" type="url" :name="`items[${idx}][reference_url]`" x-model="row.reference_url"
+                                    placeholder="https://e-katalog.lkpp.go.id/... atau link datasheet / produk"
+                                    class="w-full h-10 px-3 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900">
+                            </div>
+
+                            <div class="lg:col-span-3">
+                                <label :for="'proc_ref_img_' + idx" class="block font-semibold text-gray-700 dark:text-gray-300 mb-1">
+                                    Foto / Gambar Referensi untuk Vendor (Opsional, maks. 10 MB)
+                                </label>
+                                <div class="flex items-center gap-3">
+                                    <input :id="'proc_ref_img_' + idx" type="file" :name="`items[${idx}][reference_image]`"
+                                        accept=".jpg,.jpeg,.png,.webp,.heic,.heif"
+                                        @change="onImageSelected(idx, $event)"
+                                        class="block w-full text-xs text-gray-600 dark:text-gray-300 file:mr-2.5 file:py-2 file:px-3 file:rounded-xl file:border file:border-gray-200 dark:file:border-gray-700 file:bg-white dark:file:bg-gray-900 file:text-xs file:font-semibold file:text-gray-700 dark:file:text-gray-200 hover:file:bg-gray-50">
+                                    <template x-if="row._previewUrl">
+                                        <img :src="row._previewUrl" alt="Pratinjau referensi"
+                                            class="w-10 h-10 rounded-xl object-cover border border-gray-200 dark:border-gray-700 shrink-0">
+                                    </template>
+                                </div>
+                            </div>
                         </div>
                     </div>
                 </template>
@@ -257,19 +296,52 @@
 
 @push('scripts')
 <script>
-function createProcurementPage(initialType, initialItems, defaultCategory) {
+function createProcurementPage(initialType, initialItems, defaultCategory, initialBudgetCeiling) {
+    const parseDigits = (val) => {
+        const cleaned = String(val ?? '').replace(/[^0-9]/g, '');
+        return cleaned === '' ? 0 : Number(cleaned);
+    };
+    const parseNullableDigits = (val) => {
+        const cleaned = String(val ?? '').replace(/[^0-9]/g, '');
+        return cleaned === '' ? null : Number(cleaned);
+    };
+    const formatDigits = (val, allowEmpty = false) => {
+        if (val === null || val === undefined || val === '') {
+            return allowEmpty ? '' : '0';
+        }
+        const n = Number(val);
+        if (Number.isNaN(n)) return allowEmpty ? '' : '0';
+        return Math.round(n).toLocaleString('id-ID');
+    };
+
     return {
         pType: initialType || '{{ \App\Enums\ProcurementType::NewProcurement->value }}',
-        items: Array.isArray(initialItems) && initialItems.length > 0 ? initialItems : [
-            { item_name: '', category: defaultCategory, asset_type: 'physical', brand_model: '', quantity: 1, unit_estimate: 0, target_location_id: '', source_item_id: '' }
-        ],
+        budgetCeiling: parseNullableDigits(initialBudgetCeiling),
+        items: (Array.isArray(initialItems) && initialItems.length > 0 ? initialItems : [
+            { item_name: '', category: defaultCategory, asset_type: 'physical', brand_model: '', reference_url: '', quantity: 1, unit_estimate: 0, target_location_id: '', source_item_id: '' }
+        ]).map((r) => ({ reference_url: '', _previewUrl: null, ...r, unit_estimate: parseDigits(r.unit_estimate) })),
+        parseDigits,
+        parseNullableDigits,
+        formatDigits,
         addRow() {
-            this.items.push({ item_name: '', category: defaultCategory, asset_type: 'physical', brand_model: '', quantity: 1, unit_estimate: 0, target_location_id: '', source_item_id: '' });
+            this.items.push({ item_name: '', category: defaultCategory, asset_type: 'physical', brand_model: '', reference_url: '', _previewUrl: null, quantity: 1, unit_estimate: 0, target_location_id: '', source_item_id: '' });
         },
         duplicateRow(idx) {
             const src = this.items[idx];
             if (!src) return;
-            this.items.splice(idx + 1, 0, { ...src, source_item_id: '' });
+            this.items.splice(idx + 1, 0, { ...src, source_item_id: '', _previewUrl: null });
+        },
+        onImageSelected(idx, event) {
+            const file = event.target?.files?.[0];
+            const row = this.items[idx];
+            if (!row) return;
+            if (row._previewUrl) {
+                URL.revokeObjectURL(row._previewUrl);
+                row._previewUrl = null;
+            }
+            if (file && file.type && file.type.startsWith('image/')) {
+                row._previewUrl = URL.createObjectURL(file);
+            }
         },
         removeRow(idx) {
             if (this.items.length > 1) {

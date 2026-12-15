@@ -16,20 +16,30 @@ use App\Models\User;
 use App\Services\InventorySyncService;
 use App\Services\LunaAiService;
 use App\Services\TicketAssignmentService;
+use App\Services\TicketWorkflowService;
+use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 class LunaTicketApiController extends Controller
 {
     public function __construct(
         public LunaAiService $lunaAi,
         public TicketAssignmentService $assignmentService,
-        public InventorySyncService $inventorySync
+        public InventorySyncService $inventorySync,
+        public ?TicketWorkflowService $ticketWorkflow = null,
     ) {}
+
+    private function ticketWorkflow(): TicketWorkflowService
+    {
+        return $this->ticketWorkflow ??= app(TicketWorkflowService::class);
+    }
 
     /**
      * Service & Inventory Catalog for Luna AI Context
@@ -69,7 +79,7 @@ class LunaTicketApiController extends Controller
             return $this->validationErrorResponse($validator->errors()->first(), $validator->errors()->toArray());
         }
 
-        $query = Ticket::with(['user', 'assignee', 'inventoryItem', 'inventoryItems']);
+        $query = Ticket::with(['user', 'assignee', 'collaborators', 'inventoryItem', 'inventoryItems', 'messages.user']);
 
         // `phone`/X-Wa-Number adalah nomor bot, jadi bukan penyaring tiket.
         $reporterPhone = VerifyLunaApiKey::normalizeWaPhone($request->query('reporter_phone'));
@@ -696,6 +706,280 @@ class LunaTicketApiController extends Controller
             'message' => "Tiket {$ticket->ticket_number} berhasil dibatalkan.",
             'data' => new TicketResource($ticket),
         ]);
+    }
+
+    /**
+     * List active tickets assigned to (or claimable by) an authenticated technician from WhatsApp Hotline.
+     */
+    public function technicianTickets(Request $request): JsonResponse
+    {
+        $technician = $this->resolveTechnicianActor($request);
+
+        $query = Ticket::with(['user', 'assignee', 'collaborators', 'inventoryItem', 'inventoryItems'])
+            ->whereNotIn('status', [TicketStatus::Finished->value, TicketStatus::Canceled->value])
+            ->orderByUrgency();
+
+        $includeUnassigned = filter_var($request->query('include_unassigned', false), FILTER_VALIDATE_BOOLEAN);
+        if ($includeUnassigned) {
+            $query->where(static function ($q) use ($technician): void {
+                $q->assignedToMember((int) $technician->id)->orWhereNull('assigned_to');
+            });
+        } else {
+            $query->assignedToMember((int) $technician->id);
+        }
+
+        $tickets = $query->take(25)->get();
+
+        return response()->json([
+            'success' => true,
+            'technician' => [
+                'id' => $technician->id,
+                'name' => $technician->name,
+            ],
+            'data' => TicketResource::collection($tickets),
+        ]);
+    }
+
+    /**
+     * Post a technician chat reply or internal note on a ticket via WhatsApp Hotline.
+     */
+    public function technicianReply(Request $request, string $ticketNumber): JsonResponse
+    {
+        $technician = $this->resolveTechnicianActor($request);
+        $ticket = $this->findTicketByNumberOrFailJson($ticketNumber);
+
+        if ($ticket->isFinalStatus()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Tiket ini sudah selesai atau dibatalkan dan tidak dapat menerima balasan baru.',
+                'luna_reply' => "Tiket **{$ticket->ticket_number}** sudah berstatus **{$ticket->user_status_label}** dan tidak dapat dibalas lagi.",
+            ], 422);
+        }
+
+        $validator = Validator::make($request->all(), [
+            'message' => ['required', 'string', 'min:1', 'max:4000'],
+            'is_internal' => ['nullable', 'boolean'],
+        ], [
+            'message.required' => 'Pesan balasan teknisi tidak boleh kosong.',
+            'message.max' => 'Pesan balasan maksimal 4000 karakter.',
+        ]);
+
+        if ($validator->fails()) {
+            return $this->validationErrorResponse($validator->errors()->first(), $validator->errors()->toArray());
+        }
+
+        $validated = $validator->validated();
+        $trimmedMessage = trim($validated['message']);
+        $isInternal = filter_var($validated['is_internal'] ?? false, FILTER_VALIDATE_BOOLEAN);
+
+        if ($this->containsSensitiveCredentials($trimmedMessage)) {
+            return $this->validationErrorResponse(
+                'Pesan ditolak oleh Privacy Guardrail karena terdeteksi memuat kata sandi/PIN.',
+                ['message' => ['Terdeteksi informasi kredensial sensitif (password/PIN).']]
+            );
+        }
+
+        $recentDuplicate = TicketMessage::where('ticket_id', $ticket->id)
+            ->where('user_id', $technician->id)
+            ->where('sender_type', 'staff')
+            ->where('is_internal', $isInternal)
+            ->where('message', $trimmedMessage)
+            ->where('created_at', '>=', now()->subSeconds(30))
+            ->exists();
+
+        if (! $recentDuplicate) {
+            TicketMessage::create([
+                'ticket_id' => $ticket->id,
+                'user_id' => $technician->id,
+                'sender_type' => 'staff',
+                'message' => $trimmedMessage,
+                'is_internal' => $isInternal,
+            ]);
+        }
+
+        $ticket->load(['user', 'assignee', 'collaborators', 'inventoryItem', 'inventoryItems', 'messages.user']);
+
+        return response()->json([
+            'success' => true,
+            'duplicate' => $recentDuplicate,
+            'message' => $recentDuplicate
+                ? 'Balasan teknisi sudah tercatat sebelumnya (duplikat diabaikan).'
+                : 'Balasan teknisi via WhatsApp Hotline berhasil dikirim ke tiket.',
+            'luna_reply' => "Balasan Anda oleh **{$technician->name}** telah dikirim ke tiket **{$ticket->ticket_number}**.",
+            'data' => new TicketResource($ticket),
+        ]);
+    }
+
+    /**
+     * Convenience endpoint for a technician reporting completion ("selesai") via WhatsApp Hotline.
+     */
+    public function completeByTechnician(Request $request, string $ticketNumber): JsonResponse
+    {
+        $request->merge(['status' => TicketStatus::Finished->value]);
+
+        return $this->technicianStatus($request, $ticketNumber);
+    }
+
+    /**
+     * Update ticket status (in_progress, finished, failed, redirected) from a verified technician via WhatsApp Hotline.
+     */
+    public function technicianStatus(Request $request, string $ticketNumber): JsonResponse
+    {
+        $technician = $this->resolveTechnicianActor($request);
+        $ticket = $this->findTicketByNumberOrFailJson($ticketNumber);
+
+        $input = $request->all();
+        if (isset($input['status']) && is_string($input['status'])) {
+            $input['status'] = strtolower(trim($input['status']));
+        }
+        if (! isset($input['status_note']) && isset($input['note']) && is_string($input['note'])) {
+            $input['status_note'] = $input['note'];
+        }
+        $idempotencyKey = trim((string) ($request->header('Idempotency-Key') ?: ($input['external_id'] ?? '')));
+
+        $validator = Validator::make($input, [
+            'status' => ['required', Rule::in([
+                TicketStatus::InProgress->value,
+                TicketStatus::Finished->value,
+                TicketStatus::Failed->value,
+                TicketStatus::Redirected->value,
+            ])],
+            'status_note' => ['nullable', 'required_if:status,failed', 'string', 'min:5', 'max:1000'],
+            'central_ticket_ref' => ['nullable', 'string', 'max:100'],
+            'asset_outcomes' => ['nullable', 'array'],
+            'asset_outcomes.*.action' => ['required_with:asset_outcomes', 'in:repaired,replaced,needs_procurement,damaged'],
+            'asset_outcomes.*.replacement_inventory_item_id' => ['nullable', 'integer', 'exists:inventory_items,id'],
+            'asset_outcomes.*.replacement_asset_code' => ['nullable', 'string', 'max:50'],
+            'asset_outcomes.*.note' => ['nullable', 'string', 'max:500'],
+        ], [
+            'status.in' => 'Status teknisi melalui hotline hanya mendukung: in_progress, finished, failed, atau redirected.',
+            'status_note.required_if' => 'Catatan alasan wajib diisi (minimal 5 karakter) jika tiket gagal ditangani.',
+        ]);
+
+        if ($validator->fails()) {
+            return $this->validationErrorResponse($validator->errors()->first(), $validator->errors()->toArray());
+        }
+
+        $validated = $validator->validated();
+        $targetStatus = TicketStatus::from($validated['status']);
+
+        if ($idempotencyKey !== '' && Cache::has("luna-tech-status:{$ticket->id}:{$idempotencyKey}")) {
+            $ticket->load(['user', 'assignee', 'collaborators', 'inventoryItem', 'inventoryItems', 'messages.user']);
+
+            return response()->json([
+                'success' => true,
+                'duplicate' => true,
+                'message' => "Status tiket {$ticket->ticket_number} sudah diperbarui sebelumnya.",
+                'luna_reply' => "Tiket **{$ticket->ticket_number}** sudah berstatus **{$ticket->user_status_label}**.",
+                'data' => new TicketResource($ticket),
+            ]);
+        }
+
+        try {
+            $updated = $this->ticketWorkflow()->transitionStatus(
+                ticket: $ticket,
+                newEnum: $targetStatus,
+                actor: $technician,
+                payload: $validated,
+                allowDirectCompletionFromOpen: true,
+                channelSuffix: 'WhatsApp Hotline',
+                ipAddress: $request->ip(),
+                userAgent: $request->userAgent(),
+            );
+        } catch (ValidationException $e) {
+            $firstMessage = collect($e->errors())->flatten()->first() ?: $e->getMessage();
+
+            return $this->validationErrorResponse($firstMessage, $e->errors());
+        }
+
+        if ($idempotencyKey !== '') {
+            Cache::put("luna-tech-status:{$ticket->id}:{$idempotencyKey}", true, now()->addHours(24));
+        }
+
+        return response()->json([
+            'success' => true,
+            'message' => "Tiket {$updated->ticket_number} berhasil diperbarui menjadi {$updated->user_status_label} oleh {$technician->name}.",
+            'luna_reply' => "Terima kasih **{$technician->name}**, tiket **{$updated->ticket_number}** telah ditandai **{$updated->user_status_label}** melalui WhatsApp Hotline.",
+            'data' => new TicketResource($updated),
+        ]);
+    }
+
+    /**
+     * Resolve and strictly authorize an active PuTI ticketing technician from WhatsApp Hotline identifiers.
+     */
+    private function resolveTechnicianActor(Request $request): User
+    {
+        $rawPhone = $request->input('technician_phone') ?? $request->query('technician_phone') ?? $request->header('X-Technician-Phone');
+        $rawEmail = $request->input('technician_email') ?? $request->query('technician_email');
+        $rawId = $request->input('technician_id') ?? $request->query('technician_id');
+
+        if (empty($rawPhone) && empty($rawEmail) && empty($rawId)) {
+            throw new HttpResponseException($this->validationErrorResponse(
+                'Identitas teknisi wajib disertakan (technician_phone, technician_email, atau technician_id).',
+                ['technician_phone' => ['Identitas teknisi pengirim wajib diisi.']]
+            ));
+        }
+
+        $matched = null;
+
+        if (! empty($rawId) && is_numeric($rawId)) {
+            $candidate = User::with('roles')->find((int) $rawId);
+            if ($candidate && $candidate->is_active && $candidate->isTicketingStaff()) {
+                $matched = $candidate;
+            }
+        } elseif (! empty($rawEmail)) {
+            $email = strtolower(trim((string) $rawEmail));
+            $candidate = User::with('roles')->whereRaw('LOWER(email) = ?', [$email])->first();
+            if ($candidate && $candidate->is_active && $candidate->isTicketingStaff()) {
+                $matched = $candidate;
+            }
+        } elseif (! empty($rawPhone)) {
+            $normalized = VerifyLunaApiKey::normalizeWaPhone((string) $rawPhone);
+            if ($normalized !== '') {
+                $candidates = User::with('roles')
+                    ->where('is_active', true)
+                    ->whereNotNull('phone')
+                    ->get()
+                    ->filter(static fn (User $u): bool => $u->isTicketingStaff()
+                        && VerifyLunaApiKey::normalizeWaPhone($u->phone) === $normalized)
+                    ->values();
+
+                if ($candidates->count() > 1) {
+                    throw new HttpResponseException($this->validationErrorResponse(
+                        'Nomor WhatsApp cocok dengan lebih dari satu akun staf. Sertakan technician_email untuk verifikasi.',
+                        ['technician_phone' => ['Nomor telepon teknisi ambigu.']]
+                    ));
+                }
+
+                $matched = $candidates->first();
+            }
+        }
+
+        if (! $matched) {
+            throw new HttpResponseException(response()->json([
+                'success' => false,
+                'message' => 'Forbidden: Nomor atau akun pengirim tidak terdaftar sebagai teknisi PuTI aktif.',
+                'luna_reply' => 'Akses ditolak. Nomor WhatsApp Anda tidak terdaftar sebagai teknisi/staf PuTI aktif di sistem SIMASS.',
+            ], 403));
+        }
+
+        return $matched;
+    }
+
+    private function findTicketByNumberOrFailJson(string $ticketNumber): Ticket
+    {
+        $normalizedNumber = $this->normalizeTicketNumber($ticketNumber);
+        $ticket = Ticket::whereRaw('UPPER(ticket_number) = ?', [$normalizedNumber])->first();
+
+        if (! $ticket) {
+            throw new HttpResponseException(response()->json([
+                'success' => false,
+                'message' => "Tiket {$normalizedNumber} tidak ditemukan.",
+                'luna_reply' => "Maaf, nomor tiket **{$normalizedNumber}** tidak ditemukan di SIMASS.",
+            ], 404));
+        }
+
+        return $ticket;
     }
 
     /**

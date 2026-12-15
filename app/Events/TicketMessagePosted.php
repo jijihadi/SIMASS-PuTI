@@ -39,6 +39,10 @@ final class TicketMessagePosted implements ShouldBroadcast
             }
         }
 
+        if ($ticket?->source_channel === 'whatsapp_luna') {
+            $channels[] = new PrivateChannel(RealtimeChannel::LunaTickets->value);
+        }
+
         return $channels;
     }
 
@@ -59,6 +63,8 @@ final class TicketMessagePosted implements ShouldBroadcast
             'ticket_id' => $this->message->ticket_id,
             'ticket_number' => $ticket?->ticket_number,
             'ticket_url' => $ticket ? route('ticket.show', $ticket) : null,
+            'source_channel' => $ticket?->source_channel,
+            'reporter_phone' => $ticket?->reporter_phone,
             'sender_type' => $this->message->sender_type,
             'sender_name' => $this->message->user?->name ?? ($this->message->sender_type === 'ai_luna' ? 'Luna AI' : 'Sistem'),
             'message' => $this->message->message,

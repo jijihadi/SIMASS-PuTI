@@ -66,11 +66,16 @@ class PublicRfqController extends Controller
         $code = preg_replace('/[^A-Za-z0-9_-]/', '_', (string) ($publicPayload['procurement_code'] ?? 'RFQ'));
         $filename = "RFQ_{$code}_v".((int) ($publicPayload['snapshot_version'] ?? 1)).'.csv';
 
-        return response()->streamDownload(function () use ($columns, $rows): void {
+        $hasReferenceUrls = collect($rows)->contains(static fn (array $r): bool => ! empty($r['reference_url']));
+
+        return response()->streamDownload(function () use ($columns, $rows, $hasReferenceUrls): void {
             $out = fopen('php://output', 'w');
             fwrite($out, "\xEF\xBB\xBF");
 
             $headers = array_map(fn (array $col): string => $this->escapeCsvCell((string) ($col['label'] ?? $col['key'] ?? '')), $columns);
+            if ($hasReferenceUrls) {
+                $headers[] = 'Referensi URL';
+            }
             fputcsv($out, $headers);
 
             foreach ($rows as $row) {
@@ -78,6 +83,9 @@ class PublicRfqController extends Controller
                 foreach ($columns as $col) {
                     $key = (string) ($col['key'] ?? '');
                     $line[] = $this->escapeCsvCell((string) ($row[$key] ?? ''));
+                }
+                if ($hasReferenceUrls) {
+                    $line[] = $this->escapeCsvCell((string) ($row['reference_url'] ?? ''));
                 }
                 fputcsv($out, $line);
             }

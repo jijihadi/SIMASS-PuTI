@@ -54,7 +54,7 @@
                         <p class="text-[11px] text-gray-500 dark:text-gray-400 truncate">
                             PIC: {{ $sched->pic?->name ?? '-' }}
                             @if ($sched->next_run_at)
-                                · Jadwal: {{ $sched->next_run_at->format('d M Y H:i') }}
+                                · Jadwal: {{ $sched->next_run_at->translatedFormat('j F Y, H:i') }}
                             @endif
                         </p>
                     </div>

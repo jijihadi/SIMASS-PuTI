@@ -19,6 +19,8 @@ class InventoryProcurementItem extends Model
         'asset_type',
         'item_name',
         'brand_model',
+        'reference_url',
+        'reference_image_path',
         'spec_payload_json',
         'quantity',
         'received_quantity',
@@ -66,6 +68,31 @@ class InventoryProcurementItem extends Model
     public function isFullyReceived(): bool
     {
         return (int) $this->received_quantity >= (int) $this->quantity;
+    }
+
+    public function getSafeReferenceUrlAttribute(): ?string
+    {
+        $url = trim((string) ($this->reference_url ?? ''));
+        if ($url === '') {
+            return null;
+        }
+
+        $scheme = strtolower((string) parse_url($url, PHP_URL_SCHEME));
+        if (! in_array($scheme, ['http', 'https'], true)) {
+            return null;
+        }
+
+        return filter_var($url, FILTER_VALIDATE_URL) !== false ? $url : null;
+    }
+
+    public function getReferenceImageUrlAttribute(): ?string
+    {
+        $path = trim((string) ($this->reference_image_path ?? ''));
+        if ($path === '') {
+            return null;
+        }
+
+        return asset('storage/'.ltrim($path, '/'));
     }
 
     public function getActionTypeLabelAttribute(): string

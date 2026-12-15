@@ -84,7 +84,7 @@
         </div>
         <div>
           <p class="text-[10px] font-bold uppercase tracking-wider text-rose-700/80 dark:text-rose-300/80">Jadwal Rawat Berikutnya</p>
-          <p class="font-bold mt-0.5">{{ $item->next_maintenance_date?->format('d M Y') ?? 'Belum diset' }}</p>
+          <p class="font-bold mt-0.5">{{ $item->next_maintenance_date?->translatedFormat('j F Y') ?? 'Belum diset' }}</p>
         </div>
         <div>
           <p class="text-[10px] font-bold uppercase tracking-wider text-rose-700/80 dark:text-rose-300/80">Lokasi Aset</p>
@@ -127,7 +127,7 @@
         </div>
         <div>
           <p class="text-[10px] font-bold uppercase tracking-wider text-amber-700/80 dark:text-amber-300/80">Jadwal Rawat Berikutnya</p>
-          <p class="font-bold mt-0.5">{{ $item->next_maintenance_date?->format('d M Y') ?? 'Belum diset' }}</p>
+          <p class="font-bold mt-0.5">{{ $item->next_maintenance_date?->translatedFormat('j F Y') ?? 'Belum diset' }}</p>
         </div>
         <div>
           <p class="text-[10px] font-bold uppercase tracking-wider text-amber-700/80 dark:text-amber-300/80">Lokasi Aset</p>
@@ -147,7 +147,7 @@
             Peringatan Lisensi Digital
           </p>
           <h3 class="text-base sm:text-lg font-extrabold text-rose-950 dark:text-white">
-            Lisensi Kadaluarsa Sejak {{ $item->renewal_date->format('d M Y') }}
+            Lisensi Kadaluarsa Sejak {{ $item->renewal_date->translatedFormat('j F Y') }}
           </h3>
           <p class="text-xs text-rose-800 dark:text-rose-200">
             Segera perbarui langganan dan catat tanggal pembaruan baru pada data aset.
@@ -173,7 +173,7 @@
             Pengingat Pembaruan Lisensi
           </p>
           <h3 class="text-base sm:text-lg font-extrabold text-amber-950 dark:text-white">
-            Lisensi Berakhir Dalam {{ $digitalDaysRemaining }} Hari ({{ $item->renewal_date->format('d M Y') }})
+            Lisensi Berakhir Dalam {{ $digitalDaysRemaining }} Hari ({{ $item->renewal_date->translatedFormat('j F Y') }})
           </h3>
           <p class="text-xs text-amber-800 dark:text-amber-200">
             Siapkan proses perpanjangan lisensi sebelum masa aktif berakhir.
@@ -258,7 +258,7 @@
             {{ $item->maintenance_cycle_label ?? 'Tanpa Rutin' }}
           </p>
           <p class="text-[11px] text-gray-500 dark:text-gray-400 mt-0.5">
-            Berikutnya: {{ $item->next_maintenance_date ? $item->next_maintenance_date->format('d M Y') : 'Belum diset' }}
+            Berikutnya: {{ $item->next_maintenance_date ? $item->next_maintenance_date->translatedFormat('j F Y') : 'Belum diset' }}
           </p>
         </div>
       @else
@@ -269,7 +269,7 @@
         <div class="p-3.5 rounded-2xl bg-gray-50 dark:bg-gray-800/50 border border-gray-100 dark:border-gray-800">
           <p class="text-[10px] font-bold uppercase tracking-wider text-gray-400">Tanggal Pembaruan Lisensi</p>
           <p class="font-semibold text-gray-900 dark:text-white mt-1">
-            {{ $item->renewal_date ? $item->renewal_date->format('d M Y') : 'Tanpa batas waktu' }}
+            {{ $item->renewal_date ? $item->renewal_date->translatedFormat('j F Y') : 'Tanpa batas waktu' }}
           </p>
         </div>
         <div class="p-3.5 rounded-2xl bg-gray-50 dark:bg-gray-800/50 border border-gray-100 dark:border-gray-800">
@@ -552,7 +552,7 @@
                     {{ $history->change_type_label }}
                   </span>
                   <span class="text-[11px] text-gray-400">
-                    {{ $history->created_at->format('d M Y, H:i') }} · Oleh {{ $history->user?->name ?? 'Sistem' }}
+                    {{ $history->created_at->translatedFormat('j F Y, H:i') }} · Oleh {{ $history->user?->name ?? 'Sistem' }}
                   </span>
                 </div>
 
@@ -653,7 +653,7 @@
                 @if($mnt->action_notes)
                   <p class="text-gray-600 dark:text-gray-400">{{ $mnt->action_notes }}</p>
                 @endif
-                <p class="text-[11px] text-gray-400">Petugas: {{ $mnt->performer?->name ?? '-' }} · Dimulai: {{ $mnt->started_at ? $mnt->started_at->format('d M Y, H:i') : '-' }}</p>
+                <p class="text-[11px] text-gray-400">Petugas: {{ $mnt->performer?->name ?? '-' }} · Dimulai: {{ $mnt->started_at ? $mnt->started_at->translatedFormat('j F Y, H:i') : '-' }}</p>
               </div>
             @endforeach
           </div>

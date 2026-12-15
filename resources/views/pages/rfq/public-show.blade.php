@@ -85,7 +85,7 @@
                     <p class="text-gray-500 mt-0.5">Masukkan harga satuan (Rp) pada setiap baris. Subtotal dan grand total dihitung otomatis oleh sistem.</p>
                 </div>
                 @if ($invite->expires_at)
-                    <span class="text-gray-500">Batas Waktu: <strong>{{ $invite->expires_at->format('d M Y H:i') }}</strong></span>
+                    <span class="text-gray-500">Batas Waktu: <strong>{{ $invite->expires_at->translatedFormat('j F Y, H:i') }}</strong></span>
                 @endif
             </div>
 
@@ -103,19 +103,63 @@
                     </thead>
                     <tbody class="divide-y divide-gray-100">
                         @foreach ($rows as $idx => $row)
-                            @php $rowIndex = (int) ($row['row_index'] ?? $idx); @endphp
+                            @php
+                                $rowIndex = (int) ($row['row_index'] ?? $idx);
+                                $refUrl = isset($row['reference_url']) ? trim((string) $row['reference_url']) : '';
+                                $refScheme = strtolower((string) parse_url($refUrl, PHP_URL_SCHEME));
+                                $safeRefUrl = ($refUrl !== '' && in_array($refScheme, ['http', 'https'], true) && filter_var($refUrl, FILTER_VALIDATE_URL) !== false) ? $refUrl : null;
+                                $refImagePath = isset($row['reference_image_path']) ? trim((string) $row['reference_image_path']) : '';
+                                $refImageUrl = $refImagePath !== '' ? asset('storage/'.ltrim($refImagePath, '/')) : null;
+                            @endphp
                             <tr>
-                                <td class="px-4 py-3 font-bold text-gray-900">{{ $row['uraian'] ?? '-' }}</td>
+                                <td class="px-4 py-3 font-bold text-gray-900">
+                                    <div class="flex items-start gap-3">
+                                        @if ($refImageUrl)
+                                            <button type="button"
+                                                @click="openPreview(@js($refImageUrl), @js($row['uraian'] ?? 'Referensi Produk'))"
+                                                class="shrink-0 group relative rounded-xl overflow-hidden border border-gray-200 focus:outline-none focus:ring-2 focus:ring-telkom-500">
+                                                <img src="{{ $refImageUrl }}" alt="Referensi {{ $row['uraian'] ?? 'Produk' }}"
+                                                    class="w-12 h-12 object-cover group-hover:opacity-90 transition">
+                                            </button>
+                                        @endif
+                                        <div class="min-w-0">
+                                            <p>{{ $row['uraian'] ?? '-' }}</p>
+                                            @if ($safeRefUrl || $refImageUrl)
+                                                <div class="flex flex-wrap items-center gap-2 mt-1 font-normal">
+                                                    @if ($safeRefUrl)
+                                                        <a href="{{ $safeRefUrl }}" target="_blank" rel="noopener noreferrer"
+                                                            class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-blue-50 text-blue-700 border border-blue-200 hover:bg-blue-100 text-[11px] font-semibold transition">
+                                                            <iconify-icon icon="lucide:external-link" class="text-xs" aria-hidden="true"></iconify-icon>
+                                                            <span>Lihat Referensi</span>
+                                                        </a>
+                                                    @endif
+                                                    @if ($refImageUrl)
+                                                        <button type="button"
+                                                            @click="openPreview(@js($refImageUrl), @js($row['uraian'] ?? 'Referensi Produk'))"
+                                                            class="inline-flex items-center gap-1 text-[11px] font-semibold text-gray-500 hover:text-telkom-600">
+                                                            <iconify-icon icon="lucide:zoom-in" class="text-xs" aria-hidden="true"></iconify-icon>
+                                                            <span>Perbesar Foto</span>
+                                                        </button>
+                                                    @endif
+                                                </div>
+                                            @endif
+                                        </div>
+                                    </div>
+                                </td>
                                 <td class="px-4 py-3 text-gray-600">{{ $row['spesifikasi'] ?? '-' }}</td>
                                 <td class="px-4 py-3 text-center font-semibold">{{ $row['qty'] ?? 1 }}</td>
                                 <td class="px-4 py-3">{{ $row['satuan'] ?? 'Unit' }}</td>
                                 <td class="px-4 py-3">
-                                    <input type="number" min="0" step="1" required
-                                        name="unit_prices[{{ $rowIndex }}]"
-                                        x-model.number="prices[{{ $rowIndex }}]"
-                                        {{ $isEditable ? '' : 'disabled' }}
-                                        placeholder="0"
-                                        class="w-full h-9 px-3 rounded-xl border border-gray-300 bg-white font-mono">
+                                    <input type="hidden" name="unit_prices[{{ $rowIndex }}]" :value="prices[{{ $rowIndex }}] === '' || prices[{{ $rowIndex }}] === null || prices[{{ $rowIndex }}] === undefined ? '' : prices[{{ $rowIndex }}]">
+                                    <div class="relative">
+                                        <span class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-2.5 text-gray-400 font-semibold">Rp</span>
+                                        <input type="text" inputmode="numeric" autocomplete="off" required
+                                            :value="formatDigits(prices[{{ $rowIndex }}])"
+                                            @input="setPrice({{ $rowIndex }}, $event)"
+                                            {{ $isEditable ? '' : 'disabled' }}
+                                            placeholder="0"
+                                            class="w-full h-9 pl-8 pr-3 rounded-xl border border-gray-300 bg-white font-mono">
+                                    </div>
                                 </td>
                                 <td class="px-4 py-3 text-right font-mono font-bold text-gray-900"
                                     x-text="formatRp(rowSubtotal({{ $rowIndex }}, {{ is_numeric($row['qty'] ?? null) ? $row['qty'] : 1 }}))">
@@ -159,6 +203,26 @@
                 @endif
             </div>
         </form>
+
+        <!-- Reference Image Lightbox Modal -->
+        <div x-show="previewImage" x-cloak
+            @keydown.escape.window="closePreview()"
+            @click.self="closePreview()"
+            role="dialog" aria-modal="true"
+            class="fixed inset-0 z-50 bg-black/75 backdrop-blur-xs flex items-center justify-center p-4">
+            <div class="bg-white rounded-3xl max-w-2xl w-full p-4 sm:p-5 shadow-2xl space-y-3 max-h-[90vh] overflow-y-auto">
+                <div class="flex items-center justify-between gap-2 border-b border-gray-100 pb-2.5">
+                    <h3 class="text-sm font-bold text-gray-900 truncate" x-text="previewTitle"></h3>
+                    <button type="button" @click="closePreview()"
+                        class="p-1.5 rounded-xl text-gray-400 hover:text-gray-700 hover:bg-gray-100 transition">
+                        <iconify-icon icon="lucide:x" class="text-lg" aria-hidden="true"></iconify-icon>
+                    </button>
+                </div>
+                <div class="flex justify-center bg-gray-50 rounded-2xl p-2 border border-gray-100">
+                    <img :src="previewImage" :alt="previewTitle" class="max-h-[70vh] w-auto object-contain rounded-xl">
+                </div>
+            </div>
+        </div>
     </div>
 
     <script>
@@ -166,6 +230,16 @@
             return {
                 rows: Array.isArray(rows) ? rows : [],
                 prices: initialPrices || {},
+                previewImage: null,
+                previewTitle: '',
+                openPreview(url, title) {
+                    this.previewImage = url;
+                    this.previewTitle = title || 'Foto Referensi Produk';
+                },
+                closePreview() {
+                    this.previewImage = null;
+                    this.previewTitle = '';
+                },
                 rowSubtotal(rowIndex, qty) {
                     const price = Number(this.prices[rowIndex]) || 0;
                     return Math.round(price * Number(qty || 1));
@@ -179,6 +253,17 @@
                 },
                 formatRp(n) {
                     return 'Rp ' + Number(n || 0).toLocaleString('id-ID');
+                },
+                formatDigits(val) {
+                    if (val === '' || val === null || val === undefined) return '';
+                    const n = Number(val);
+                    if (Number.isNaN(n)) return '';
+                    return Math.round(n).toLocaleString('id-ID');
+                },
+                setPrice(rowIndex, event) {
+                    const cleaned = String(event.target.value ?? '').replace(/[^0-9]/g, '');
+                    this.prices[rowIndex] = cleaned === '' ? '' : Number(cleaned);
+                    event.target.value = this.formatDigits(this.prices[rowIndex]);
                 }
             };
         }
