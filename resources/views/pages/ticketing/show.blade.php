@@ -664,6 +664,21 @@
                                         </div>
                                     @endforeach
                                 </div>
+
+                                @if ($linkedAssets->contains(fn ($a) => $a->pivot?->resolution_action === 'needs_procurement' || $a->status === \App\Enums\InventoryStatus::NeedsProcurement->value))
+                                    @if (auth()->user()?->can('manage-inventory') || auth()->user()?->can('manage-maintenance'))
+                                        <form action="{{ route('inventory.procurements.escalate-ticket', $ticket) }}" method="POST"
+                                            class="mt-2.5"
+                                            data-confirm-title="Eskalasi aset tiket #{{ $ticket->ticket_number }} ke Pengadaan"
+                                            data-confirm="Aset berstatus Perlu Pengadaan pada tiket ini akan dibuatkan proyek Pengadaan lengkap dengan draf Spesifikasi & RAB."
+                                            data-confirm-button="Ya, Buat Pengadaan">
+                                            @csrf
+                                            <x-button type="submit" variant="warning" size="sm" icon="shopping-cart" class="w-full">
+                                                Eskalasi ke Pengadaan
+                                            </x-button>
+                                        </form>
+                                    @endif
+                                @endif
                             </div>
                         @endif
 

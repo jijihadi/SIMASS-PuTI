@@ -1,0 +1,230 @@
+<?php
+
+use App\Enums\InventoryCondition;
+use App\Enums\InventoryStatus;
+use App\Enums\MaintenanceStatus;
+use App\Enums\NotificationCategory;
+use App\Enums\ProcurementStatus;
+use App\Models\BulkMaintenanceBatch;
+use App\Models\InventoryItem;
+use App\Models\InventoryMaintenance;
+use App\Models\InventoryProcurement;
+use App\Models\Ticket;
+use App\Models\User;
+use Spatie\Permission\Models\Permission;
+use Spatie\Permission\Models\Role;
+use Tests\TestCase;
+
+/** @var TestCase $this */
+beforeEach(function () {
+    Role::firstOrCreate(['name' => 'super-admin', 'guard_name' => 'web']);
+    Role::firstOrCreate(['name' => 'unit-head', 'guard_name' => 'web']);
+    Role::firstOrCreate(['name' => 'staff', 'guard_name' => 'web']);
+
+    foreach (['view-inventory', 'create-inventory', 'manage-inventory', 'manage-maintenance'] as $perm) {
+        Permission::firstOrCreate(['name' => $perm, 'guard_name' => 'web']);
+    }
+});
+
+test('staff can create a procurement, edit dynamic RAB formulas, and unit head approves it', function () {
+    $staff = User::factory()->create(['is_active' => true]);
+    $staff->assignRole('staff');
+    $staff->givePermissionTo(['view-inventory', 'manage-inventory']);
+
+    $unitHead = User::factory()->create(['is_active' => true]);
+    $unitHead->assignRole('unit-head');
+    $unitHead->givePermissionTo('view-inventory');
+
+    $this->actingAs($staff)
+        ->post(route('inventory.procurements.store'), [
+            'title' => 'Pengadaan 5 Workstation Lab Desain',
+            'type' => 'new_procurement',
+            'pic_user_id' => $staff->id,
+            'budget_ceiling' => 75000000,
+            'item_name' => 'PC Workstation Pro',
+            'category' => 'Komputer & PC Lab',
+            'asset_type' => 'physical',
+            'brand_model' => 'Dell OptiPlex 7090',
+            'quantity' => 5,
+            'unit_estimate' => 12000000,
+        ])
+        ->assertRedirect();
+
+    $procurement = InventoryProcurement::firstOrFail();
+    expect($procurement->procurement_code)->toStartWith('PGD-PUTI-')
+        ->and($procurement->items()->count())->toBe(1)
+        ->and($procurement->documents()->where('doc_type', 'rab')->exists())->toBeTrue()
+        ->and($procurement->documents()->where('doc_type', 'tech_spec')->exists())->toBeTrue();
+
+    $this->actingAs($staff)->get(route('inventory.procurements.index'))->assertOk();
+    $this->actingAs($staff)->get(route('inventory.procurements.show', $procurement))->assertOk();
+
+    // Staff submits spec for review
+    $this->actingAs($staff)
+        ->patch(route('inventory.procurements.submit-spec', $procurement))
+        ->assertRedirect();
+    expect($procurement->fresh()->status)->toBe(ProcurementStatus::SpecReview->value);
+
+    // Staff without unit-head role cannot approve
+    $this->actingAs($staff)
+        ->patch(route('inventory.procurements.approve', $procurement))
+        ->assertForbidden();
+
+    // Unit Head approves and freezes initial RAB snapshot + notifies PIC
+    $this->actingAs($unitHead)
+        ->patch(route('inventory.procurements.approve', $procurement), [
+            'budget_ceiling' => 72000000,
+        ])
+        ->assertRedirect();
+
+    $procurement->refresh();
+    expect($procurement->status)->toBe(ProcurementStatus::Approved->value)
+        ->and($procurement->approved_by)->toBe($unitHead->id)
+        ->and($procurement->rabSnapshots()->count())->toBe(1)
+        ->and($staff->notifications()->where('data->category', NotificationCategory::Procurement->value)->exists())->toBeTrue();
+});
+
+test('ticket and bulk batch escalations create linked procurements and lock replaced source items', function () {
+    $staff = User::factory()->create(['is_active' => true]);
+    $staff->assignRole('staff');
+    $staff->givePermissionTo(['view-inventory', 'manage-inventory', 'manage-maintenance']);
+
+    $unitHead = User::factory()->create(['is_active' => true]);
+    $unitHead->assignRole('unit-head');
+
+    $damagedItem = InventoryItem::factory()->create([
+        'condition' => InventoryCondition::Damaged->value,
+        'status' => InventoryStatus::NeedsProcurement->value,
+    ]);
+
+    $ticket = Ticket::factory()->create([
+        'user_id' => $staff->id,
+        'assigned_to' => $staff->id,
+        'inventory_item_id' => $damagedItem->id,
+    ]);
+    $ticket->inventoryItems()->syncWithoutDetaching([
+        $damagedItem->id => ['resolution_action' => 'needs_procurement'],
+    ]);
+
+    $this->actingAs($staff)
+        ->post(route('inventory.procurements.escalate-ticket', $ticket))
+        ->assertRedirect();
+
+    $proc = InventoryProcurement::where('source_ticket_id', $ticket->id)->firstOrFail();
+    expect($proc->items()->first()?->source_item_id)->toBe($damagedItem->id);
+
+    // Attempting to claim the same locked source_item_id in another active procurement fails validation
+    $this->actingAs($staff)
+        ->post(route('inventory.procurements.store'), [
+            'title' => 'Pengadaan Duplikat',
+            'type' => 'replacement_full_change',
+            'source_item_id' => $damagedItem->id,
+            'item_name' => 'Replacement Attempt',
+            'category' => $damagedItem->category,
+            'asset_type' => 'physical',
+            'quantity' => 1,
+        ])
+        ->assertSessionHasErrors('source_item_id');
+
+    // Bulk batch failed asset escalation works cleanly on another damaged asset
+    $batchAsset = InventoryItem::factory()->create([
+        'condition' => InventoryCondition::Damaged->value,
+    ]);
+    $batch = BulkMaintenanceBatch::create([
+        'batch_code' => BulkMaintenanceBatch::generateBatchCode(),
+        'title' => 'Audit Lab 201',
+        'maintenance_type' => 'inspection',
+        'status' => MaintenanceStatus::Completed->value,
+        'performed_by' => $staff->id,
+    ]);
+    InventoryMaintenance::create([
+        'maintenance_code' => InventoryMaintenance::generateMaintenanceCode(),
+        'inventory_item_id' => $batchAsset->id,
+        'bulk_batch_id' => $batch->id,
+        'type' => 'inspection',
+        'status' => MaintenanceStatus::Failed->value,
+        'result_condition' => InventoryCondition::Damaged->value,
+        'performed_by' => $staff->id,
+        'title' => 'Switch Mati Total',
+    ]);
+
+    $this->actingAs($staff)
+        ->post(route('inventory.procurements.escalate-batch', $batch))
+        ->assertRedirect();
+
+    $batch->refresh();
+    expect($batch->escalated_to_procurement_id)->not->toBeNull()
+        ->and(InventoryProcurement::find($batch->escalated_to_procurement_id))->not->toBeNull();
+});
+
+test('staff can create multi-item procurement at once and addItem syncs into draft RAB and tech spec', function () {
+    $staff = User::factory()->create(['is_active' => true]);
+    $staff->assignRole('staff');
+    $staff->givePermissionTo(['view-inventory', 'manage-inventory']);
+
+    $viewer = User::factory()->create(['is_active' => true]);
+    $viewer->assignRole('unit-head');
+    $viewer->givePermissionTo('view-inventory');
+
+    $this->actingAs($viewer)
+        ->get(route('inventory.procurements.create'))
+        ->assertForbidden();
+
+    $this->actingAs($staff)
+        ->get(route('inventory.procurements.create'))
+        ->assertOk()
+        ->assertSee('Buat Proyek Pengadaan Baru');
+
+    $this->actingAs($staff)
+        ->post(route('inventory.procurements.store'), [
+            'title' => 'Pengadaan Paket Infrastruktur Lab 302',
+            'type' => 'new_procurement',
+            'items' => [
+                [
+                    'item_name' => 'Workstation Lab 302',
+                    'category' => 'Komputer & PC Lab',
+                    'asset_type' => 'physical',
+                    'brand_model' => 'Dell OptiPlex 7090',
+                    'quantity' => 2,
+                    'unit_estimate' => 10000000,
+                ],
+                [
+                    'item_name' => 'Switch Access 24P',
+                    'category' => 'Perangkat Jaringan',
+                    'asset_type' => 'physical',
+                    'brand_model' => 'Mikrotik CSS326',
+                    'quantity' => 1,
+                    'unit_estimate' => 2500000,
+                ],
+            ],
+        ])
+        ->assertRedirect();
+
+    $proc = InventoryProcurement::where('title', 'Pengadaan Paket Infrastruktur Lab 302')->firstOrFail();
+    $rabDoc = $proc->documents()->where('doc_type', 'rab')->firstOrFail();
+    $techDoc = $proc->documents()->where('doc_type', 'tech_spec')->firstOrFail();
+
+    expect($proc->items()->count())->toBe(2)
+        ->and($rabDoc->rows_json)->toHaveCount(2)
+        ->and((float) $rabDoc->computed_totals_json['dpp_internal'])->toBe(22500000.0)
+        ->and($techDoc->rows_json)->toHaveCount(2);
+
+    // Appending a 3rd item via addItem syncs into both draft RAB and Tech Spec
+    $this->actingAs($staff)
+        ->post(route('inventory.procurements.items.store', $proc), [
+            'item_name' => 'Lisensi Antivirus Kampus',
+            'category' => 'Digital & Lisensi Software',
+            'asset_type' => 'digital',
+            'quantity' => 5,
+            'unit_estimate' => 500000,
+        ])
+        ->assertRedirect();
+
+    $rabDoc->refresh();
+    $techDoc->refresh();
+
+    expect($proc->items()->count())->toBe(3)
+        ->and($rabDoc->rows_json)->toHaveCount(3)
+        ->and((float) $rabDoc->computed_totals_json['dpp_internal'])->toBe(25000000.0)
+        ->and($techDoc->rows_json)->toHaveCount(3);
+});

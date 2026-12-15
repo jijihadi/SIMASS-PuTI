@@ -16,6 +16,9 @@ Route::get('/status/snapshot', [PublicLandingController::class, 'snapshot'])
     ->middleware('throttle:60,1')
     ->name('landing.snapshot');
 
+// Public Vendor RFQ Quotation Portal (token-gated, no auth required)
+require __DIR__.'/public_rfq.php';
+
 // ---------------------------------------------------------
 // Authentication Routes (guest only)
 // ---------------------------------------------------------

@@ -305,7 +305,8 @@ class InventoryItem extends Model
         string $changeType,
         array $oldState = [],
         ?string $notes = null,
-        ?int $userId = null
+        ?int $userId = null,
+        ?int $procurementId = null
     ): InventoryHistory {
         $currentLocation = $this->display_location;
         $currentStatus = $this->status;
@@ -313,6 +314,7 @@ class InventoryItem extends Model
 
         return $this->histories()->create([
             'user_id' => $userId,
+            'inventory_procurement_id' => $procurementId,
             'change_type' => $changeType,
             'old_location' => $oldState['location'] ?? null,
             'new_location' => $currentLocation,

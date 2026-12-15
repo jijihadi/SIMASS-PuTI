@@ -17,6 +17,7 @@ class InventoryHistory extends Model
      */
     protected $fillable = [
         'inventory_item_id',
+        'inventory_procurement_id',
         'user_id',
         'change_type',
         'old_location',
@@ -45,6 +46,14 @@ class InventoryHistory extends Model
     }
 
     /**
+     * Related procurement when this history entry originated from commissioning or replacement.
+     */
+    public function procurement(): BelongsTo
+    {
+        return $this->belongsTo(InventoryProcurement::class, 'inventory_procurement_id');
+    }
+
+    /**
      * Human-readable label for change type.
      */
     public function getChangeTypeLabelAttribute(): string
@@ -56,6 +65,7 @@ class InventoryHistory extends Model
             'maintenance' => 'Aktivitas Perawatan / Maintenance',
             'ticket_sync' => 'Sinkronisasi Tiket Insiden',
             'bulk_import' => 'Import Massal',
+            'procurement' => 'Pengadaan / BAST',
             default => ucfirst(str_replace('_', ' ', $this->change_type)),
         };
     }

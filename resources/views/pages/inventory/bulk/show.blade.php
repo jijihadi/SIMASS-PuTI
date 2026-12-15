@@ -10,7 +10,23 @@
     <x-button variant="secondary" size="sm" icon="arrow-left" href="{{ route('inventory.bulk.index') }}">
       Kembali ke Daftar Bulk Maintenance
     </x-button>
-    <div class="flex items-center gap-2.5">
+    <div class="flex flex-wrap items-center gap-2.5">
+      @if($batch->escalated_to_procurement_id)
+        <x-button variant="table-blue" size="sm" icon="shopping-cart"
+          href="{{ route('inventory.procurements.show', $batch->escalated_to_procurement_id) }}">
+          Lihat Pengadaan
+        </x-button>
+      @elseif($batch->maintenances->contains(fn($m) => $m->status === 'failed' || $m->result_condition === 'damaged'))
+        <form action="{{ route('inventory.procurements.escalate-batch', $batch) }}" method="POST"
+          data-confirm-title="Eskalasi item rusak batch {{ $batch->batch_code }} ke Pengadaan"
+          data-confirm="Semua aset rusak/gagal pada batch ini akan dibuatkan draf Pengadaan Penggantian beserta KAK/Spec & RAB awal."
+          data-confirm-button="Ya, Eskalasi">
+          @csrf
+          <x-button type="submit" variant="warning" size="sm" icon="shopping-cart">
+            Eskalasi ke Pengadaan
+          </x-button>
+        </form>
+      @endif
       @if($batch->status === 'in_progress')
         <form action="{{ route('inventory.bulk.cancel', $batch) }}" method="POST"
           data-confirm-title="Batch {{ $batch->batch_code }} akan dibatalkan"

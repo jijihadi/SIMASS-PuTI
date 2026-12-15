@@ -214,6 +214,13 @@
                 'permission' => 'manage-maintenance',
             ],
             [
+                'icon' => 'shopping-cart',
+                'item' => 'Pengadaan',
+                'route' => 'inventory.procurements.index',
+                'active' => ['inventory.procurements.*'],
+                'permission' => 'view-inventory',
+            ],
+            [
                 'icon' => 'database',
                 'item' => 'Kategori & Data Master',
                 'route' => 'inventory.master-data',
