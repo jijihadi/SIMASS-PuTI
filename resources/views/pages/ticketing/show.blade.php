@@ -10,7 +10,7 @@
         <div class="flex items-center justify-between">
             <a href="{{ $isStaff ? route('ticket.tasks') : route('ticket.my-tickets') }}"
                 class="inline-flex items-center gap-2 text-sm font-semibold text-gray-500 hover:text-gray-900 dark:hover:text-white transition">
-                <i data-lucide="arrow-left" class="w-4 h-4"></i>
+                <iconify-icon icon="lucide:arrow-left" class="text-base" aria-hidden="true"></iconify-icon>
                 <span>{{ $isStaff ? 'Kembali ke Board' : 'Kembali ke Tiket Saya' }}</span>
             </a>
             <span class="text-xs text-gray-400">Diajukan: {{ $ticket->created_at->translatedFormat('d F Y, H:i') }}</span>
@@ -19,7 +19,7 @@
         @if (session('success'))
             <div
                 class="p-4 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-900 text-emerald-700 dark:text-emerald-400 text-sm font-semibold flex items-center gap-2">
-                <i data-lucide="check-circle" class="w-5 h-5 shrink-0"></i>
+                <iconify-icon icon="lucide:check-circle" class="text-xl shrink-0" aria-hidden="true"></iconify-icon>
                 <span>{{ session('success') }}</span>
             </div>
         @endif
@@ -28,7 +28,7 @@
             <div
                 class="p-4 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 text-rose-700 dark:text-rose-400 text-xs font-semibold space-y-1">
                 @foreach ($errors->all() as $error)
-                    <p class="flex items-center gap-2"><i data-lucide="alert-triangle" class="w-4 h-4 shrink-0"></i>
+                    <p class="flex items-center gap-2"><iconify-icon icon="lucide:alert-triangle" class="text-base shrink-0" aria-hidden="true"></iconify-icon>
                         {{ $error }}</p>
                 @endforeach
             </div>
@@ -37,10 +37,10 @@
         <!-- Supportive Status Banners -->
         @if ($ticket->status === 'redirected')
             <div
-                class="p-5 rounded-3xl bg-gradient-to-r from-orange-50 to-amber-50 dark:from-orange-950/40 dark:to-amber-950/30 border border-orange-200 dark:border-orange-900/50 flex items-start gap-4">
+                class="p-5 rounded-3xl bg-orange-50 dark:bg-orange-950/35 border border-orange-200 dark:border-orange-900/50 flex items-start gap-4">
                 <div
                     class="w-10 h-10 rounded-2xl bg-orange-600 text-white flex items-center justify-center shrink-0 shadow-sm mt-0.5">
-                    <i data-lucide="network" class="w-5 h-5"></i>
+                    <iconify-icon icon="lucide:network" class="text-xl" aria-hidden="true"></iconify-icon>
                 </div>
                 <div class="text-sm">
                     <h4 class="font-bold text-orange-900 dark:text-orange-200">Dialihkan ke Sistem Terpusat (Bandung)</h4>
@@ -61,7 +61,7 @@
                 class="p-5 rounded-3xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900/60 flex items-start gap-4">
                 <div
                     class="w-10 h-10 rounded-2xl bg-amber-500 text-white flex items-center justify-center shrink-0 shadow-sm mt-0.5">
-                    <i data-lucide="alert-circle" class="w-5 h-5"></i>
+                    <iconify-icon icon="lucide:alert-circle" class="text-xl" aria-hidden="true"></iconify-icon>
                 </div>
                 <div class="text-sm">
                     <h4 class="font-bold text-amber-900 dark:text-amber-200">Menunggu Informasi Tambahan dari Anda</h4>
@@ -76,7 +76,7 @@
                 class="p-5 rounded-3xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/60 flex items-start gap-4">
                 <div
                     class="w-10 h-10 rounded-2xl bg-rose-600 text-white flex items-center justify-center shrink-0 shadow-sm mt-0.5">
-                    <i data-lucide="alert-octagon" class="w-5 h-5"></i>
+                    <iconify-icon icon="lucide:alert-octagon" class="text-xl" aria-hidden="true"></iconify-icon>
                 </div>
                 <div class="text-sm">
                     <h4 class="font-bold text-rose-900 dark:text-rose-200">Kendala Belum Berhasil Diselesaikan (Gagal
@@ -98,7 +98,7 @@
                 class="p-5 rounded-3xl bg-gray-100 dark:bg-gray-800/80 border border-gray-200 dark:border-gray-700 flex items-start gap-4">
                 <div
                     class="w-10 h-10 rounded-2xl bg-gray-600 text-white flex items-center justify-center shrink-0 shadow-sm mt-0.5">
-                    <i data-lucide="ban" class="w-5 h-5"></i>
+                    <iconify-icon icon="lucide:ban" class="text-xl" aria-hidden="true"></iconify-icon>
                 </div>
                 <div class="text-sm">
                     <h4 class="font-bold text-gray-900 dark:text-gray-200">Tiket Dibatalkan</h4>
@@ -167,13 +167,12 @@
                             <div class="flex flex-wrap items-center gap-2">
                                 <span
                                     class="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-telkom-600 dark:text-telkom-400">
-                                    <i data-lucide="file-text" class="w-4 h-4"></i>
+                                    <iconify-icon icon="lucide:file-text" class="text-base" aria-hidden="true"></iconify-icon>
                                     <span>Detail Keluhan & Laporan</span>
                                 </span>
                                 <span
                                     class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300 border border-gray-200 dark:border-gray-700">
-                                    <i data-lucide="{{ $ticket->source_channel === 'whatsapp_luna' ? 'message-circle' : 'globe' }}"
-                                        class="w-3 h-3"></i>
+                                    <iconify-icon icon="lucide:{{ $ticket->source_channel === 'whatsapp_luna' ? 'message-circle' : 'globe' }}" class="text-xs" aria-hidden="true"></iconify-icon>
                                     <span>{{ $sourceChannelLabel }}</span>
                                 </span>
                             </div>
@@ -193,12 +192,12 @@
                         <div class="flex flex-wrap items-center gap-2 text-[11px]">
                             <span
                                 class="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-gray-50 dark:bg-gray-800/80 border border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-300 font-semibold">
-                                <i data-lucide="folder" class="w-3 h-3 text-gray-400"></i>
+                                <iconify-icon icon="lucide:folder" class="text-xs text-gray-400" aria-hidden="true"></iconify-icon>
                                 {{ $ticket->category }}
                             </span>
                             <span
                                 class="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-gray-50 dark:bg-gray-800/80 border border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-300 font-medium">
-                                <i data-lucide="tag" class="w-3 h-3 text-gray-400"></i>
+                                <iconify-icon icon="lucide:tag" class="text-xs text-gray-400" aria-hidden="true"></iconify-icon>
                                 {{ $ticket->service_item }}
                             </span>
                         </div>
@@ -212,7 +211,7 @@
                             <div>
                                 <a href="{{ asset('storage/' . $ticket->attachment) }}" target="_blank"
                                     class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-telkom-50 dark:bg-telkom-950/40 text-telkom-700 dark:text-telkom-300 border border-telkom-200 dark:border-telkom-900 text-xs font-semibold hover:bg-telkom-100 dark:hover:bg-telkom-900/50 transition">
-                                    <i data-lucide="paperclip" class="w-3.5 h-3.5"></i>
+                                    <iconify-icon icon="lucide:paperclip" class="text-sm" aria-hidden="true"></iconify-icon>
                                     <span>Lihat Lampiran Keluhan</span>
                                 </a>
                             </div>
@@ -225,7 +224,7 @@
                             <div class="flex items-center gap-2">
                                 <div
                                     class="w-7 h-7 rounded-xl bg-telkom-50 dark:bg-telkom-950/60 text-telkom-600 dark:text-telkom-400 flex items-center justify-center border border-telkom-200 dark:border-telkom-900 shrink-0">
-                                    <i data-lucide="bot" class="w-4 h-4"></i>
+                                    <iconify-icon icon="lucide:bot" class="text-base" aria-hidden="true"></iconify-icon>
                                 </div>
                                 <span class="font-bold text-xs text-telkom-700 dark:text-telkom-300">
                                     Analisis & Respon Awal Luna AI
@@ -254,7 +253,7 @@
                         class="border-b border-gray-100 dark:border-gray-800 pb-4 flex flex-wrap items-center justify-between gap-2">
                         <div>
                             <h3 class="font-bold text-base text-gray-900 dark:text-white flex items-center gap-2">
-                                <i data-lucide="messages-square" class="w-5 h-5 text-telkom-600 dark:text-telkom-400"></i>
+                                <iconify-icon icon="lucide:messages-square" class="text-xl text-telkom-600 dark:text-telkom-400" aria-hidden="true"></iconify-icon>
                                 <span>Percakapan Pelapor & Teknisi</span>
                             </h3>
                             <p
@@ -297,7 +296,7 @@
                                         <div
                                             class="flex items-center justify-between text-xs font-bold text-amber-800 dark:text-amber-300">
                                             <span class="flex items-center gap-1.5">
-                                                <i data-lucide="lock" class="w-3.5 h-3.5"></i> Catatan Internal Khusus Staf
+                                                <iconify-icon icon="lucide:lock" class="text-sm" aria-hidden="true"></iconify-icon> Catatan Internal Khusus Staf
                                                 (Oleh: {{ $msg->user?->name ?? 'Staf' }})
                                             </span>
                                             <span
@@ -345,15 +344,14 @@
                                                     class="mt-2 pt-2 border-t {{ $isStaffSender ? 'border-purple-500' : 'border-telkom-500' }}">
                                                     <a href="{{ asset('storage/' . $msg->attachment) }}" target="_blank"
                                                         class="inline-flex items-center gap-1.5 text-xs text-white/90 hover:text-white underline">
-                                                        <i data-lucide="paperclip" class="w-3.5 h-3.5"></i> Unduh Lampiran
+                                                        <iconify-icon icon="lucide:paperclip" class="text-sm" aria-hidden="true"></iconify-icon> Unduh Lampiran
                                                     </a>
                                                 </div>
                                             @endif
                                         </div>
                                         <div
                                             class="w-9 h-9 rounded-2xl {{ $isStaffSender ? 'bg-purple-50 dark:bg-purple-950/60 text-purple-600 dark:text-purple-400 border border-purple-200 dark:border-purple-900' : 'bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300' }} flex items-center justify-center shrink-0 mt-0.5">
-                                            <i data-lucide="{{ $isStaffSender ? 'user-check' : 'user' }}"
-                                                class="w-5 h-5"></i>
+                                            <iconify-icon icon="lucide:{{ $isStaffSender ? 'user-check' : 'user' }}" class="text-xl" aria-hidden="true"></iconify-icon>
                                         </div>
                                     </div>
                                 @else
@@ -361,8 +359,7 @@
                                     <div class="flex items-start gap-3 max-w-[88%]">
                                         <div
                                             class="w-9 h-9 rounded-2xl {{ $isStaffSender ? 'bg-purple-50 dark:bg-purple-950/60 text-purple-600 dark:text-purple-400 border border-purple-200 dark:border-purple-900' : 'bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300 border border-gray-200 dark:border-gray-700' }} flex items-center justify-center shrink-0 shadow-sm mt-0.5">
-                                            <i data-lucide="{{ $isStaffSender ? 'user-check' : 'user' }}"
-                                                class="w-5 h-5"></i>
+                                            <iconify-icon icon="lucide:{{ $isStaffSender ? 'user-check' : 'user' }}" class="text-xl" aria-hidden="true"></iconify-icon>
                                         </div>
                                         <div
                                             class="{{ $isStaffSender ? 'bg-purple-50/50 dark:bg-purple-950/20 border-purple-200 dark:border-purple-900' : 'bg-gray-50 dark:bg-gray-800/80 border-gray-200 dark:border-gray-700' }} p-4 rounded-3xl rounded-tl-sm border text-sm text-gray-800 dark:text-gray-200 leading-relaxed shadow-sm">
@@ -381,7 +378,7 @@
                                                     class="mt-2 pt-2 border-t {{ $isStaffSender ? 'border-purple-100 dark:border-purple-900/60' : 'border-gray-200 dark:border-gray-700' }}">
                                                     <a href="{{ asset('storage/' . $msg->attachment) }}" target="_blank"
                                                         class="inline-flex items-center gap-1.5 text-xs {{ $isStaffSender ? 'text-purple-600 dark:text-purple-400' : 'text-telkom-600 dark:text-telkom-400' }} hover:underline">
-                                                        <i data-lucide="paperclip" class="w-3.5 h-3.5"></i> Lihat Lampiran
+                                                        <iconify-icon icon="lucide:paperclip" class="text-sm" aria-hidden="true"></iconify-icon> Lihat Lampiran
                                                     </a>
                                                 </div>
                                             @endif
@@ -409,7 +406,7 @@
                     @elseif (!$canReplyToChat)
                         <div
                             class="p-4 rounded-2xl bg-amber-50/80 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900 text-xs text-amber-800 dark:text-amber-300 flex items-start gap-3">
-                            <i data-lucide="lock" class="w-4 h-4 shrink-0 mt-0.5 text-amber-600 dark:text-amber-400"></i>
+                            <iconify-icon icon="lucide:lock" class="text-base shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" aria-hidden="true"></iconify-icon>
                             <div class="space-y-0.5">
                                 <p class="font-bold">Percakapan Belum Tersedia</p>
                                 <p class="leading-relaxed">
@@ -443,29 +440,26 @@
                                     <div class="flex items-center gap-3">
                                         <label
                                             class="cursor-pointer inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 text-xs text-gray-600 dark:text-gray-300 hover:bg-gray-100 transition">
-                                            <i data-lucide="paperclip" class="w-3.5 h-3.5"></i>
+                                            <iconify-icon icon="lucide:paperclip" class="text-sm" aria-hidden="true"></iconify-icon>
                                             <span>Tambah Lampiran</span>
                                             <input type="file" name="attachment" class="hidden"
                                                 accept=".jpg,.jpeg,.png,.webp,.heic,.heif,.pdf">
                                         </label>
 
                                         @if ($isStaff && $ticket->assignee)
-                                            <label
-                                                class="inline-flex items-center gap-1.5 text-xs text-amber-700 dark:text-amber-400 font-semibold cursor-pointer">
-                                                <input type="checkbox" name="is_internal" value="1"
+                                            <div class="inline-flex items-center gap-1.5 text-xs text-amber-700 dark:text-amber-400 font-semibold">
+                                                <input id="reply_is_internal" type="checkbox" name="is_internal" value="1"
                                                     class="rounded text-amber-600 focus:ring-amber-500">
-                                                <span>Catatan Internal (Privat)</span>
-                                            </label>
+                                                <label for="reply_is_internal" class="cursor-pointer">Catatan Internal (Privat)</label>
+                                            </div>
                                         @endif
                                     </div>
 
-                                    <button type="submit" :disabled="submitting"
-                                        class="inline-flex items-center justify-center gap-2 px-6 py-2.5 rounded-2xl bg-telkom-600 hover:bg-telkom-700 disabled:opacity-60 disabled:cursor-not-allowed text-white text-xs font-semibold shadow-md active:scale-[0.98] transition duration-150">
-                                        <i data-lucide="send" class="w-3.5 h-3.5"></i>
+                                    <x-button type="submit" variant="primary" size="lg" icon="send" x-bind:disabled="submitting">
                                         <span x-text="submitting ? 'Mengirim...' : @js($ticket->needsClarification() && !$ticket->assignee ? 'Kirim Klarifikasi' : 'Kirim Pesan')">
                                             {{ $ticket->needsClarification() && !$ticket->assignee ? 'Kirim Klarifikasi' : 'Kirim Pesan' }}
                                         </span>
-                                    </button>
+                                    </x-button>
                                 </div>
                             </form>
                         </div>
@@ -616,7 +610,7 @@
                                                     x-data="{ open: false, action: @js($currentAssetAction), submitting: false }">
                                                     <button type="button" @click="open = !open"
                                                         class="inline-flex items-center gap-1 text-[11px] font-semibold text-purple-600 dark:text-purple-400 hover:underline">
-                                                        <i data-lucide="sliders-horizontal" class="w-3 h-3"></i>
+                                                        <iconify-icon icon="lucide:sliders-horizontal" class="text-xs" aria-hidden="true"></iconify-icon>
                                                         <span x-text="open ? 'Tutup Ubah Status Aset' : 'Ubah Status Aset'">Ubah Status Aset</span>
                                                     </button>
 
@@ -661,10 +655,9 @@
                                                             placeholder="Catatan singkat (opsional)..."
                                                             class="w-full px-2.5 py-1.5 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 text-[11px]">
 
-                                                        <button type="submit" :disabled="submitting"
-                                                            class="w-full py-1.5 rounded-lg bg-purple-600 hover:bg-purple-700 disabled:opacity-60 text-white text-[11px] font-semibold active:scale-[0.98] transition duration-150">
+                                                        <x-button type="submit" variant="primary" size="sm" x-bind:disabled="submitting" class="w-full">
                                                             <span x-text="submitting ? 'Menyimpan...' : 'Simpan Status Aset'">Simpan Status Aset</span>
-                                                        </button>
+                                                        </x-button>
                                                     </form>
                                                 </div>
                                             @endif
@@ -709,7 +702,7 @@
                                 </div>
                                 @if ($ticket->sla_paused_at)
                                     <p class="text-[10px] text-amber-600 mt-1 flex items-center gap-1">
-                                        <i data-lucide="pause-circle" class="w-3 h-3"></i> Timer SLA sedang dijeda
+                                        <iconify-icon icon="lucide:pause-circle" class="text-xs" aria-hidden="true"></iconify-icon> Timer SLA sedang dijeda
                                     </p>
                                 @endif
                             </div>
@@ -719,24 +712,22 @@
                     <!-- Reporter Self-Cancel Action (Only for Ticket Owner while status === 'open') -->
                     @if (auth()->id() === $ticket->user_id && $ticket->status === 'open')
                         <div class="pt-3 border-t border-gray-100 dark:border-gray-800">
-                            <button type="button"
+                            <x-button type="button" variant="table-danger" size="md" icon="x-circle"
                                 onclick="document.getElementById('modalSelfCancel').classList.remove('hidden')"
-                                class="w-full py-2 rounded-xl border border-rose-200 dark:border-rose-900 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 text-xs font-semibold transition flex items-center justify-center gap-1.5">
-                                <i data-lucide="x-circle" class="w-3.5 h-3.5"></i>
-                                <span>Batalkan Tiket Saya</span>
-                            </button>
+                                class="w-full border border-rose-200 dark:border-rose-900">
+                                Batalkan Tiket Saya
+                            </x-button>
                         </div>
                     @endif
 
 
                     <!-- Manual Override Trigger -->
                     <div class="pt-3 border-t border-gray-100 dark:border-gray-800 space-y-2">
-                        <button type="button"
+                        <x-button type="button" variant="table-amber" size="md" icon="refresh-cw"
                             onclick="document.getElementById('modalOverride').classList.remove('hidden')"
-                            class="w-full py-2 rounded-xl border border-amber-300 dark:border-amber-800 text-amber-700 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/40 text-xs font-semibold transition flex items-center justify-center gap-1.5">
-                            <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
-                            <span>Manual Override Wewenang</span>
-                        </button>
+                            class="w-full border border-amber-300 dark:border-amber-800">
+                            Manual Override Wewenang
+                        </x-button>
                     </div>
                 </div>
 
@@ -750,7 +741,7 @@
                         class="bg-white dark:bg-gray-900 rounded-3xl border border-gray-200 dark:border-gray-800 p-6 shadow-sm space-y-4">
                         <h3
                             class="font-bold text-sm text-purple-700 dark:text-purple-400 border-b border-gray-100 dark:border-gray-800 pb-3 flex items-center gap-1.5">
-                            <i data-lucide="shield" class="w-4 h-4"></i>
+                            <iconify-icon icon="lucide:shield" class="text-base" aria-hidden="true"></iconify-icon>
                             <span>Kontrol Teknisi PuTI</span>
                         </h3>
 
@@ -801,36 +792,35 @@
                                         <div
                                             class="max-h-36 overflow-y-auto rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800/70 divide-y divide-gray-100 dark:divide-gray-800">
                                             @foreach ($assignableStaff ?? [] as $memberOption)
-                                                <label
-                                                    class="flex items-center justify-between gap-2 px-2.5 py-1.5 text-[11px] cursor-pointer hover:bg-white dark:hover:bg-gray-800 transition">
-                                                    <span class="flex items-center gap-2 min-w-0">
-                                                        <input type="checkbox" name="team_member_ids[]"
+                                                <div
+                                                    class="flex items-center justify-between gap-2 px-2.5 py-1.5 text-[11px] hover:bg-white dark:hover:bg-gray-800 transition">
+                                                    <div class="flex items-center gap-2 min-w-0">
+                                                        <input id="team_member_{{ $memberOption->id }}" type="checkbox" name="team_member_ids[]"
                                                             value="{{ $memberOption->id }}"
                                                             {{ in_array((int) $memberOption->id, $selectedCollaboratorIds, true) ? 'checked' : '' }}
-                                                            class="rounded border-gray-300 dark:border-gray-600 text-telkom-600 focus:ring-telkom-500">
-                                                        <span class="truncate font-medium text-gray-800 dark:text-gray-200">
+                                                            class="rounded border-gray-300 dark:border-gray-600 text-telkom-600 focus:ring-telkom-500 shrink-0">
+                                                        <label for="team_member_{{ $memberOption->id }}" class="truncate font-medium text-gray-800 dark:text-gray-200 cursor-pointer">
                                                             {{ $memberOption->name }}
-                                                        </span>
+                                                        </label>
                                                         @if (!($memberOption->can_be_pic ?? true))
                                                             <span
                                                                 class="px-1.5 py-0.5 rounded bg-gray-200 dark:bg-gray-700 text-[9px] font-bold text-gray-600 dark:text-gray-300 shrink-0">
                                                                 Non-PIC
                                                             </span>
                                                         @endif
-                                                    </span>
+                                                    </div>
                                                     <span class="text-[10px] text-gray-400 shrink-0">
                                                         {{ $memberOption->active_tickets_count }} aktif
                                                     </span>
-                                                </label>
+                                                </div>
                                             @endforeach
                                         </div>
                                     </div>
 
-                                    <button type="submit" :disabled="submitting"
-                                        class="w-full py-2 rounded-xl bg-telkom-600 hover:bg-telkom-700 disabled:opacity-60 disabled:cursor-not-allowed text-white font-semibold text-xs shadow-sm active:scale-[0.98] transition duration-150">
+                                    <x-button type="submit" variant="primary" size="md" x-bind:disabled="submitting" class="w-full">
                                         <span x-text="submitting ? 'Menyimpan...' : 'Simpan PIC & Tim'">Simpan PIC &
                                             Tim</span>
-                                    </button>
+                                    </x-button>
                                 </form>
 
                                 @if ($ticket->collaborators->isNotEmpty())
@@ -849,7 +839,7 @@
                                                         title="Hapus {{ $member->name }} dari tim"
                                                         class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-gray-100 hover:bg-rose-50 dark:bg-gray-800 dark:hover:bg-rose-950/40 text-[11px] font-semibold text-gray-700 hover:text-rose-700 dark:text-gray-300 dark:hover:text-rose-300 border border-gray-200 dark:border-gray-700 transition">
                                                         <span>{{ $member->name }}</span>
-                                                        <i data-lucide="x" class="w-3 h-3"></i>
+                                                        <iconify-icon icon="lucide:x" class="text-xs" aria-hidden="true"></iconify-icon>
                                                     </button>
                                                 </form>
                                             @endforeach
@@ -864,12 +854,11 @@
                                         @csrf
                                         @method('PATCH')
                                         <input type="hidden" name="assigned_to" value="{{ auth()->id() }}">
-                                        <button type="submit" :disabled="submitting"
-                                            class="w-full py-1.5 rounded-xl border border-telkom-200 dark:border-telkom-800 text-telkom-700 dark:text-telkom-300 hover:bg-telkom-50 dark:hover:bg-telkom-950/40 disabled:opacity-60 disabled:cursor-not-allowed text-xs font-semibold active:scale-[0.98] transition duration-150 flex items-center justify-center gap-1.5">
-                                            <i data-lucide="user-check" class="w-3.5 h-3.5"></i>
+                                        <x-button type="submit" variant="table-primary" size="sm" icon="user-check" x-bind:disabled="submitting"
+                                            class="w-full border border-telkom-200 dark:border-telkom-800">
                                             <span x-text="submitting ? 'Memproses...' : 'Ambil Sendiri'">Ambil
                                                 Sendiri</span>
-                                        </button>
+                                        </x-button>
                                     </form>
                                 @endif
                             </div>
@@ -1045,11 +1034,10 @@
                                         class="w-full px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 text-xs">{{ old('status_note') }}</textarea>
                                 </div>
 
-                                <button type="submit" :disabled="submitting"
-                                    class="w-full py-2 rounded-xl bg-purple-600 hover:bg-purple-700 disabled:opacity-60 disabled:cursor-not-allowed text-white font-semibold text-xs shadow-sm active:scale-[0.98] transition duration-150">
+                                <x-button type="submit" variant="primary" size="md" x-bind:disabled="submitting" class="w-full">
                                     <span x-text="submitting ? 'Menyimpan...' : 'Simpan Perubahan Status'">Simpan Perubahan
                                         Status</span>
-                                </button>
+                                </x-button>
                             </form>
                         @endif
 
@@ -1078,10 +1066,10 @@
                                         @endforeach
                                     </select>
                                 </div>
-                                <button type="submit"
-                                    class="w-full py-2 rounded-xl border border-purple-200 dark:border-purple-800 text-purple-700 dark:text-purple-300 hover:bg-purple-50 dark:hover:bg-purple-950/40 text-xs font-semibold transition">
+                                <x-button type="submit" variant="table-primary" size="md"
+                                    class="w-full border border-purple-200 dark:border-purple-800">
                                     Simpan Tautan Aset
-                                </button>
+                                </x-button>
                             </form>
                         </div>
                     </div>
@@ -1107,7 +1095,7 @@
                                                 class="text-emerald-600 font-bold">+{{ round($log->duration_minutes / 60, 1) }}
                                                 jam</span>
                                         @else
-                                            <span class="text-amber-600 font-bold animate-pulse">Masih Berjalan</span>
+                                            <span class="text-amber-600 font-bold">Masih Berjalan</span>
                                         @endif
                                     </div>
                                 </div>
@@ -1127,15 +1115,15 @@
         <div id="modalSelfCancel"
             class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
             <div
-                class="bg-white dark:bg-gray-900 w-full max-w-md rounded-3xl border border-gray-200 dark:border-gray-800 p-6 shadow-2xl space-y-4">
+                class="bg-white dark:bg-gray-900 w-full max-w-md rounded-3xl border border-gray-200 dark:border-gray-800 p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
                 <div class="flex items-center justify-between border-b border-gray-100 dark:border-gray-800 pb-3">
                     <h3 class="font-bold text-base text-gray-900 dark:text-white flex items-center gap-2">
-                        <i data-lucide="x-circle" class="w-4 h-4 text-rose-600"></i>
+                        <iconify-icon icon="lucide:x-circle" class="text-base text-rose-600" aria-hidden="true"></iconify-icon>
                         <span>Batalkan Tiket Bantuan</span>
                     </h3>
                     <button type="button" onclick="document.getElementById('modalSelfCancel').classList.add('hidden')"
                         class="text-gray-400 hover:text-gray-600">
-                        <i data-lucide="x" class="w-5 h-5"></i>
+                        <iconify-icon icon="lucide:x" class="text-xl" aria-hidden="true"></iconify-icon>
                     </button>
                 </div>
 
@@ -1157,15 +1145,13 @@
                     </div>
 
                     <div class="pt-3 border-t border-gray-100 dark:border-gray-800 flex items-center justify-end gap-2">
-                        <button type="button"
-                            onclick="document.getElementById('modalSelfCancel').classList.add('hidden')"
-                            class="px-4 py-2 rounded-xl border border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-400 font-semibold hover:bg-gray-50">
+                        <x-button type="button" variant="secondary" size="md"
+                            onclick="document.getElementById('modalSelfCancel').classList.add('hidden')">
                             Kembali
-                        </button>
-                        <button type="submit"
-                            class="px-5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-semibold shadow-sm">
+                        </x-button>
+                        <x-button type="submit" variant="danger" size="md">
                             Ya, Batalkan Tiket
-                        </button>
+                        </x-button>
                     </div>
                 </form>
             </div>
@@ -1177,15 +1163,15 @@
         <div id="modalOverride"
             class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
             <div
-                class="bg-white dark:bg-gray-900 w-full max-w-md rounded-3xl border border-gray-200 dark:border-gray-800 p-6 shadow-2xl space-y-4">
+                class="bg-white dark:bg-gray-900 w-full max-w-md rounded-3xl border border-gray-200 dark:border-gray-800 p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
                 <div class="flex items-center justify-between border-b border-gray-100 dark:border-gray-800 pb-3">
                     <h3 class="font-bold text-base text-gray-900 dark:text-white flex items-center gap-2">
-                        <i data-lucide="refresh-cw" class="w-4 h-4 text-amber-600"></i>
+                        <iconify-icon icon="lucide:refresh-cw" class="text-base text-amber-600" aria-hidden="true"></iconify-icon>
                         <span>Manual Override Wewenang</span>
                     </h3>
                     <button type="button" onclick="document.getElementById('modalOverride').classList.add('hidden')"
                         class="text-gray-400 hover:text-gray-600">
-                        <i data-lucide="x" class="w-5 h-5"></i>
+                        <iconify-icon icon="lucide:x" class="text-xl" aria-hidden="true"></iconify-icon>
                     </button>
                 </div>
 
@@ -1226,14 +1212,13 @@
                     </div>
 
                     <div class="pt-3 border-t border-gray-100 dark:border-gray-800 flex items-center justify-end gap-2">
-                        <button type="button" onclick="document.getElementById('modalOverride').classList.add('hidden')"
-                            class="px-4 py-2 rounded-xl border border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-400 font-semibold hover:bg-gray-50">
+                        <x-button type="button" variant="secondary" size="md"
+                            onclick="document.getElementById('modalOverride').classList.add('hidden')">
                             Batal
-                        </button>
-                        <button type="submit"
-                            class="px-5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-semibold shadow-sm">
+                        </x-button>
+                        <x-button type="submit" variant="warning" size="md">
                             Simpan Override
-                        </button>
+                        </x-button>
                     </div>
                 </form>
             </div>

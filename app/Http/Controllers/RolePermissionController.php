@@ -2,11 +2,13 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\AuditLog;
 use App\Models\User;
 use App\Policies\UserPolicy;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 use Spatie\Permission\Models\Permission;
 
@@ -17,7 +19,10 @@ class RolePermissionController extends Controller
      */
     public function index(): View
     {
-        $users = User::with(['roles', 'permissions'])->orderBy('name')->get();
+        $users = User::with(['roles', 'permissions'])
+            ->orderBy('name')
+            ->paginate(20)
+            ->withQueryString();
 
         return view('pages.role-permission', compact('users'));
     }
@@ -205,12 +210,32 @@ class RolePermissionController extends Controller
             }
         }
 
-        // Sync role
-        $user->syncRoles([$validated['user_role']]);
-
-        // Sync direct permissions
+        $oldRole = $user->roles->pluck('name')->first();
+        $oldPermissions = $user->permissions->pluck('name')->sort()->values()->all();
         $permissions = $validated['user_permissions'] ?? [];
-        $user->syncPermissions($permissions);
+
+        DB::transaction(function () use ($user, $validated, $permissions, $oldRole, $oldPermissions, $request): void {
+            $user->syncRoles([$validated['user_role']]);
+            $user->syncPermissions($permissions);
+
+            AuditLog::create([
+                'user_id' => Auth::id(),
+                'action' => 'user.permissions_updated',
+                'model_type' => User::class,
+                'model_id' => $user->id,
+                'old_values' => [
+                    'role' => $oldRole,
+                    'permissions' => $oldPermissions,
+                ],
+                'new_values' => [
+                    'role' => $validated['user_role'],
+                    'permissions' => collect($permissions)->sort()->values()->all(),
+                ],
+                'ip_address' => $request->ip(),
+                'user_agent' => $request->userAgent(),
+                'created_at' => now(),
+            ]);
+        });
 
         return redirect()->route('role-permission')->with('success', "Hak akses pengguna {$user->name} berhasil diperbarui!");
     }

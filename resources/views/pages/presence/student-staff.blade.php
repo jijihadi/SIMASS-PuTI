@@ -26,7 +26,7 @@
       <div class="bg-white dark:bg-gray-900 rounded-2xl border border-gray-200 dark:border-gray-800 p-4 lg:p-5 card-hover">
         <div class="flex items-center justify-between">
           <div class="w-10 h-10 rounded-xl bg-telkom-100 dark:bg-telkom-900/30 flex items-center justify-center">
-            <i data-lucide="users" class="w-5 h-5 text-telkom-600 dark:text-telkom-400"></i>
+            <iconify-icon icon="lucide:users" class="text-xl text-telkom-600 dark:text-telkom-400" aria-hidden="true"></iconify-icon>
           </div>
           <span class="text-xs font-semibold text-telkom-600">Total</span>
         </div>
@@ -38,7 +38,7 @@
         class="bg-white dark:bg-gray-900 rounded-2xl border border-gray-200 dark:border-gray-800 p-4 lg:p-5 card-hover">
         <div class="flex items-center justify-between">
           <div class="w-10 h-10 rounded-xl bg-green-100 dark:bg-green-900/30 flex items-center justify-center">
-            <i data-lucide="check-circle" class="w-5 h-5 text-green-600 dark:text-green-400"></i>
+            <iconify-icon icon="lucide:check-circle" class="text-xl text-green-600 dark:text-green-400" aria-hidden="true"></iconify-icon>
           </div>
           <span class="text-xs font-semibold text-green-600">{{ $activePercentage }}%</span>
         </div>
@@ -50,7 +50,7 @@
         class="bg-white dark:bg-gray-900 rounded-2xl border border-gray-200 dark:border-gray-800 p-4 lg:p-5 card-hover">
         <div class="flex items-center justify-between">
           <div class="w-10 h-10 rounded-xl bg-purple-100 dark:bg-purple-900/30 flex items-center justify-center">
-            <i data-lucide="scan-face" class="w-5 h-5 text-purple-600 dark:text-purple-400"></i>
+            <iconify-icon icon="lucide:scan-face" class="text-xl text-purple-600 dark:text-purple-400" aria-hidden="true"></iconify-icon>
           </div>
           <span class="text-xs font-semibold text-purple-600">Registered</span>
         </div>
@@ -62,7 +62,7 @@
         class="bg-white dark:bg-gray-900 rounded-2xl border border-gray-200 dark:border-gray-800 p-4 lg:p-5 card-hover">
         <div class="flex items-center justify-between">
           <div class="w-10 h-10 rounded-xl bg-blue-100 dark:bg-blue-900/30 flex items-center justify-center">
-            <i data-lucide="users" class="w-5 h-5 text-blue-600 dark:text-blue-400"></i>
+            <iconify-icon icon="lucide:users" class="text-xl text-blue-600 dark:text-blue-400" aria-hidden="true"></iconify-icon>
           </div>
           <span class="text-xs font-semibold text-blue-600">Staff</span>
         </div>
@@ -79,7 +79,7 @@
         class="p-4 lg:p-5 border-b border-gray-100 dark:border-gray-800 flex flex-wrap items-center justify-between gap-3">
         <div class="flex flex-wrap items-center gap-3 flex-1 min-w-0">
           <form method="GET" action="{{ route('presence.student-staff') }}" class="flex items-center gap-2 px-3 py-2 bg-gray-100 dark:bg-gray-800 rounded-xl flex-1 max-w-xs">
-            <i data-lucide="search" class="w-4 h-4 text-gray-400 shrink-0"></i>
+            <iconify-icon icon="lucide:search" class="text-base text-gray-400 shrink-0" aria-hidden="true"></iconify-icon>
             <input type="text" name="search" value="{{ $search }}" placeholder="Cari nama, NIM, atau email..."
               class="bg-transparent text-sm outline-none flex-1 min-w-0">
             @if($statusFilter !== 'all')
@@ -149,13 +149,13 @@
                   @if ($staff['role'] === 'Web Developer')
                     <span
                       class="inline-flex items-center gap-1.5 px-3 py-1 text-xs font-semibold rounded-full bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400">
-                      <i data-lucide="code" class="w-3.5 h-3.5"></i>
+                      <iconify-icon icon="lucide:code" class="text-sm" aria-hidden="true"></iconify-icon>
                       {{ $staff['role'] }}
                     </span>
                   @else
                     <span
                       class="inline-flex items-center gap-1.5 px-3 py-1 text-xs font-semibold rounded-full bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-400">
-                      <i data-lucide="palette" class="w-3.5 h-3.5"></i>
+                      <iconify-icon icon="lucide:palette" class="text-sm" aria-hidden="true"></iconify-icon>
                       {{ $staff['role'] }}
                     </span>
                   @endif
@@ -176,15 +176,10 @@
 
                 <!-- Status Akun -->
                 <td class="px-5 py-4">
-                  <form action="{{ route('presence.student-staff.toggle-status', $staff['id']) }}" method="POST">
+                  <form action="{{ route('presence.student-staff.toggle-status', $staff['id']) }}" method="POST" class="inline-flex items-center">
                     @csrf
                     @method('PATCH')
-                    <button type="submit"
-                      class="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-semibold rounded-full border transition {{ $staff['is_active'] ? 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-800' : 'bg-rose-50 text-rose-700 border-rose-200 hover:bg-rose-100 dark:bg-rose-950/50 dark:text-rose-300 dark:border-rose-800' }}"
-                      title="Klik untuk ubah status">
-                      <span class="w-1.5 h-1.5 rounded-full {{ $staff['is_active'] ? 'bg-emerald-500' : 'bg-rose-500' }}"></span>
-                      {{ $staff['is_active'] ? 'Aktif' : 'Nonaktif' }}
-                    </button>
+                    <x-status-toggle mode="submit" :checked="(bool) $staff['is_active']" title="Klik untuk ubah status" />
                   </form>
                 </td>
 
@@ -193,13 +188,13 @@
                   @if ($staff['face_registered'])
                     <span
                       class="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-semibold rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400">
-                      <i data-lucide="scan-face" class="w-3.5 h-3.5"></i>
+                      <iconify-icon icon="lucide:scan-face" class="text-sm" aria-hidden="true"></iconify-icon>
                       Terdaftar
                     </span>
                   @else
                     <span
                       class="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-semibold rounded-full bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400">
-                      <i data-lucide="alert-circle" class="w-3.5 h-3.5"></i>
+                      <iconify-icon icon="lucide:alert-circle" class="text-sm" aria-hidden="true"></iconify-icon>
                       Belum Terdaftar
                     </span>
                   @endif
@@ -243,7 +238,7 @@
               </div>
             </div>
 
-            <div class="grid grid-cols-4 gap-2 text-xs pt-1">
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs pt-1">
               <div>
                 <p class="text-gray-400">Jabatan</p>
                 <p class="font-medium text-gray-700 dark:text-gray-300 mt-0.5 truncate">{{ $staff['role'] }}</p>
@@ -254,12 +249,10 @@
               </div>
               <div>
                 <p class="text-gray-400">Status</p>
-                <form action="{{ route('presence.student-staff.toggle-status', $staff['id']) }}" method="POST" class="mt-0.5">
+                <form action="{{ route('presence.student-staff.toggle-status', $staff['id']) }}" method="POST" class="mt-0.5 inline-flex items-center">
                   @csrf
                   @method('PATCH')
-                  <button type="submit" class="text-xs font-semibold {{ $staff['is_active'] ? 'text-emerald-600' : 'text-rose-600' }}">
-                    {{ $staff['is_active'] ? 'Aktif' : 'Nonaktif' }}
-                  </button>
+                  <x-status-toggle mode="submit" :checked="(bool) $staff['is_active']" title="Klik untuk ubah status" />
                 </form>
               </div>
               <div>
@@ -289,7 +282,7 @@
       </div>
 
       <!-- Pagination -->
-      <div class="p-4 border-t border-gray-100 dark:border-gray-800 flex items-center justify-between text-sm">
+      <div class="p-4 border-t border-gray-100 dark:border-gray-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-sm">
         <p class="text-gray-500 text-xs sm:text-sm">
           Menampilkan {{ $paginator->firstItem() ?? 0 }} - {{ $paginator->lastItem() ?? 0 }} dari {{ $paginator->total() }} Staff
         </p>
@@ -298,11 +291,11 @@
             {{-- Previous Page Link --}}
             @if ($paginator->onFirstPage())
               <button disabled class="w-8 h-8 rounded-lg border border-gray-200 dark:border-gray-700 flex items-center justify-center text-gray-300 dark:text-gray-600 cursor-not-allowed">
-                <i data-lucide="chevron-left" class="w-4 h-4"></i>
+                <iconify-icon icon="lucide:chevron-left" class="text-base" aria-hidden="true"></iconify-icon>
               </button>
             @else
               <a href="{{ $paginator->previousPageUrl() }}" class="w-8 h-8 rounded-lg border border-gray-200 dark:border-gray-700 flex items-center justify-center hover:bg-gray-50 dark:hover:bg-gray-800 text-gray-700 dark:text-gray-300">
-                <i data-lucide="chevron-left" class="w-4 h-4"></i>
+                <iconify-icon icon="lucide:chevron-left" class="text-base" aria-hidden="true"></iconify-icon>
               </a>
             @endif
 
@@ -318,11 +311,11 @@
             {{-- Next Page Link --}}
             @if ($paginator->hasMorePages())
               <a href="{{ $paginator->nextPageUrl() }}" class="w-8 h-8 rounded-lg border border-gray-200 dark:border-gray-700 flex items-center justify-center hover:bg-gray-50 dark:hover:bg-gray-800 text-gray-700 dark:text-gray-300">
-                <i data-lucide="chevron-right" class="w-4 h-4"></i>
+                <iconify-icon icon="lucide:chevron-right" class="text-base" aria-hidden="true"></iconify-icon>
               </a>
             @else
               <button disabled class="w-8 h-8 rounded-lg border border-gray-200 dark:border-gray-700 flex items-center justify-center text-gray-300 dark:text-gray-600 cursor-not-allowed">
-                <i data-lucide="chevron-right" class="w-4 h-4"></i>
+                <iconify-icon icon="lucide:chevron-right" class="text-base" aria-hidden="true"></iconify-icon>
               </button>
             @endif
           </div>
@@ -373,13 +366,8 @@
           <option value="Staf">Staf</option>
         </select>
       </div>
-      <div>
-        <label class="block text-xs font-semibold text-gray-500 mb-1">Status Akun</label>
-        <select name="is_active" required
-          class="w-full px-4 py-2.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 text-sm focus:outline-none focus:ring-2 focus:ring-telkom-500">
-          <option value="1" selected>Aktif</option>
-          <option value="0">Nonaktif</option>
-        </select>
+      <div class="pt-1">
+        <x-status-toggle name="is_active" id="create_is_active" :checked="true" label="Akun Aktif" />
       </div>
       <div>
         <label class="block text-xs font-semibold text-gray-500 mb-1">Password</label>
@@ -387,8 +375,9 @@
           class="w-full px-4 py-2.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 text-sm focus:outline-none focus:ring-2 focus:ring-telkom-500">
       </div>
       <div class="pt-2">
-        <button type="submit"
-          class="w-full py-2.5 gradient-telkom text-white rounded-xl text-sm font-semibold hover:opacity-90 transition">Tambah Staff</button>
+        <x-button type="submit" variant="primary" size="lg" class="w-full">
+          Tambah Staff
+        </x-button>
       </div>
     </form>
   </x-modal>
@@ -436,13 +425,8 @@
           <option value="Staf">Staf</option>
         </select>
       </div>
-      <div>
-        <label class="block text-xs font-semibold text-gray-500 mb-1">Status Akun</label>
-        <select id="edit_is_active" name="is_active" required
-          class="w-full px-4 py-2.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 text-sm focus:outline-none focus:ring-2 focus:ring-telkom-500">
-          <option value="1">Aktif</option>
-          <option value="0">Nonaktif</option>
-        </select>
+      <div class="pt-1">
+        <x-status-toggle name="is_active" id="edit_is_active" label="Akun Aktif" />
       </div>
       <div>
         <label class="block text-xs font-semibold text-gray-500 mb-1">Password Baru (Kosongkan jika tidak diubah)</label>
@@ -450,8 +434,9 @@
           class="w-full px-4 py-2.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 text-sm focus:outline-none focus:ring-2 focus:ring-telkom-500">
       </div>
       <div class="pt-2">
-        <button type="submit"
-          class="w-full py-2.5 gradient-telkom text-white rounded-xl text-sm font-semibold hover:opacity-90 transition">Simpan Perubahan</button>
+        <x-button type="submit" variant="primary" size="lg" class="w-full">
+          Simpan Perubahan
+        </x-button>
       </div>
     </form>
   </x-modal>
@@ -472,7 +457,7 @@
       document.getElementById('edit_position').value = position;
       document.getElementById('edit_email').value = email;
       document.getElementById('edit_type').value = type;
-      document.getElementById('edit_is_active').value = isActive ? '1' : '0';
+      document.getElementById('edit_is_active').checked = Boolean(isActive);
       openModal('editStaffModal');
     }
   </script>

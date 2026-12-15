@@ -447,17 +447,11 @@ html.dark .theme-toggle-moon {
 
 /* Portal hub */
 body:has(> main.max-w-5xl) {
-    background:
-        radial-gradient(circle at 8% 5%, rgba(182, 37, 42, 0.1), transparent 28rem),
-        radial-gradient(circle at 92% 92%, rgba(147, 28, 32, 0.08), transparent 30rem),
-        #f8fafc;
+    background: #f8fafc;
 }
 
 .dark body:has(> main.max-w-5xl) {
-    background:
-        radial-gradient(circle at 8% 5%, rgba(182, 37, 42, 0.16), transparent 28rem),
-        radial-gradient(circle at 92% 92%, rgba(115, 19, 23, 0.14), transparent 30rem),
-        #030712;
+    background: #030712;
 }
 
 body:has(> main.max-w-5xl) > header {
@@ -511,7 +505,7 @@ body:has(> main.max-w-5xl) > main > div:first-child {
     overflow: hidden;
     border: 1px solid rgba(255, 255, 255, 0.14);
     border-radius: 2rem;
-    background: linear-gradient(135deg, #731317 0%, #b6252a 58%, #931c20 100%);
+    background: #b6252a;
     padding: 3.5rem 2rem;
     color: #ffffff;
     box-shadow: 0 28px 60px -32px rgba(69, 10, 14, 0.85);
@@ -583,7 +577,7 @@ body:has(> main.max-w-5xl) > main > .grid > a::before {
     position: absolute;
     inset: 0 0 auto;
     height: 0.3rem;
-    background: linear-gradient(90deg, #731317, #b6252a);
+    background: #b6252a;
 }
 
 body:has(> main.max-w-5xl) > main > .grid > a:hover {

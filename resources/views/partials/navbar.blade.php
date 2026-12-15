@@ -27,7 +27,7 @@
                         srcset="https://flagcdn.com/w40/id.png 2x" class="w-5 h-3.5 object-cover rounded-sm shadow-sm"
                         alt="ID">
                     <span id="currentLangLabel" class="text-xs font-bold hidden sm:inline">ID</span>
-                    <i data-lucide="chevron-down" class="w-3 h-3 text-gray-400"></i>
+                    <iconify-icon icon="lucide:chevron-down" class="text-xs text-gray-400" aria-hidden="true"></iconify-icon>
                 </button>
 
                 <!-- Dropdown Menu -->
@@ -53,8 +53,8 @@
             <!-- Dark mode -->
             <button type="button" onclick="toggleDark()"
                 class="p-2.5 rounded-xl bg-gray-100 dark:bg-gray-800 hover:bg-gray-200 dark:hover:bg-gray-700 transition flex items-center justify-center">
-                <i data-lucide="sun" class="w-5 h-5 theme-toggle-sun text-amber-500"></i>
-                <i data-lucide="moon" class="w-5 h-5 theme-toggle-moon text-indigo-400"></i>
+                <iconify-icon icon="lucide:sun" class="text-xl theme-toggle-sun text-amber-500" aria-hidden="true"></iconify-icon>
+                <iconify-icon icon="lucide:moon" class="text-xl theme-toggle-moon text-indigo-400" aria-hidden="true"></iconify-icon>
             </button>
 
             <!-- Notif -->

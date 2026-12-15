@@ -18,7 +18,6 @@
             'color_hex' => '#b6252a',
             'color_hover' => 'rgba(182, 37, 42, 0.08)',
             'shadow_hex' => 'rgba(182, 37, 42, 0.35)',
-            'dot' => 'bg-[#b6252a]',
             'back_hover' => 'hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40 dark:hover:text-red-400',
             'avatar_ring' => 'ring-red-100 dark:ring-red-900',
             'avatar_text' => 'text-red-600 dark:text-red-400',
@@ -31,7 +30,6 @@
             'color_hex' => '#059669',
             'color_hover' => 'rgba(5, 150, 105, 0.08)',
             'shadow_hex' => 'rgba(5, 150, 105, 0.35)',
-            'dot' => 'bg-emerald-600',
             'back_hover' =>
                 'hover:text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 dark:hover:text-emerald-400',
             'avatar_ring' => 'ring-emerald-100 dark:ring-emerald-900',
@@ -45,7 +43,6 @@
             'color_hex' => '#7c3aed',
             'color_hover' => 'rgba(124, 58, 237, 0.08)',
             'shadow_hex' => 'rgba(124, 58, 237, 0.35)',
-            'dot' => 'bg-purple-600',
             'back_hover' =>
                 'hover:text-purple-600 hover:bg-purple-50 dark:hover:bg-purple-950/40 dark:hover:text-purple-400',
             'avatar_ring' => 'ring-purple-100 dark:ring-purple-900',
@@ -59,7 +56,6 @@
             'color_hex' => '#1e293b',
             'color_hover' => 'rgba(30, 41, 59, 0.08)',
             'shadow_hex' => 'rgba(30, 41, 59, 0.35)',
-            'dot' => 'bg-slate-700',
             'back_hover' => 'hover:text-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 dark:hover:text-slate-200',
             'avatar_ring' => 'ring-slate-200 dark:ring-slate-700',
             'avatar_text' => 'text-slate-700 dark:text-slate-200',
@@ -214,7 +210,7 @@
                 'icon' => 'wrench',
                 'item' => 'Maintenance & Bulk',
                 'route' => 'inventory.maintenances.index',
-                'active' => ['inventory.maintenances.*', 'inventory.bulk.*'],
+                'active' => ['inventory.maintenances.*', 'inventory.bulk.*', 'inventory.schedules.*'],
                 'permission' => 'manage-maintenance',
             ],
             [
@@ -266,13 +262,9 @@
                 <img src="{{ asset('logo-puti.webp') }}" class="w-full h-full object-contain" alt="PuTI Logo">
             </div>
             <div class="min-w-0 flex-1">
-                <div class="flex items-center gap-1.5">
-                    <p class="font-bold text-sm leading-tight text-gray-900 dark:text-white truncate">
-                        {{ $currentTheme['title'] }}
-                    </p>
-                    <span class="w-2 h-2 rounded-full shrink-0 {{ $currentTheme['dot'] }}"
-                        title="{{ $currentTheme['title'] }}"></span>
-                </div>
+                <p class="font-bold text-sm leading-tight text-gray-900 dark:text-white truncate">
+                    {{ $currentTheme['title'] }}
+                </p>
                 <p class="text-xs text-gray-500 dark:text-gray-400 mt-0.5">Kampus Surabaya</p>
             </div>
         </div>
@@ -282,7 +274,7 @@
     <div class="px-3 pt-3 pb-1">
         <a href="{{ route('portal') }}"
             class="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-gray-600 dark:text-gray-400 {{ $currentTheme['back_hover'] }} border border-dashed border-gray-200 dark:border-gray-800 transition">
-            <i data-lucide="arrow-left" class="w-4 h-4 shrink-0"></i>
+            <iconify-icon icon="lucide:arrow-left" class="text-base shrink-0" aria-hidden="true"></iconify-icon>
             <span>Kembali ke Portal Hub</span>
         </a>
     </div>
@@ -307,6 +299,8 @@
                         $sidebarUnassignedCount = (int) ($staffUnassignedTicketsCount ?? 0);
                         $sidebarNotifyCount = (int) ($staffTotalNotifyCount ?? ($sidebarAssignedCount + $sidebarUnassignedCount));
                         $showTaskNotify = $item['route'] === 'ticket.tasks' && $sidebarNotifyCount > 0;
+                        $sidebarOverdueMaint = (int) ($overdueMaintenanceSchedulesCount ?? 0);
+                        $showMaintOverdue = $item['route'] === 'inventory.maintenances.index' && $sidebarOverdueMaint > 0;
                         $sidebarTooltipParts = [];
                         if ($sidebarAssignedCount > 0) {
                             $sidebarTooltipParts[] = "{$sidebarAssignedCount} tugas Anda";
@@ -318,14 +312,21 @@
                     @endphp
                     <a href="{{ route($item['route']) }}"
                         class="nav-item {{ $isActive ? 'active' : '' }} w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-gray-700 dark:text-gray-300 transition">
-                        <i data-lucide="{{ $item['icon'] }}" class="w-5 h-5 shrink-0"></i>
+                        <iconify-icon icon="{{ str_contains((string) ($item['icon']), ':') ? $item['icon'] : 'lucide:' . ($item['icon']) }}" class="text-xl shrink-0" aria-hidden="true"></iconify-icon>
                         <span class="truncate">{{ $item['item'] }}</span>
                         @if ($showTaskNotify)
                             <span
                                 title="{{ $sidebarTooltip }}"
                                 class="ml-auto inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 {{ $isActive ? 'bg-white/20 text-white' : (($staffHasUrgentAssigned ?? false) ? 'bg-rose-600 text-white' : 'bg-telkom-600 text-white') }}">
-                                <i data-lucide="bell-ring" class="w-3 h-3 shrink-0"></i>
+                                <iconify-icon icon="lucide:bell-ring" class="text-xs shrink-0" aria-hidden="true"></iconify-icon>
                                 <span>{{ $sidebarNotifyCount > 99 ? '99+' : $sidebarNotifyCount }}</span>
+                            </span>
+                        @elseif ($showMaintOverdue)
+                            <span
+                                title="{{ $sidebarOverdueMaint }} jadwal maintenance rutin terlambat"
+                                class="ml-auto inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 {{ $isActive ? 'bg-white/20 text-white' : 'bg-rose-600 text-white' }}">
+                                <iconify-icon icon="lucide:alert-octagon" class="text-xs shrink-0" aria-hidden="true"></iconify-icon>
+                                <span>{{ $sidebarOverdueMaint > 99 ? '99+' : $sidebarOverdueMaint }}</span>
                             </span>
                         @endif
                     </a>
@@ -352,7 +353,7 @@
                 <p class="text-xs text-gray-500 dark:text-gray-400 truncate mt-0.5">
                     {{ auth()->user()->position ?? (auth()->user()->getRoleNames()->first() ?? '-') }}</p>
             </div>
-            <i data-lucide="chevron-right" class="w-4 h-4 text-gray-400 shrink-0"></i>
+            <iconify-icon icon="lucide:chevron-right" class="text-base text-gray-400 shrink-0" aria-hidden="true"></iconify-icon>
         </a>
     </div>
 </aside>

@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Enums\InventoryAssetType;
 use App\Enums\InventoryCondition;
 use App\Enums\InventoryStatus;
+use App\Enums\MaintenanceCycle;
 use Database\Factories\InventoryItemFactory;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -222,13 +223,11 @@ class InventoryItem extends Model
 
     public function getMaintenanceCycleLabelAttribute(): ?string
     {
-        return match ($this->maintenance_cycle) {
-            'monthly' => 'Bulanan',
-            'quarterly' => 'Triwulan (3 Bulan)',
-            'semester' => 'Semester (6 Bulan)',
-            'yearly' => 'Tahunan',
-            default => $this->maintenance_cycle,
-        };
+        if ($this->maintenance_cycle === null) {
+            return null;
+        }
+
+        return MaintenanceCycle::tryFrom((string) $this->maintenance_cycle)?->label() ?? $this->maintenance_cycle;
     }
 
     public function isRenewalOverdue(): bool

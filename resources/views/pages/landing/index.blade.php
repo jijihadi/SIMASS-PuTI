@@ -20,6 +20,7 @@
         href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Inter+Tight:wght@600;700;800&display=swap"
         rel="stylesheet">
     @include('helpers.darkmode')
+    <script src="https://code.iconify.design/iconify-icon/2.3.0/iconify-icon.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     @vite(['resources/css/app.css', 'resources/js/app.js', 'resources/js/landing.js'])
     <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
@@ -144,7 +145,7 @@
                         title="Tiket aktif yang perlu ditangani ({{ $staffTotalNotifyCount }})"
                         aria-label="Tiket aktif yang perlu ditangani ({{ $staffTotalNotifyCount }})"
                         class="relative w-11 h-11 rounded-full border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-telkom-600 dark:text-telkom-400 inline-flex items-center justify-center transition duration-150 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-900 dark:focus-visible:outline-zinc-100">
-                        <i data-lucide="bell-ring" class="w-[18px] h-[18px]" aria-hidden="true"></i>
+                        <iconify-icon icon="lucide:bell-ring" class="w-[18px] h-[18px]" aria-hidden="true"></iconify-icon>
                         <span
                             class="absolute -top-1 -right-1 min-w-[20px] h-5 px-1 rounded-full {{ ($staffHasUrgentAssigned ?? false) ? 'bg-rose-600' : 'bg-telkom-600' }} text-white text-[10px] font-bold flex items-center justify-center ring-2 ring-white dark:ring-zinc-950">
                             {{ $staffTotalNotifyCount > 99 ? '99+' : $staffTotalNotifyCount }}
@@ -154,21 +155,21 @@
 
                 <button type="button" @click="toggleTheme()" aria-label="Ganti tema terang atau gelap"
                     class="w-11 h-11 rounded-full border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 inline-flex items-center justify-center transition duration-150 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-900 dark:focus-visible:outline-zinc-100">
-                    <i x-show="!isDark" data-lucide="moon" class="w-[18px] h-[18px]" aria-hidden="true"></i>
-                    <i x-show="isDark" x-cloak data-lucide="sun" class="w-[18px] h-[18px]" aria-hidden="true"></i>
+                    <iconify-icon icon="lucide:moon" x-show="!isDark" class="w-[18px] h-[18px]" aria-hidden="true"></iconify-icon>
+                    <iconify-icon icon="lucide:sun" x-show="isDark" x-cloak class="w-[18px] h-[18px]" aria-hidden="true"></iconify-icon>
                 </button>
 
                 <button type="button" @click="mobileMenuOpen = !mobileMenuOpen"
                     :aria-expanded="mobileMenuOpen.toString()" aria-label="Buka menu navigasi"
                     class="lg:hidden w-11 h-11 rounded-full border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 inline-flex items-center justify-center transition duration-150 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-900 dark:focus-visible:outline-zinc-100">
-                    <i x-show="!mobileMenuOpen" data-lucide="menu" class="w-[18px] h-[18px]" aria-hidden="true"></i>
-                    <i x-show="mobileMenuOpen" x-cloak data-lucide="x" class="w-[18px] h-[18px]" aria-hidden="true"></i>
+                    <iconify-icon icon="lucide:menu" x-show="!mobileMenuOpen" class="w-[18px] h-[18px]" aria-hidden="true"></iconify-icon>
+                    <iconify-icon icon="lucide:x" x-show="mobileMenuOpen" x-cloak class="w-[18px] h-[18px]" aria-hidden="true"></iconify-icon>
                 </button>
 
                 <x-landing.wa-link :href="$generalWaHref" alpine-href="waLink(null)"
                     aria-label="Chat Admin PuTI lewat WhatsApp"
                     class="hidden sm:inline-flex items-center justify-center gap-2 h-11 px-[18px] rounded-full bg-green-600 dark:bg-green-400 text-zinc-50 dark:text-zinc-950 font-semibold text-sm transition duration-150 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-900 dark:focus-visible:outline-zinc-100">
-                    <i data-lucide="message-circle" class="w-4 h-4" aria-hidden="true"></i>
+                    <iconify-icon icon="lucide:message-circle" class="text-base" aria-hidden="true"></iconify-icon>
                     <span x-text="waLink(null) ? 'Chat Admin PuTI' : 'Nomor WhatsApp belum dikonfigurasi'">
                         {{ $generalWaHref ? 'Chat Admin PuTI' : 'Nomor WhatsApp belum dikonfigurasi' }}
                     </span>
@@ -302,7 +303,7 @@
                 <a href="#laporan"
                     class="inline-flex items-center justify-between gap-2 pt-1 text-[13px] font-semibold text-telkom-600 dark:text-telkom-400 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-900 dark:focus-visible:outline-zinc-100 rounded-lg">
                     <span>Lihat lebih detail</span>
-                    <i data-lucide="arrow-right" class="w-4 h-4" aria-hidden="true"></i>
+                    <iconify-icon icon="lucide:arrow-right" class="text-base" aria-hidden="true"></iconify-icon>
                 </a>
             </aside>
         </section>
@@ -381,7 +382,7 @@
                                 <x-landing.wa-link :href="$svcHref" :alpine-href="'waLinkById(' . \Illuminate\Support\Js::from($svc['id']) . ')'"
                                     aria-label="Chat admin PuTI tentang {{ $svc['title'] }}"
                                     class="min-h-[44px] px-3.5 rounded-xl bg-green-600 dark:bg-green-400 text-zinc-50 dark:text-zinc-950 text-[13px] font-semibold inline-flex items-center gap-[7px] transition duration-150 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-900 dark:focus-visible:outline-zinc-100">
-                                    <i data-lucide="message-circle" class="w-[15px] h-[15px]" aria-hidden="true"></i>
+                                    <iconify-icon icon="lucide:message-circle" class="w-[15px] h-[15px]" aria-hidden="true"></iconify-icon>
                                     <span>{{ $svcHref ? 'Chat admin' : 'Belum aktif' }}</span>
                                 </x-landing.wa-link>
                             </footer>
@@ -397,7 +398,7 @@
                         <button type="button" @click="goToPage(page - 1)" :disabled="page <= 1"
                             aria-label="Halaman sebelumnya"
                             class="min-h-[44px] px-3 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 hover:border-zinc-900 dark:hover:border-zinc-100 text-[13px] font-semibold inline-flex items-center gap-1 transition duration-150 active:scale-[0.98] disabled:opacity-45 disabled:cursor-not-allowed">
-                            <i data-lucide="chevron-left" class="w-4 h-4" aria-hidden="true"></i>
+                            <iconify-icon icon="lucide:chevron-left" class="text-base" aria-hidden="true"></iconify-icon>
                             <span class="hidden sm:inline">Sebelumnya</span>
                         </button>
 
@@ -414,7 +415,7 @@
                             aria-label="Halaman berikutnya"
                             class="min-h-[44px] px-3 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 hover:border-zinc-900 dark:hover:border-zinc-100 text-[13px] font-semibold inline-flex items-center gap-1 transition duration-150 active:scale-[0.98] disabled:opacity-45 disabled:cursor-not-allowed">
                             <span class="hidden sm:inline">Berikutnya</span>
-                            <i data-lucide="chevron-right" class="w-4 h-4" aria-hidden="true"></i>
+                            <iconify-icon icon="lucide:chevron-right" class="text-base" aria-hidden="true"></iconify-icon>
                         </button>
                     </div>
                 </nav>
@@ -473,10 +474,8 @@
                         <button type="button" @click="copyPreviewMessage()"
                             class="min-h-[36px] px-3 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 hover:border-zinc-900 dark:hover:border-zinc-100 text-xs font-semibold text-zinc-800 dark:text-zinc-100 inline-flex items-center gap-1.5 transition duration-150 active:scale-[0.98] shrink-0"
                             aria-label="Salin template pesan WhatsApp">
-                            <i x-show="!copiedPreview" data-lucide="copy" class="w-3.5 h-3.5"
-                                aria-hidden="true"></i>
-                            <i x-show="copiedPreview" x-cloak data-lucide="check"
-                                class="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" aria-hidden="true"></i>
+                            <iconify-icon icon="lucide:copy" x-show="!copiedPreview" class="text-sm" aria-hidden="true"></iconify-icon>
+                            <iconify-icon icon="lucide:check" x-show="copiedPreview" x-cloak class="text-sm text-emerald-600 dark:text-emerald-400" aria-hidden="true"></iconify-icon>
                             <span x-text="copiedPreview ? 'Tersalin' : 'Salin pesan'">Salin pesan</span>
                         </button>
                     </div>
@@ -505,7 +504,7 @@
                                 <div
                                     class="mt-2 flex items-center justify-end gap-1 text-[11px] text-zinc-600 dark:text-emerald-200/80">
                                     <span>08:01</span>
-                                    <i data-lucide="check-check" class="w-3.5 h-3.5" aria-hidden="true"></i>
+                                    <iconify-icon icon="lucide:check-check" class="text-sm" aria-hidden="true"></iconify-icon>
                                 </div>
                             </div>
                         </div>
@@ -642,7 +641,7 @@
         class="block sm:hidden fixed inset-x-0 bottom-0 px-4 pt-2.5 pb-[18px] bg-[#f8f8f8] dark:bg-zinc-950 border-t border-zinc-200 dark:border-zinc-800 z-40">
         <x-landing.wa-link :href="$generalWaHref" alpine-href="waLink(null)" aria-label="Chat Admin PuTI lewat WhatsApp"
             class="h-[52px] rounded-2xl bg-green-600 hover:bg-green-700 text-white font-semibold text-[15px] flex items-center justify-center gap-2 transition duration-150 active:scale-[0.98]">
-            <i data-lucide="message-circle" class="w-[18px] h-[18px] text-white" aria-hidden="true"></i>
+            <iconify-icon icon="lucide:message-circle" class="w-[18px] h-[18px] text-white" aria-hidden="true"></iconify-icon>
             <span x-text="waLink(null) ? 'Chat Admin PuTI' : 'Nomor WhatsApp belum dikonfigurasi'">
                 {{ $generalWaHref ? 'Chat Admin PuTI' : 'Nomor WhatsApp belum dikonfigurasi' }}
             </span>

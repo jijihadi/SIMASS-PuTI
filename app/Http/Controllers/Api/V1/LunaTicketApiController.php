@@ -194,7 +194,7 @@ class LunaTicketApiController extends Controller
 
         // Privacy Guardrail: prevent storing raw passwords/PINs from WhatsApp chat
         if ($this->containsSensitiveCredentials($validated['description'])) {
-            $warning = '⚠️ Mohon jangan menuliskan kata sandi, PIN, atau kredensial rahasia Anda pada laporan WhatsApp. Silakan kirim ulang laporan kendala tanpa menyertakan kata sandi.';
+            $warning = 'Peringatan Privasi: Mohon jangan menuliskan kata sandi, PIN, atau kredensial rahasia Anda pada laporan WhatsApp. Silakan kirim ulang laporan kendala tanpa menyertakan kata sandi.';
 
             return response()->json([
                 'success' => false,
@@ -424,7 +424,7 @@ class LunaTicketApiController extends Controller
             $lunaReply = "Halo! Laporan Anda melalui WhatsApp telah diterima oleh **Luna AI PuTI Surabaya** dengan nomor tiket **{$ticket->ticket_number}** (Status: **{$ticket->user_status_label}**).";
 
             if ($authority === 'central') {
-                $lunaReply = "Halo! Saya **Luna AI** dari PuTI Surabaya. Laporan Anda telah kami terima dan tercatat dengan nomor **{$ticket->ticket_number}**.\n\nKarena layanan **{$ticket->service_item}** memerlukan sinkronisasi pada sistem terpusat, tim PuTI Surabaya sedang mengawal dan mengoordinasikan laporan Anda bersama tim sistem terpusat Telkom University. 😊";
+                $lunaReply = "Halo! Saya **Luna AI** dari PuTI Surabaya. Laporan Anda telah kami terima dan tercatat dengan nomor **{$ticket->ticket_number}**.\n\nKarena layanan **{$ticket->service_item}** memerlukan sinkronisasi pada sistem terpusat, tim PuTI Surabaya sedang mengawal dan mengoordinasikan laporan Anda bersama tim sistem terpusat Telkom University.";
 
                 TicketMessage::create([
                     'ticket_id' => $ticket->id,
@@ -552,7 +552,7 @@ class LunaTicketApiController extends Controller
             return response()->json([
                 'success' => false,
                 'message' => 'Balasan ditolak oleh Privacy Guardrail karena terdeteksi memuat kata sandi/PIN.',
-                'luna_reply' => '⚠️ Mohon jangan menuliskan kata sandi, PIN, atau kredensial rahasia Anda. Silakan kirim ulang balasan tanpa menyertakan kata sandi.',
+                'luna_reply' => 'Peringatan Privasi: Mohon jangan menuliskan kata sandi, PIN, atau kredensial rahasia Anda. Silakan kirim ulang balasan tanpa menyertakan kata sandi.',
                 'errors' => ['message' => ['Terdeteksi informasi kredensial sensitif (password/PIN).']],
             ], 422);
         }
@@ -685,7 +685,7 @@ class LunaTicketApiController extends Controller
                 'ticket_id' => $ticket->id,
                 'user_id' => $ticket->user_id,
                 'sender_type' => 'system',
-                'message' => '🚫 **Tiket Dibatalkan (WhatsApp):** Tiket dibatalkan melalui Luna AI WhatsApp.',
+                'message' => '**Tiket Dibatalkan (WhatsApp):** Tiket dibatalkan melalui Luna AI WhatsApp.',
             ]);
         });
 

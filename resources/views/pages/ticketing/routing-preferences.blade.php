@@ -69,7 +69,7 @@
         @if (session('success'))
             <div
                 class="p-4 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-900 text-emerald-700 dark:text-emerald-400 text-xs font-semibold flex items-center gap-2">
-                <i data-lucide="check-circle" class="w-4 h-4 shrink-0"></i>
+                <iconify-icon icon="lucide:check-circle" class="text-base shrink-0" aria-hidden="true"></iconify-icon>
                 <span>{{ session('success') }}</span>
             </div>
         @endif
@@ -79,7 +79,7 @@
                 class="p-4 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 text-rose-700 dark:text-rose-400 text-xs font-semibold space-y-1">
                 @foreach ($errors->all() as $error)
                     <p class="flex items-center gap-2">
-                        <i data-lucide="alert-triangle" class="w-4 h-4 shrink-0"></i>
+                        <iconify-icon icon="lucide:alert-triangle" class="text-base shrink-0" aria-hidden="true"></iconify-icon>
                         <span>{{ $error }}</span>
                     </p>
                 @endforeach
@@ -122,7 +122,7 @@
                     ? 'gradient-telkom text-white shadow-sm'
                     : 'bg-white dark:bg-gray-900 text-gray-600 dark:text-gray-300 border border-gray-200 dark:border-gray-800 hover:bg-gray-50 dark:hover:bg-gray-800'"
                 class="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold active:scale-[0.98] transition duration-150">
-                <i data-lucide="layers" class="w-4 h-4 shrink-0"></i>
+                <iconify-icon icon="lucide:layers" class="text-base shrink-0" aria-hidden="true"></iconify-icon>
                 <span>Routing Layanan</span>
                 <span class="px-1.5 py-0.5 rounded-full text-[10px] font-semibold"
                     :class="tab === 'services' ? 'bg-white/20 text-white' : 'bg-gray-100 dark:bg-gray-800 text-gray-500 dark:text-gray-400'">
@@ -138,7 +138,7 @@
                     ? 'gradient-telkom text-white shadow-sm'
                     : 'bg-white dark:bg-gray-900 text-gray-600 dark:text-gray-300 border border-gray-200 dark:border-gray-800 hover:bg-gray-50 dark:hover:bg-gray-800'"
                 class="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold active:scale-[0.98] transition duration-150">
-                <i data-lucide="user-cog" class="w-4 h-4 shrink-0"></i>
+                <iconify-icon icon="lucide:user-cog" class="text-base shrink-0" aria-hidden="true"></iconify-icon>
                 <span>Eligibilitas & PIC Layanan Pegawai</span>
                 <span class="px-1.5 py-0.5 rounded-full text-[10px] font-semibold"
                     :class="tab === 'staff' ? 'bg-white/20 text-white' : 'bg-gray-100 dark:bg-gray-800 text-gray-500 dark:text-gray-400'">
@@ -158,8 +158,7 @@
                 <div
                     class="p-4 border-b border-gray-100 dark:border-gray-800 flex flex-col sm:flex-row sm:items-center gap-3">
                     <div class="relative flex-1">
-                        <i data-lucide="search"
-                            class="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                        <iconify-icon icon="lucide:search" class="text-base text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true"></iconify-icon>
                         <input type="text" x-model="serviceSearch" placeholder="Cari nama layanan atau kategori..."
                             class="{{ $controlClass }} pl-10">
                     </div>
@@ -288,8 +287,7 @@
                 <!-- Standardized Filter Toolbar -->
                 <div class="p-4 border-b border-gray-100 dark:border-gray-800">
                     <div class="relative max-w-md">
-                        <i data-lucide="search"
-                            class="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                        <iconify-icon icon="lucide:search" class="text-base text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true"></iconify-icon>
                         <input type="text" x-model="staffSearch" placeholder="Cari nama pegawai, username, atau unit..."
                             class="{{ $controlClass }} pl-10">
                     </div>
@@ -343,18 +341,13 @@
                                     </td>
 
                                     <td class="px-5 py-3.5 align-middle">
-                                        <label
-                                            class="inline-flex items-center gap-2.5 h-[38px] px-3 rounded-xl border cursor-pointer select-none transition"
-                                            :class="staffDrafts[@js($uid)].can_be_pic
-                                                ? 'border-emerald-200 dark:border-emerald-900 bg-emerald-50/70 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-300'
-                                                : 'border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-950 text-gray-500 dark:text-gray-400'">
-                                            <input type="checkbox"
-                                                x-model="staffDrafts[@js($uid)].can_be_pic"
-                                                @change="onToggleStaffCanBePic(@js($uid))"
-                                                class="rounded border-gray-300 dark:border-gray-600 text-telkom-600 focus:ring-telkom-500">
-                                            <span class="text-xs font-semibold"
-                                                x-text="staffDrafts[@js($uid)].can_be_pic ? 'Boleh PIC' : 'Non-PIC (Tim)'"></span>
-                                        </label>
+                                        <x-status-toggle
+                                            id="staff-pic-{{ $uid }}"
+                                            :include-hidden="false"
+                                            x-model="staffDrafts[{{ Js::from($uid) }}].can_be_pic"
+                                            @change="onToggleStaffCanBePic({{ Js::from($uid) }})">
+                                            <span x-text="staffDrafts[@js($uid)].can_be_pic ? 'Boleh PIC' : 'Non-PIC (Tim)'"></span>
+                                        </x-status-toggle>
                                     </td>
 
                                     <td class="px-5 py-3.5 align-middle">

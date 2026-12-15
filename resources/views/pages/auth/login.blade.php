@@ -33,7 +33,7 @@
         <div
           class="mb-4 p-4 rounded-xl bg-orange-50 dark:bg-orange-900/20 border border-orange-200 dark:border-orange-800 text-sm shake-error">
           <div class="flex items-start gap-3">
-            <i data-lucide="alert-triangle" class="w-5 h-5 text-orange-500 mt-0.5 shrink-0"></i>
+            <iconify-icon icon="lucide:alert-triangle" class="text-xl text-orange-500 mt-0.5 shrink-0" aria-hidden="true"></iconify-icon>
             <div>
               <p class="font-bold text-orange-800 dark:text-orange-300">Akun Sementara Dikunci</p>
               <p class="text-orange-700 dark:text-orange-400 mt-0.5">Terlalu banyak percobaan login yang gagal.</p>
@@ -74,17 +74,17 @@
           <button type="button" onclick="togglePassword()"
             class="absolute inset-y-0 right-0 pr-3 flex items-center text-gray-400 dark:text-gray-500 hover:text-gray-600 dark:hover:text-gray-300">
             <!-- Eye icon when hidden -->
-            <i id="eye-icon" data-lucide="eye" class="w-5 h-5"></i>
+            <iconify-icon icon="lucide:eye" id="eye-icon" class="text-xl" aria-hidden="true"></iconify-icon>
             <!-- Eye-off icon when shown -->
-            <i id="eye-off-icon" data-lucide="eye-off" class="w-5 h-5" style="display: none;"></i>
+            <iconify-icon icon="lucide:eye-off" id="eye-off-icon" class="text-xl" style="display: none;" aria-hidden="true"></iconify-icon>
           </button>
         </div>
       </div>
       <div class="flex items-center justify-between text-xs">
-        <label class="flex items-center gap-2 cursor-pointer">
-          <input type="checkbox" name="remember" class="rounded border-gray-300 text-telkom-600 focus:ring-telkom-500">
-          <span class="text-gray-500">Ingat Saya</span>
-        </label>
+        <div class="flex items-center gap-2">
+          <input id="remember_me" type="checkbox" name="remember" class="rounded border-gray-300 text-telkom-600 focus:ring-telkom-500">
+          <label for="remember_me" class="text-gray-500 cursor-pointer">Ingat Saya</label>
+        </div>
         <a href="#" class="text-telkom-600 dark:text-telkom-400 font-semibold hover:underline">Lupa Password?</a>
       </div>
       <button type="submit" id="btnSubmit"

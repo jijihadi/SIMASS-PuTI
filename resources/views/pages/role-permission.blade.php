@@ -14,7 +14,7 @@
         </div>
         <a href="{{ route('admin.dashboard') }}"
           class="inline-flex items-center gap-2 text-xs font-semibold px-3.5 py-2 rounded-xl bg-gray-100 hover:bg-gray-200 dark:bg-gray-800 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-300 transition-colors">
-          <i data-lucide="arrow-left" class="w-4 h-4"></i> Kembali ke Dashboard
+          <iconify-icon icon="lucide:arrow-left" class="text-base" aria-hidden="true"></iconify-icon> Kembali ke Dashboard
         </a>
       </div>
 
@@ -74,6 +74,12 @@
           </tbody>
         </table>
       </div>
+
+      @if ($users->hasPages())
+        <div class="px-6 py-4 border-t border-gray-100 dark:border-gray-800">
+          {{ $users->links() }}
+        </div>
+      @endif
     </div>
   </section>
 @endsection

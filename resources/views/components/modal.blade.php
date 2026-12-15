@@ -46,7 +46,7 @@
           @if ($showCloseButton)
             <button type="button" onclick="closeModal('{{ $id }}')"
               class="p-2 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 rounded-full hover:bg-gray-100 dark:hover:bg-gray-800 transition">
-              <i data-lucide="x" class="w-5 h-5"></i>
+              <iconify-icon icon="lucide:x" class="text-xl" aria-hidden="true"></iconify-icon>
             </button>
           @endif
         </div>

@@ -14,6 +14,8 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 class PresenceController extends Controller
@@ -139,7 +141,7 @@ class PresenceController extends Controller
 
         $this->timeCalculator->syncEarlyOvertime($presence);
 
-        return redirect()->route('presence.list')->with('status', 'Check-in berhasil! Selamat bekerja 🎉');
+        return redirect()->route('presence.list')->with('status', 'Check-in berhasil! Selamat bekerja.');
     }
 
     public function checkOut(Request $request): RedirectResponse
@@ -194,6 +196,7 @@ class PresenceController extends Controller
         $request->validate([
             'pekerjaan' => ['required', 'string', 'max:500'],
             'foto' => ['nullable', 'file', 'mimes:jpeg,jpg,png,webp,heic,heif', 'max:10240'],
+            'foto_base64' => ['nullable', 'string', 'max:15000000'],
         ]);
 
         $jamMasuk = Carbon::parse($presence->tanggal.' '.$presence->jam_masuk);
@@ -201,18 +204,7 @@ class PresenceController extends Controller
         $jam = floor($totalDetik / 3600);
         $menit = floor(($totalDetik % 3600) / 60);
 
-        $fotoPath = $presence->foto;
-        if ($request->filled('foto_base64')) {
-            $base64 = $request->input('foto_base64');
-            $imageParts = explode(';base64,', $base64);
-            $imageBase64 = base64_decode($imageParts[1]);
-            $fileName = uniqid().'.jpg';
-            $fotoPath = $this->compressAndSaveImage($imageBase64, $fileName);
-        } elseif ($request->hasFile('foto')) {
-            $file = $request->file('foto');
-            $fileName = uniqid().'.jpg';
-            $fotoPath = $this->compressAndSaveImage(file_get_contents($file->getRealPath()), $fileName);
-        }
+        $fotoPath = $this->resolveUploadedPhoto($request, $presence->foto);
 
         $presence->update([
             'jam_pulang' => $now->format('H:i:s'),
@@ -223,7 +215,7 @@ class PresenceController extends Controller
 
         $this->timeCalculator->syncEarlyOvertime($presence);
 
-        return redirect()->route('presence.list')->with('status', "Check-out berhasil! Total kerja: {$jam}j {$menit}m 👋");
+        return redirect()->route('presence.list')->with('status', "Check-out berhasil! Total kerja: {$jam}j {$menit}m.");
     }
 
     public function presenceList(Request $request): View
@@ -428,26 +420,13 @@ class PresenceController extends Controller
             'jam_pulang' => ['nullable', 'date_format:H:i', 'after_or_equal:jam_masuk'],
             'pekerjaan' => ['nullable', 'string'],
             'foto' => ['nullable', 'file', 'mimes:jpeg,jpg,png,webp,heic,heif', 'max:10240'],
+            'foto_base64' => ['nullable', 'string', 'max:15000000'],
         ], [
             'jam_pulang.after_or_equal' => 'Jam pulang tidak boleh lebih kecil dari jam masuk.',
         ]);
 
-        $fotoPath = $presence->foto;
-        if ($request->has('foto_base64') && ! empty($request->input('foto_base64'))) {
-            $base64 = $request->input('foto_base64');
-            $imageParts = explode(';base64,', $base64);
-            if (count($imageParts) == 2) {
-                $imageBase64 = base64_decode($imageParts[1]);
-                $fileName = uniqid().'.jpg';
-                $fotoPath = $this->compressAndSaveImage($imageBase64, $fileName);
-            }
-        } elseif ($request->hasFile('foto')) {
-            $file = $request->file('foto');
-            $fileName = uniqid().'.jpg';
-            $fotoPath = $this->compressAndSaveImage(file_get_contents($file->getRealPath()), $fileName);
-        }
-
-        $data['foto'] = $fotoPath;
+        $data['foto'] = $this->resolveUploadedPhoto($request, $presence->foto);
+        unset($data['foto_base64']);
 
         $presence->update($data);
         $presence->recalculateTotalJam();
@@ -473,11 +452,22 @@ class PresenceController extends Controller
         $endDate = $request->query('endDate');
         $filterNama = $request->query('filterNama');
 
+        $authUser = Auth::user();
+        $canViewAllPresences = $authUser->hasRole('student-staff')
+            || $authUser->can('manage-presence')
+            || $authUser->hasRole('super-admin');
+
         $query = Presence::with(['user', 'overtimeTransfers'])->orderBy('tanggal', 'asc');
 
-        if ($filterNama && $filterNama !== 'all') {
-            $query->where('user_id', $filterNama);
-            $user = User::find($filterNama);
+        if (! $canViewAllPresences) {
+            if ($filterNama && $filterNama !== 'all' && (int) $filterNama !== (int) $authUser->id) {
+                abort(403, 'Unauthorized action.');
+            }
+            $query->where('user_id', $authUser->id);
+            $nama = $authUser->name;
+        } elseif ($filterNama && $filterNama !== 'all') {
+            $query->where('user_id', (int) $filterNama);
+            $user = User::find((int) $filterNama);
             $nama = $user ? $user->name : 'Semua';
         } else {
             $nama = 'Semua Student Staff';
@@ -721,11 +711,74 @@ class PresenceController extends Controller
             .$end->format('d').' '.$this->getMonthName((int) $end->format('m')).' '.$end->format('Y');
     }
 
-    private function compressAndSaveImage(string $imageData, string $filename): string
+    /**
+     * Decode and validate an uploaded photo file or base64 camera capture.
+     */
+    private function resolveUploadedPhoto(Request $request, ?string $fallbackPath): ?string
+    {
+        if ($request->filled('foto_base64')) {
+            $raw = (string) $request->input('foto_base64');
+            if (! preg_match('/^data:image\/(jpeg|jpg|png|webp|heic|heif);base64,(.+)$/s', $raw, $matches)) {
+                throw ValidationException::withMessages([
+                    'foto' => 'Format foto kamera tidak valid.',
+                ]);
+            }
+
+            $binary = base64_decode($matches[2], true);
+            if ($binary === false || strlen($binary) === 0 || strlen($binary) > 10 * 1024 * 1024) {
+                throw ValidationException::withMessages([
+                    'foto' => 'Ukuran atau encoding foto kamera tidak valid (maksimal 10 MB).',
+                ]);
+            }
+
+            $ext = strtolower($matches[1]) === 'jpeg' ? 'jpg' : strtolower($matches[1]);
+
+            return $this->compressAndSaveImage($binary, Str::uuid()->toString().'.jpg', $ext);
+        }
+
+        if ($request->hasFile('foto')) {
+            $file = $request->file('foto');
+            $binary = file_get_contents($file->getRealPath());
+            if ($binary === false || strlen($binary) === 0) {
+                throw ValidationException::withMessages([
+                    'foto' => 'Berkas foto tidak dapat dibaca.',
+                ]);
+            }
+
+            $ext = strtolower((string) $file->guessExtension() ?: $file->getClientOriginalExtension());
+            $safeExt = in_array($ext, ['heic', 'heif'], true) ? $ext : 'jpg';
+
+            return $this->compressAndSaveImage($binary, Str::uuid()->toString().'.jpg', $safeExt);
+        }
+
+        return $fallbackPath;
+    }
+
+    /**
+     * Detect valid HEIC/HEIF ISO BMFF container magic bytes when GD cannot decode them.
+     */
+    private function isSupportedHeifBinary(string $imageData): bool
+    {
+        if (strlen($imageData) < 12 || substr($imageData, 4, 4) !== 'ftyp') {
+            return false;
+        }
+
+        $brand = substr($imageData, 8, 4);
+
+        return in_array($brand, ['heic', 'heix', 'hevc', 'hevx', 'mif1', 'msf1', 'heif'], true);
+    }
+
+    private function compressAndSaveImage(string $imageData, string $filename, string $fallbackExt = 'jpg'): string
     {
         $image = @imagecreatefromstring($imageData);
         if (! $image) {
-            $path = 'presence/'.$filename;
+            if (! in_array($fallbackExt, ['heic', 'heif'], true) || ! $this->isSupportedHeifBinary($imageData)) {
+                throw ValidationException::withMessages([
+                    'foto' => 'Berkas gambar rusak atau format tidak didukung.',
+                ]);
+            }
+
+            $path = 'presence/'.pathinfo($filename, PATHINFO_FILENAME).'.'.$fallbackExt;
             Storage::disk('public')->put($path, $imageData);
 
             return $path;

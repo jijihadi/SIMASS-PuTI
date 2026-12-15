@@ -8,10 +8,19 @@
 
   @if(session('success'))
     <div class="p-4 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-900 text-emerald-700 dark:text-emerald-400 text-sm font-semibold flex items-center gap-2">
-      <i data-lucide="check-circle" class="w-5 h-5 shrink-0"></i>
+      <iconify-icon icon="lucide:check-circle" class="text-xl shrink-0" aria-hidden="true"></iconify-icon>
       <span>{{ session('success') }}</span>
     </div>
   @endif
+
+  @if(session('warning'))
+    <div class="p-4 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900 text-amber-700 dark:text-amber-400 text-sm font-semibold flex items-center gap-2">
+      <iconify-icon icon="lucide:alert-triangle" class="text-xl shrink-0" aria-hidden="true"></iconify-icon>
+      <span>{{ session('warning') }}</span>
+    </div>
+  @endif
+
+  <x-maintenance-overdue-banner />
 
   <!-- Top Header & Unified Tab Bar -->
   <div class="bg-white dark:bg-gray-900 p-6 rounded-3xl border border-gray-200 dark:border-gray-800 shadow-sm space-y-4">
@@ -33,7 +42,7 @@
       <button type="button" @click="currentTab = 'single'"
         :class="currentTab === 'single' ? 'bg-telkom-600 text-white shadow-sm' : 'bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400 hover:bg-gray-200'"
         class="px-4 py-2 rounded-xl transition inline-flex items-center gap-2">
-        <i data-lucide="wrench" class="w-4 h-4"></i>
+        <iconify-icon icon="lucide:wrench" class="text-base" aria-hidden="true"></iconify-icon>
         <span>1. Maintenance Satuan</span>
         <span class="px-1.5 py-0.5 rounded-full text-[10px] bg-white/20">{{ $maintenances->total() }}</span>
       </button>
@@ -41,9 +50,22 @@
       <button type="button" @click="currentTab = 'bulk'"
         :class="currentTab === 'bulk' ? 'bg-purple-600 text-white shadow-sm' : 'bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400 hover:bg-gray-200'"
         class="px-4 py-2 rounded-xl transition inline-flex items-center gap-2">
-        <i data-lucide="layers" class="w-4 h-4"></i>
+        <iconify-icon icon="lucide:layers" class="text-base" aria-hidden="true"></iconify-icon>
         <span>2. Bulk Maintenance Massal</span>
         <span class="px-1.5 py-0.5 rounded-full text-[10px] bg-white/20">{{ $batches->total() }}</span>
+      </button>
+
+      <button type="button" @click="currentTab = 'schedules'"
+        :class="currentTab === 'schedules' ? 'bg-amber-600 text-white shadow-sm' : 'bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400 hover:bg-gray-200'"
+        class="px-4 py-2 rounded-xl transition inline-flex items-center gap-2">
+        <iconify-icon icon="lucide:calendar-clock" class="text-base" aria-hidden="true"></iconify-icon>
+        <span>3. Jadwal Rutin &amp; Reminder</span>
+        <span class="px-1.5 py-0.5 rounded-full text-[10px] bg-white/20">{{ $schedules->count() }}</span>
+        @if (($overdueMaintenanceSchedulesCount ?? 0) > 0)
+          <span class="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-rose-600 text-white">
+            {{ $overdueMaintenanceSchedulesCount }} Telat
+          </span>
+        @endif
       </button>
     </div>
   </div>
@@ -53,7 +75,7 @@
     <!-- Log Form -->
     <div class="bg-white dark:bg-gray-900 rounded-3xl border border-gray-200 dark:border-gray-800 p-6 shadow-sm space-y-4 h-fit">
       <h3 class="font-bold text-base text-gray-900 dark:text-white border-b border-gray-100 dark:border-gray-800 pb-3 flex items-center gap-2">
-        <i data-lucide="plus-circle" class="w-4 h-4 text-telkom-600"></i>
+        <iconify-icon icon="lucide:plus-circle" class="text-base text-telkom-600" aria-hidden="true"></iconify-icon>
         <span>Catat Maintenance Satuan</span>
       </h3>
 
@@ -120,14 +142,14 @@
         </div>
 
         <div class="space-y-1.5 pt-1">
-          <label class="flex items-center gap-2 cursor-pointer">
-            <input type="checkbox" name="auto_resolve_ticket" value="1" checked class="rounded text-telkom-600">
-            <span>Otomatis tandai Tiket Selesai jika kondisi Baik</span>
-          </label>
-          <label class="flex items-center gap-2 cursor-pointer">
-            <input type="checkbox" name="spawn_ticket_on_damage" value="1" checked class="rounded text-telkom-600">
-            <span>Otomatis buat Tiket Baru jika hasil Rusak</span>
-          </label>
+          <div class="flex items-center gap-2">
+            <input id="mnt_auto_resolve_ticket" type="checkbox" name="auto_resolve_ticket" value="1" checked class="rounded text-telkom-600">
+            <label for="mnt_auto_resolve_ticket" class="cursor-pointer">Otomatis tandai Tiket Selesai jika kondisi Baik</label>
+          </div>
+          <div class="flex items-center gap-2">
+            <input id="mnt_spawn_ticket_on_damage" type="checkbox" name="spawn_ticket_on_damage" value="1" checked class="rounded text-telkom-600">
+            <label for="mnt_spawn_ticket_on_damage" class="cursor-pointer">Otomatis buat Tiket Baru jika hasil Rusak</label>
+          </div>
         </div>
 
         <x-button type="submit" variant="primary" size="md" class="w-full">
@@ -194,20 +216,20 @@
   <!-- TAB 2: Bulk Maintenance Batches -->
   <div x-show="currentTab === 'bulk'" class="space-y-6">
     <!-- Action Banner -->
-    <div class="bg-gradient-to-r from-purple-800 to-indigo-800 text-white rounded-3xl p-6 shadow-sm flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+    <div class="bg-telkom-600 dark:bg-telkom-700 text-white rounded-3xl p-6 shadow-sm flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
       <div>
-        <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/20 text-xs font-bold uppercase tracking-wider backdrop-blur-sm">
-          <i data-lucide="layers" class="w-3.5 h-3.5"></i>
-          <span>Inspeksi & Pemeliharaan Massal</span>
+        <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/15 text-xs font-bold uppercase tracking-wider">
+          <iconify-icon icon="lucide:layers" class="text-sm shrink-0" aria-hidden="true"></iconify-icon>
+          <span>Inspeksi &amp; Pemeliharaan Massal</span>
         </span>
         <h3 class="text-xl font-bold mt-2">Penugasan Bulk Maintenance</h3>
-        <p class="text-xs text-purple-200 mt-1">Periksa puluhan perangkat lab komputer sekaligus dan perbarui kondisi seluruh aset dalam 1 formulir serentak.</p>
+        <p class="text-xs text-telkom-100 mt-1">Periksa puluhan perangkat lab komputer sekaligus dan perbarui kondisi seluruh aset dalam 1 formulir serentak.</p>
       </div>
 
-      <a href="{{ route('inventory.bulk.create') }}" class="px-4 py-2.5 rounded-2xl bg-white text-purple-900 hover:bg-purple-50 text-xs font-bold transition inline-flex items-center gap-2 shadow-sm shrink-0">
-        <i data-lucide="plus-circle" class="w-4 h-4"></i>
-        <span>+ Buat Penugasan Bulk Baru</span>
-      </a>
+      <x-button :href="route('inventory.bulk.create')" variant="secondary" size="md" icon="plus-circle"
+        class="!bg-white !text-telkom-700 hover:!bg-telkom-50 shadow-sm shrink-0">
+        Buat Penugasan Bulk Baru
+      </x-button>
     </div>
 
     <!-- Batches Grid -->
@@ -258,6 +280,9 @@
       @endif
     </div>
   </div>
+
+  <!-- TAB 3: Jadwal Rutin & Reminder -->
+  @include('pages.inventory.maintenances.partials.schedules-tab')
 
 </div>
 @endsection

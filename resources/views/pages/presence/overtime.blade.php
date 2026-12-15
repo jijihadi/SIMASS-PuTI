@@ -13,7 +13,7 @@
       <div
         class="bg-white dark:bg-gray-900 rounded-2xl border border-gray-200 dark:border-gray-800 p-5 flex items-center gap-4">
         <div class="w-12 h-12 rounded-xl bg-red-100 text-red-600 flex items-center justify-center shrink-0">
-          <i data-lucide="clock" class="w-6 h-6"></i>
+          <iconify-icon icon="lucide:clock" class="text-2xl" aria-hidden="true"></iconify-icon>
         </div>
         <div>
           <p class="text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1">TOTAL AKUMULASI LEMBUR</p>
@@ -25,7 +25,7 @@
       <div
         class="bg-white dark:bg-gray-900 rounded-2xl border border-gray-200 dark:border-gray-800 p-5 flex items-center gap-4">
         <div class="w-12 h-12 rounded-xl bg-green-100 text-green-600 flex items-center justify-center shrink-0">
-          <i data-lucide="check-circle-2" class="w-6 h-6"></i>
+          <iconify-icon icon="lucide:check-circle-2" class="text-2xl" aria-hidden="true"></iconify-icon>
         </div>
         <div>
           <p class="text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1">SALDO LEMBUR AKTIF</p>
@@ -36,7 +36,7 @@
       <div
         class="bg-white dark:bg-gray-900 rounded-2xl border border-gray-200 dark:border-gray-800 p-5 flex items-center gap-4">
         <div class="w-12 h-12 rounded-xl bg-indigo-100 text-indigo-600 flex items-center justify-center shrink-0">
-          <i data-lucide="repeat" class="w-6 h-6"></i>
+          <iconify-icon icon="lucide:repeat" class="text-2xl" aria-hidden="true"></iconify-icon>
         </div>
         <div>
           <p class="text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1">LEMBUR DIALOKASIKAN</p>
@@ -90,7 +90,7 @@
       <!-- Info banner -->
       <div
         class="flex items-center gap-3 px-4 lg:px-5 py-3 bg-red-50/80 dark:bg-red-900/20 text-red-700 dark:text-red-400 text-sm border-b border-red-100 dark:border-red-900/30">
-        <i data-lucide="info" class="w-5 h-5 shrink-0"></i>
+        <iconify-icon icon="lucide:info" class="text-xl shrink-0" aria-hidden="true"></iconify-icon>
         <p>Menampilkan data overtime dari tanggal <strong>{{ $startDate->format('d M Y') }}</strong> sampai
           <strong>{{ $endDate->format('d M Y') }}</strong>.
         </p>
@@ -197,7 +197,7 @@
   <x-modal id="alokasiModal" title="Alokasikan Saldo Lembur" bodyClass="space-y-4 text-sm">
     <x-slot:header>
       <h3 class="text-lg font-bold text-gray-900 dark:text-white flex items-center gap-2">
-        <i data-lucide="repeat" class="w-5 h-5 text-telkom-600"></i>
+        <iconify-icon icon="lucide:repeat" class="text-xl text-telkom-600" aria-hidden="true"></iconify-icon>
         Alokasikan Saldo Lembur
       </h3>
     </x-slot:header>
@@ -221,11 +221,11 @@
           </div>
         </div>
 
-        <label class="flex items-center gap-2 cursor-pointer mt-2 w-max">
+        <div class="flex items-center gap-2 mt-2 w-max">
           <input type="checkbox" name="is_wfh" id="wfhCheck" value="1"
             class="w-4 h-4 text-telkom-600 rounded border-gray-300 focus:ring-telkom-500" onchange="toggleWfhFields()">
-          <span class="font-semibold text-gray-700 dark:text-gray-300">Alokasikan ke WFH / Tidak Masuk</span>
-        </label>
+          <label for="wfhCheck" class="font-semibold text-gray-700 dark:text-gray-300 cursor-pointer">Alokasikan ke WFH / Tidak Masuk</label>
+        </div>
 
         <!-- Default Fields (If NOT WFH) -->
         <div id="defaultFields" class="space-y-4">
@@ -267,20 +267,18 @@
           </div>
           <div class="flex justify-between items-center mt-2 text-xs">
             <span class="text-gray-500" id="modal_durasi_format">Setara dengan: 0 Menit</span>
-            <button type="button" onclick="setMaksimal()" class="font-bold text-telkom-600 hover:underline">Set Maksimal</button>
+            <x-button type="button" variant="table-primary" size="sm" onclick="setMaksimal()">Set Maksimal</x-button>
           </div>
         </div>
       </div>
       
       <div class="mt-8 flex items-center gap-3 w-full">
-        <button type="button" onclick="closeAlokasiModal()"
-          class="flex-1 px-4 py-2.5 bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 font-semibold rounded-xl text-sm hover:bg-gray-200 dark:hover:bg-gray-700 transition">
+        <x-button type="button" variant="secondary" size="md" onclick="closeAlokasiModal()" class="flex-1">
           Batal
-        </button>
-        <button type="submit"
-          class="flex-1 px-4 py-2.5 gradient-telkom text-white font-semibold rounded-xl text-sm hover:opacity-90 transition">
+        </x-button>
+        <x-button type="submit" variant="primary" size="md" class="flex-1">
           Proses Alokasi
-        </button>
+        </x-button>
       </div>
     </form>
   </x-modal>
@@ -378,7 +376,10 @@
                     val = kurang;
                 }
             } else {
-                alert('Pilih Hari Target terlebih dahulu!');
+                window.appSwal('Pilih hari target terlebih dahulu agar durasi kekurangan jam kerja dapat dihitung otomatis.', {
+                    icon: 'warning',
+                    title: 'Hari target belum dipilih'
+                });
                 return;
             }
         }

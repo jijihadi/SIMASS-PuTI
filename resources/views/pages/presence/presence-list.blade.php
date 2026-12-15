@@ -60,7 +60,7 @@
         {{-- Info banner --}}
         <div
           class="flex items-center gap-3 px-4 py-3 bg-red-50/80 dark:bg-red-900/20 text-red-700 dark:text-red-400 rounded-xl text-sm border border-red-100 dark:border-red-900/30">
-          <i data-lucide="info" class="w-5 h-5 shrink-0"></i>
+          <iconify-icon icon="lucide:info" class="text-xl shrink-0" aria-hidden="true"></iconify-icon>
           <p>Menampilkan data presensi dari tanggal <strong>{{ \Carbon\Carbon::parse($startDate)->format('d M Y') }}</strong> sampai <strong>{{ \Carbon\Carbon::parse($endDate)->format('d M Y') }}</strong>.
           </p>
         </div>
@@ -79,7 +79,7 @@
         </div>
         <span id="presenceListLiveBadge"
           class="hidden inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-900">
-          <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+          <iconify-icon icon="lucide:radio" class="text-xs shrink-0" aria-hidden="true"></iconify-icon>
           <span>Live</span>
         </span>
       </div>
@@ -181,33 +181,21 @@
 
             <!-- Action buttons row -->
             <div class="flex flex-wrap items-center justify-end gap-2 mt-4 pt-3 border-t border-gray-100 dark:border-gray-800/80">
-              <button type="button"
-                onclick="openProofModal(@js($d['nama'] ?? ''), @js($d['tgl']), @js($d['cin']), @js($d['pekerjaan'] ?? ''), @js($d['foto'] ?? ''))"
-                class="flex items-center justify-center p-2 text-gray-500 hover:text-telkom-600 bg-gray-50 hover:bg-telkom-50 dark:bg-gray-850 dark:hover:bg-telkom-950/20 rounded-xl transition"
-                title="Lihat Bukti">
-                <i data-lucide="eye" class="w-4 h-4"></i>
-              </button>
+              <x-button type="button" variant="table" size="table" icon="eye"
+                onclick="openProofModal({{ Js::from($d['nama'] ?? '') }}, {{ Js::from($d['tgl']) }}, {{ Js::from($d['cin']) }}, {{ Js::from($d['pekerjaan'] ?? '') }}, {{ Js::from($d['foto'] ?? '') }})"
+                title="Lihat Bukti" aria-label="Lihat Bukti" class="!p-2" />
               @if(!$d['is_lengkap'] && Auth::id() === $d['user_id'] && !empty($d['raw_cout']))
-              <button type="button"
-                onclick="openLengkapiModal(@js($d['id']), @js($d['raw_cin']), @js($d['raw_cout']), @js($d['raw_pekerjaan'] ?? ''))"
-                class="flex items-center justify-center p-2 text-amber-600 hover:text-amber-800 bg-amber-50 hover:bg-amber-100 dark:bg-amber-900/20 dark:hover:bg-amber-900/40 rounded-xl transition"
-                title="Lengkapi">
-                <i data-lucide="pencil" class="w-4 h-4"></i>
-              </button>
+              <x-button type="button" variant="table-amber" size="table" icon="pencil"
+                onclick="openLengkapiModal({{ Js::from($d['id']) }}, {{ Js::from($d['raw_cin']) }}, {{ Js::from($d['raw_cout']) }}, {{ Js::from($d['raw_pekerjaan'] ?? '') }})"
+                title="Lengkapi" aria-label="Lengkapi" class="!p-2" />
               @endif
               @if(Auth::id() === $d['user_id'] || Auth::user()->can('manage-presence'))
-              <button type="button"
-                onclick="openEditModal(@js($d['id']), @js($d['raw_cin']), @js($d['raw_cout']), @js($d['pekerjaan'] ?? ''))"
-                class="flex items-center justify-center p-2 text-gray-500 hover:text-blue-600 bg-gray-50 hover:bg-blue-50 dark:bg-gray-850 dark:hover:bg-blue-950/20 rounded-xl transition"
-                title="Edit">
-                <i data-lucide="pencil" class="w-4 h-4"></i>
-              </button>
-              <button type="button"
-                onclick="confirmDelete(@js($d['id']))"
-                class="flex items-center justify-center p-2 text-gray-500 hover:text-red-600 bg-gray-50 hover:bg-red-50 dark:bg-gray-850 dark:hover:bg-red-950/20 rounded-xl transition"
-                title="Hapus">
-                <i data-lucide="trash-2" class="w-4 h-4"></i>
-              </button>
+              <x-button type="button" variant="table-blue" size="table" icon="pencil"
+                onclick="openEditModal({{ Js::from($d['id']) }}, {{ Js::from($d['raw_cin']) }}, {{ Js::from($d['raw_cout']) }}, {{ Js::from($d['pekerjaan'] ?? '') }})"
+                title="Edit" aria-label="Edit" class="!p-2" />
+              <x-button type="button" variant="table-danger" size="table" icon="trash-2"
+                onclick="confirmDelete({{ Js::from($d['id']) }})"
+                title="Hapus" aria-label="Hapus" class="!p-2" />
               @endif
             </div>
           </div>
@@ -242,14 +230,15 @@
   <x-modal id="alertModal" size="sm" title="Perhatian" showCloseButton="true">
     <div class="flex flex-col items-center text-center p-4">
       <div class="w-12 h-12 bg-amber-50 dark:bg-amber-950/30 text-amber-500 rounded-full flex items-center justify-center mb-4">
-        <i data-lucide="alert-triangle" class="w-6 h-6"></i>
+        <iconify-icon icon="lucide:alert-triangle" class="text-2xl" aria-hidden="true"></iconify-icon>
       </div>
       <p id="alertModalMessage" class="text-sm font-medium text-gray-600 dark:text-gray-400 leading-relaxed">
         Pesan alert.
       </p>
-      <button type="button" onclick="closeModal('alertModal')" class="mt-6 w-full py-2.5 bg-gray-900 dark:bg-white text-white dark:text-gray-950 rounded-xl text-sm font-bold active:scale-95 transition-all shadow-md">
+      <x-button type="button" variant="secondary" size="lg" onclick="closeModal('alertModal')"
+        class="mt-6 w-full !bg-gray-900 dark:!bg-white !text-white dark:!text-gray-950 shadow-md">
         Mengerti
-      </button>
+      </x-button>
     </div>
   </x-modal>
 
@@ -313,8 +302,8 @@
         </div>
       </div>
       <div class="p-4 border-t border-gray-100 dark:border-gray-800 flex justify-end gap-2">
-        <button type="button" onclick="closeModal('manualModal')" class="px-4 py-2 text-sm font-semibold text-gray-600 bg-gray-100 hover:bg-gray-200 rounded-xl transition">Batal</button>
-        <button type="submit" class="px-4 py-2 text-sm font-semibold text-white gradient-telkom rounded-xl shadow-lg hover:opacity-90 transition">Simpan</button>
+        <x-button type="button" variant="secondary" size="md" onclick="closeModal('manualModal')">Batal</x-button>
+        <x-button type="submit" variant="primary" size="md">Simpan</x-button>
       </div>
     </form>
   </x-modal>
@@ -341,7 +330,7 @@
             <img id="lengkapiPreview" class="w-full h-full object-cover hidden" />
             
             <button type="button" id="startCameraBtn" onclick="startCamera()" class="absolute flex flex-col items-center justify-center text-gray-400 hover:text-telkom-600 transition">
-              <i data-lucide="camera" class="w-8 h-8 mb-1"></i>
+              <iconify-icon icon="lucide:camera" class="text-[32px] mb-1" aria-hidden="true"></iconify-icon>
               <span class="text-xs font-medium">Buka Kamera</span>
             </button>
           </div>
@@ -355,8 +344,8 @@
         <input type="hidden" name="jam_pulang" id="lengkapiJamPulang">
       </div>
       <div class="p-4 border-t border-gray-100 dark:border-gray-800 flex justify-end gap-2">
-        <button type="button" onclick="closeModal('lengkapiModal')" class="px-4 py-2 text-sm font-semibold text-gray-600 bg-gray-100 hover:bg-gray-200 rounded-xl transition">Batal</button>
-        <button type="submit" class="px-4 py-2 text-sm font-semibold text-white gradient-telkom rounded-xl shadow-lg hover:opacity-90 transition">Simpan</button>
+        <x-button type="button" variant="secondary" size="md" onclick="closeModal('lengkapiModal')">Batal</x-button>
+        <x-button type="submit" variant="primary" size="md">Simpan</x-button>
       </div>
     </form>
   </x-modal>
@@ -466,7 +455,10 @@
         })
         .catch(err => {
           console.error("Camera access denied:", err);
-          alert("Gagal mengakses kamera. Pastikan izin kamera telah diberikan.");
+          window.appSwal('Izin kamera ditolak atau perangkat kamera sedang digunakan aplikasi lain. Aktifkan izin kamera browser lalu coba lagi.', {
+            icon: 'error',
+            title: 'Kamera tidak dapat diakses'
+          });
           startBtn.classList.remove('hidden');
           video.classList.add('hidden');
           captureBtn.classList.add('hidden');

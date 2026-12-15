@@ -37,7 +37,7 @@
     <!-- Action Bar -->
     <div class="fixed top-4 right-4 z-50 print-hidden flex gap-3">
         <button onclick="window.print()" class="px-4 py-2 bg-indigo-600 text-white rounded-lg shadow font-medium hover:bg-indigo-700 flex items-center gap-2 text-sm">
-            <i data-lucide="printer" class="w-4 h-4"></i>
+            <iconify-icon icon="lucide:printer" class="text-base" aria-hidden="true"></iconify-icon>
             Cetak / Simpan PDF
         </button>
         <button onclick="window.close()" class="px-4 py-2 bg-gray-600 text-white rounded-lg shadow font-medium hover:bg-gray-700 text-sm">

@@ -11,6 +11,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap"
         rel="stylesheet">
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script src="https://code.iconify.design/iconify-icon/2.3.0/iconify-icon.min.js"></script>
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
 
@@ -51,7 +52,7 @@
                     <div class="flex items-center gap-3">
                         <div
                             class="w-10 h-10 rounded-lg bg-white/15 backdrop-blur flex items-center justify-center shrink-0">
-                            <i data-lucide="clock-check" class="w-5 h-5"></i>
+                            <iconify-icon icon="lucide:clock-check" class="text-xl" aria-hidden="true"></iconify-icon>
                         </div>
                         <div>
                             <p class="font-semibold">Presensi</p>
@@ -61,7 +62,7 @@
                     <div class="flex items-center gap-3">
                         <div
                             class="w-10 h-10 rounded-lg bg-white/15 backdrop-blur flex items-center justify-center shrink-0">
-                            <i data-lucide="ticket" class="w-5 h-5"></i>
+                            <iconify-icon icon="lucide:ticket" class="text-xl" aria-hidden="true"></iconify-icon>
                         </div>
                         <div>
                             <p class="font-semibold">e-Ticket</p>
@@ -71,7 +72,7 @@
                     <div class="flex items-center gap-3">
                         <div
                             class="w-10 h-10 rounded-lg bg-white/15 backdrop-blur flex items-center justify-center shrink-0">
-                            <i data-lucide="globe-code" class="w-5 h-5"></i>
+                            <iconify-icon icon="lucide:globe-code" class="text-xl" aria-hidden="true"></iconify-icon>
                         </div>
                         <div>
                             <p class="font-semibold">Webosistant</p>
@@ -81,7 +82,7 @@
                     <div class="flex items-center gap-3">
                         <div
                             class="w-10 h-10 rounded-lg bg-white/15 backdrop-blur flex items-center justify-center shrink-0">
-                            <i data-lucide="shelving-unit" class="w-5 h-5"></i>
+                            <iconify-icon icon="lucide:shelving-unit" class="text-xl" aria-hidden="true"></iconify-icon>
                         </div>
                         <div>
                             <p class="font-semibold">Inventaris PuTI</p>
@@ -91,7 +92,7 @@
                     <div class="flex items-center gap-3">
                         <div
                             class="w-10 h-10 rounded-lg bg-white/15 backdrop-blur flex items-center justify-center shrink-0">
-                            <i data-lucide="radio-tower" class="w-5 h-5"></i>
+                            <iconify-icon icon="lucide:radio-tower" class="text-xl" aria-hidden="true"></iconify-icon>
                         </div>
                         <div>
                             <p class="font-semibold">Neing</p>
@@ -118,8 +119,8 @@
             <!-- Dark mode toggle -->
             <button type="button" onclick="toggleDark()"
                 class="absolute top-6 right-6 p-2.5 rounded-xl bg-gray-100 dark:bg-gray-800 hover:bg-gray-200 dark:hover:bg-gray-700 transition z-10 flex items-center justify-center">
-                <i data-lucide="sun" class="w-5 h-5 theme-toggle-sun text-amber-500"></i>
-                <i data-lucide="moon" class="w-5 h-5 theme-toggle-moon text-indigo-400"></i>
+                <iconify-icon icon="lucide:sun" class="text-xl theme-toggle-sun text-amber-500" aria-hidden="true"></iconify-icon>
+                <iconify-icon icon="lucide:moon" class="text-xl theme-toggle-moon text-indigo-400" aria-hidden="true"></iconify-icon>
             </button>
 
             <!-- Mobile Logo -->
@@ -183,7 +184,7 @@
                         devToolsOpen = true;
                         document.body.innerHTML =
                             '<div style="display:flex;align-items:center;justify-content:center;min-height:100vh;flex-direction:column;font-family:sans-serif;background:#111;color:#fff;">' +
-                            '<i data-lucide="alert-triangle" style="width:64px;height:64px;color:#ef4444;margin-bottom:16px;"></i>' +
+                            '<iconify-icon icon="lucide:alert-triangle" style="width:64px;height:64px;color:#ef4444;margin-bottom:16px;" aria-hidden="true"></iconify-icon>' +
                             '<h1 style="font-size:1.5rem;font-weight:700;margin-bottom:8px">Akses Ditolak</h1>' +
                             '<p style="color:#9ca3af;text-align:center;max-width:320px">Developer Tools terdeteksi. Tutup DevTools dan muat ulang halaman.</p>' +
                             '<button onclick="location.reload()" style="margin-top:24px;padding:10px 24px;background:#ef4444;color:#fff;border:none;border-radius:8px;font-weight:600;cursor:pointer">Muat Ulang</button>' +

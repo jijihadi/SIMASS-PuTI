@@ -16,7 +16,7 @@
         <div class="relative">
           <input type="text" name="search" id="search" value="{{ request('search') }}" placeholder="No. tiket, judul, lokasi..."
             class="w-full pl-9 pr-3 py-2.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 text-xs focus:ring-2 focus:ring-telkom-500">
-          <i data-lucide="search" class="w-4 h-4 text-gray-400 absolute left-3 top-3"></i>
+          <iconify-icon icon="lucide:search" class="text-base text-gray-400 absolute left-3 top-3" aria-hidden="true"></iconify-icon>
         </div>
       </div>
 
@@ -63,7 +63,7 @@
     @if($tickets->isEmpty())
       <div class="p-12 text-center">
         <div class="w-14 h-14 rounded-3xl bg-gray-100 dark:bg-gray-800 flex items-center justify-center text-gray-400 mx-auto mb-3">
-          <i data-lucide="search-x" class="w-7 h-7"></i>
+          <iconify-icon icon="lucide:search-x" class="text-[28px]" aria-hidden="true"></iconify-icon>
         </div>
         <h3 class="text-base font-bold text-gray-900 dark:text-white">Tidak ada riwayat ditemukan</h3>
         <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">Coba sesuaikan kata kunci atau filter pencarian Anda.</p>
@@ -92,7 +92,7 @@
                   <p class="font-semibold text-gray-900 dark:text-white line-clamp-1">{{ $ticket->title }}</p>
                   @if($ticket->location)
                     <p class="text-xs text-gray-500 dark:text-gray-400 mt-0.5 flex items-center gap-1">
-                      <i data-lucide="map-pin" class="w-3 h-3"></i> {{ $ticket->location }}
+                      <iconify-icon icon="lucide:map-pin" class="text-xs" aria-hidden="true"></iconify-icon> {{ $ticket->location }}
                     </p>
                   @endif
                 </td>

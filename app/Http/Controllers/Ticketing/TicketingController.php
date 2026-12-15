@@ -262,7 +262,7 @@ class TicketingController extends Controller
                     'ticket_id' => $ticket->id,
                     'user_id' => null,
                     'sender_type' => 'ai_luna',
-                    'message' => "Halo! Saya **Luna AI** dari PuTI Surabaya. Laporan Anda telah kami terima dan tercatat dengan nomor **{$ticket->ticket_number}**.\n\nKarena layanan **{$ticket->service_item}** memerlukan sinkronisasi pada sistem terpusat, tim PuTI Surabaya sedang mengawal dan mengoordinasikan laporan Anda bersama tim sistem terpusat Telkom University. Perkembangan penanganan akan kami informasikan langsung di thread ini. 😊",
+                    'message' => "Halo! Saya **Luna AI** dari PuTI Surabaya. Laporan Anda telah kami terima dan tercatat dengan nomor **{$ticket->ticket_number}**.\n\nKarena layanan **{$ticket->service_item}** memerlukan sinkronisasi pada sistem terpusat, tim PuTI Surabaya sedang mengawal dan mengoordinasikan laporan Anda bersama tim sistem terpusat Telkom University. Perkembangan penanganan akan kami informasikan langsung di thread ini.",
                 ]);
 
                 TicketSlaLog::create([
@@ -951,7 +951,7 @@ class TicketingController extends Controller
             'ticket_id' => $ticket->id,
             'user_id' => $user->id,
             'sender_type' => 'system',
-            'message' => "🚫 **Tiket Dibatalkan:** Pelapor (**{$user->name}**) membatalkan tiket ini karena kendala telah teratasi atau tidak lagi memerlukan penanganan.{$noteSuffix}",
+            'message' => "**Tiket Dibatalkan:** Pelapor (**{$user->name}**) membatalkan tiket ini karena kendala telah teratasi atau tidak lagi memerlukan penanganan.{$noteSuffix}",
         ]);
 
         return back()->with('success', 'Tiket berhasil dibatalkan.');
@@ -1006,7 +1006,7 @@ class TicketingController extends Controller
                 'ticket_id' => $ticket->id,
                 'user_id' => $user->id,
                 'sender_type' => 'system',
-                'message' => "🔄 **Pengalihan Wewenang:** Tiket dialihkan ke **Koordinasi Sistem Terpusat**{$refText}.\n\n*Catatan teknisi:* {$validated['override_notes']}",
+                'message' => "**Pengalihan Wewenang:** Tiket dialihkan ke **Koordinasi Sistem Terpusat**{$refText}.\n\n*Catatan teknisi:* {$validated['override_notes']}",
             ]);
         } else {
             // Revert back to local Surabaya
@@ -1042,7 +1042,7 @@ class TicketingController extends Controller
                 'ticket_id' => $ticket->id,
                 'user_id' => $user->id,
                 'sender_type' => 'system',
-                'message' => "🔄 **Pengalihan Wewenang:** Tiket ditarik kembali untuk **ditangani secara lokal** oleh teknisi PuTI Surabaya.\n\n*Catatan teknisi:* {$validated['override_notes']}",
+                'message' => "**Pengalihan Wewenang:** Tiket ditarik kembali untuk **ditangani secara lokal** oleh teknisi PuTI Surabaya.\n\n*Catatan teknisi:* {$validated['override_notes']}",
             ]);
         }
 
@@ -1105,14 +1105,14 @@ class TicketingController extends Controller
                     'ticket_id' => $ticket->id,
                     'user_id' => $user->id,
                     'sender_type' => 'system',
-                    'message' => "📦 **Sinkronisasi Inventaris:** Tiket ditautkan ke **{$count} aset**: {$summary} oleh **{$user->name}**.",
+                    'message' => "**Sinkronisasi Inventaris:** Tiket ditautkan ke **{$count} aset**: {$summary} oleh **{$user->name}**.",
                 ]);
             } else {
                 TicketMessage::create([
                     'ticket_id' => $ticket->id,
                     'user_id' => $user->id,
                     'sender_type' => 'system',
-                    'message' => "📦 **Sinkronisasi Inventaris:** Seluruh tautan aset inventaris dilepas oleh **{$user->name}**.",
+                    'message' => "**Sinkronisasi Inventaris:** Seluruh tautan aset inventaris dilepas oleh **{$user->name}**.",
                 ]);
             }
         });
@@ -1198,7 +1198,7 @@ class TicketingController extends Controller
                 'ticket_id' => $ticket->id,
                 'user_id' => $user->id,
                 'sender_type' => 'system',
-                'message' => "📦 **Update Status Aset:** {$summary} oleh **{$user->name}**{$noteSuffix}.",
+                'message' => "**Update Status Aset:** {$summary} oleh **{$user->name}**{$noteSuffix}.",
             ]);
         });
 
@@ -1410,7 +1410,7 @@ class TicketingController extends Controller
     {
         $message = $request->input('message', '');
         if (empty(trim($message))) {
-            return response()->json(['reply' => 'Ada yang bisa saya bantu terkait layanan IT PuTI Surabaya? 😊']);
+            return response()->json(['reply' => 'Ada yang bisa saya bantu terkait layanan IT PuTI Surabaya?']);
         }
 
         $reply = $this->lunaAi->chat($message);

@@ -20,7 +20,7 @@
 
           <div
             class="w-12 h-12 rounded-xl bg-red-100/50 dark:bg-red-900/30 text-telkom-600 flex items-center justify-center shrink-0">
-            <i data-lucide="calendar" class="w-6 h-6"></i>
+            <iconify-icon icon="lucide:calendar" class="text-2xl" aria-hidden="true"></iconify-icon>
           </div>
 
           <div>
@@ -42,7 +42,7 @@
           <a href="{{ route('presence.history', ['period' => $m['id']]) }}"
             class="w-full mt-auto py-3 bg-gray-50 dark:bg-gray-800 text-gray-700 dark:text-gray-300 font-semibold rounded-xl text-sm hover:bg-gray-100 dark:hover:bg-gray-700 transition flex items-center justify-center gap-2">
             Lihat Detail
-            <i data-lucide="chevron-right" class="w-4 h-4"></i>
+            <iconify-icon icon="lucide:chevron-right" class="text-base" aria-hidden="true"></iconify-icon>
           </a>
         </div>
       @endforeach
@@ -172,7 +172,7 @@
         <h3 class="font-bold text-lg">Bukti Kehadiran</h3>
         <button onclick="closeProofModal()"
           class="p-2 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 bg-gray-100 dark:bg-gray-800 rounded-xl transition">
-          <i data-lucide="x" class="w-4 h-4"></i>
+          <iconify-icon icon="lucide:x" class="text-base" aria-hidden="true"></iconify-icon>
         </button>
       </div>
       <div class="p-4 space-y-4">
@@ -199,14 +199,15 @@
   <x-modal id="alertModal" size="sm" title="Perhatian" showCloseButton="true">
     <div class="flex flex-col items-center text-center p-4">
       <div class="w-12 h-12 bg-amber-50 dark:bg-amber-950/30 text-amber-500 rounded-full flex items-center justify-center mb-4">
-        <i data-lucide="alert-triangle" class="w-6 h-6"></i>
+        <iconify-icon icon="lucide:alert-triangle" class="text-2xl" aria-hidden="true"></iconify-icon>
       </div>
       <p id="alertModalMessage" class="text-sm font-medium text-gray-600 dark:text-gray-400 leading-relaxed">
         Pesan alert.
       </p>
-      <button type="button" onclick="closeModal('alertModal')" class="mt-6 w-full py-2.5 bg-gray-900 dark:bg-white text-white dark:text-gray-950 rounded-xl text-sm font-bold active:scale-95 transition-all shadow-md">
+      <x-button type="button" variant="secondary" size="lg" onclick="closeModal('alertModal')"
+        class="mt-6 w-full !bg-gray-900 dark:!bg-white !text-white dark:!text-gray-950 shadow-md">
         Mengerti
-      </button>
+      </x-button>
     </div>
   </x-modal>
 
@@ -224,7 +225,7 @@
       <div class="flex items-center justify-between p-4 border-b border-gray-100 dark:border-gray-800 bg-gray-50/50 dark:bg-gray-800/30">
         <h3 class="text-sm font-bold text-gray-900 dark:text-white">Edit Presensi</h3>
         <button onclick="closeEditModal()" class="p-1.5 text-gray-400 hover:text-gray-600 hover:bg-gray-200 rounded-xl transition">
-          <i data-lucide="x" class="w-4 h-4"></i>
+          <iconify-icon icon="lucide:x" class="text-base" aria-hidden="true"></iconify-icon>
         </button>
       </div>
       
@@ -246,8 +247,8 @@
           </div>
         </div>
         <div class="p-4 border-t border-gray-100 dark:border-gray-800 flex justify-end gap-2">
-          <button type="button" onclick="closeEditModal()" class="px-4 py-2 text-sm font-semibold text-gray-600 bg-gray-100 hover:bg-gray-200 rounded-xl transition">Batal</button>
-          <button type="submit" class="px-4 py-2 text-sm font-semibold text-white gradient-telkom rounded-xl shadow-lg hover:opacity-90 transition">Simpan Perubahan</button>
+          <x-button type="button" variant="secondary" size="md" onclick="closeEditModal()">Batal</x-button>
+          <x-button type="submit" variant="primary" size="md">Simpan Perubahan</x-button>
         </div>
       </form>
     </div>

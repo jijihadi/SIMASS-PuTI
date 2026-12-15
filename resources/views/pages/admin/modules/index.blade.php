@@ -91,7 +91,7 @@
                     <p class="text-2xl font-extrabold text-gray-900 dark:text-white mt-1">{{ $modules->count() }}</p>
                 </div>
                 <div class="w-10 h-10 rounded-xl bg-gray-100 dark:bg-gray-800 flex items-center justify-center text-gray-600 dark:text-gray-300">
-                    <i data-lucide="layout-grid" class="w-5 h-5"></i>
+                    <iconify-icon icon="lucide:layout-grid" class="text-xl" aria-hidden="true"></iconify-icon>
                 </div>
             </div>
             <div class="p-4 rounded-2xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 shadow-xs flex items-center justify-between">
@@ -100,7 +100,7 @@
                     <p class="text-2xl font-extrabold text-gray-900 dark:text-white mt-1">{{ $modules->where('status', 'active')->count() }}</p>
                 </div>
                 <div class="w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 flex items-center justify-center text-emerald-600 dark:text-emerald-400">
-                    <i data-lucide="check-circle-2" class="w-5 h-5"></i>
+                    <iconify-icon icon="lucide:check-circle-2" class="text-xl" aria-hidden="true"></iconify-icon>
                 </div>
             </div>
             <div class="p-4 rounded-2xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 shadow-xs flex items-center justify-between">
@@ -109,7 +109,7 @@
                     <p class="text-2xl font-extrabold text-gray-900 dark:text-white mt-1">{{ $modules->where('status', '!=', 'active')->count() }}</p>
                 </div>
                 <div class="w-10 h-10 rounded-xl bg-amber-50 dark:bg-amber-950/60 flex items-center justify-center text-amber-600 dark:text-amber-400">
-                    <i data-lucide="clock" class="w-5 h-5"></i>
+                    <iconify-icon icon="lucide:clock" class="text-xl" aria-hidden="true"></iconify-icon>
                 </div>
             </div>
         </div>
@@ -125,8 +125,7 @@
                         {{-- Top Meta: Order & Status Badge --}}
                         <div class="flex items-center justify-between mb-4">
                             <div class="flex items-center gap-2">
-                                <span class="px-2.5 py-1 rounded-lg text-xs font-mono font-bold bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 flex items-center gap-1.5">
-                                    <span class="w-2 h-2 rounded-full {{ $theme['dot'] }}"></span>
+                                <span class="px-2.5 py-1 rounded-lg text-xs font-mono font-bold bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300">
                                     #{{ $mod->order }}
                                 </span>
                                 <span class="text-xs font-mono text-gray-400">
@@ -135,15 +134,15 @@
                             </div>
                             @if ($mod->status === 'active')
                                 <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800">
-                                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> Aktif
+                                    Aktif
                                 </span>
                             @elseif ($mod->status === 'coming_soon')
                                 <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-blue-50 text-blue-700 dark:bg-blue-950 dark:text-blue-300 border border-blue-200 dark:border-blue-800">
-                                    <span class="w-1.5 h-1.5 rounded-full bg-blue-500"></span> Segera Hadir
+                                    Segera Hadir
                                 </span>
                             @else
                                 <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-700 dark:bg-amber-950 dark:text-amber-400 border border-amber-200 dark:border-amber-800">
-                                    <span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span> Maintenance
+                                    Maintenance
                                 </span>
                             @endif
                         </div>
@@ -151,7 +150,7 @@
                         {{-- Card Icon & Title --}}
                         <div class="flex items-start gap-3.5 mb-3">
                             <div class="w-12 h-12 rounded-2xl {{ $theme['bg_icon'] }} flex items-center justify-center shrink-0 shadow-xs">
-                                <i data-lucide="{{ $mod->icon }}" class="w-6 h-6"></i>
+                                <iconify-icon icon="{{ str_contains((string) ($mod->icon), ':') ? $mod->icon : 'lucide:' . ($mod->icon) }}" class="text-2xl" aria-hidden="true"></iconify-icon>
                             </div>
                             <div class="min-w-0 flex-1">
                                 <h3 class="font-bold text-lg text-gray-900 dark:text-white truncate">
@@ -163,12 +162,12 @@
                                     @if ($mod->url)
                                         <a href="{{ $mod->url }}" target="_blank" rel="noopener noreferrer"
                                             class="inline-flex items-center gap-1 text-[11px] font-mono text-blue-600 dark:text-blue-400 hover:underline max-w-full truncate">
-                                            <i data-lucide="external-link" class="w-3 h-3 shrink-0"></i>
+                                            <iconify-icon icon="lucide:external-link" class="text-xs shrink-0" aria-hidden="true"></iconify-icon>
                                             <span class="truncate">{{ $mod->url }}</span>
                                         </a>
                                     @elseif ($mod->route_name)
                                         <span class="inline-flex items-center gap-1 text-[11px] font-mono text-purple-600 dark:text-purple-400">
-                                            <i data-lucide="compass" class="w-3 h-3 shrink-0"></i>
+                                            <iconify-icon icon="lucide:compass" class="text-xs shrink-0" aria-hidden="true"></iconify-icon>
                                             <span class="truncate">{{ $mod->route_name }}</span>
                                         </span>
                                     @else
@@ -193,7 +192,7 @@
 
                         {{-- Allowed Roles --}}
                         <div class="flex items-center gap-1.5 text-xs text-gray-500 dark:text-gray-400">
-                            <i data-lucide="shield" class="w-3.5 h-3.5 shrink-0 text-gray-400"></i>
+                            <iconify-icon icon="lucide:shield" class="text-sm shrink-0 text-gray-400" aria-hidden="true"></iconify-icon>
                             <span class="truncate">
                                 @if (empty($mod->allowed_roles))
                                     <span class="text-gray-500 dark:text-gray-400">Semua Role</span>
@@ -216,7 +215,7 @@
                 </div>
             @empty
                 <div class="col-span-full py-12 text-center bg-white dark:bg-gray-900 rounded-3xl border border-gray-200 dark:border-gray-800 text-gray-400">
-                    <i data-lucide="inbox" class="w-10 h-10 mx-auto mb-2 text-gray-300 dark:text-gray-600"></i>
+                    <iconify-icon icon="lucide:inbox" class="text-[40px] mx-auto mb-2 text-gray-300 dark:text-gray-600" aria-hidden="true"></iconify-icon>
                     <p class="font-medium text-sm">Belum ada modul portal yang terdaftar.</p>
                 </div>
             @endforelse
@@ -235,7 +234,7 @@
                         <p class="text-xs text-gray-400 mt-0.5">Daftarkan kartu aplikasi baru pada Portal Hub PuTI.</p>
                     </div>
                     <button @click="createModal = false" class="text-gray-400 hover:text-gray-600">
-                        <i data-lucide="x" class="w-5 h-5"></i>
+                        <iconify-icon icon="lucide:x" class="text-xl" aria-hidden="true"></iconify-icon>
                     </button>
                 </div>
 
@@ -284,7 +283,7 @@
                                 <button type="button" @click="createIcon = '{{ $preset }}'"
                                     :class="createIcon === '{{ $preset }}' ? 'bg-telkom-600 text-white' : 'bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300'"
                                     class="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] transition">
-                                    <i data-lucide="{{ $preset }}" class="w-3 h-3"></i>
+                                    <iconify-icon icon="{{ str_contains((string) ($preset), ':') ? $preset : 'lucide:' . ($preset) }}" class="text-xs" aria-hidden="true"></iconify-icon>
                                     <span>{{ $preset }}</span>
                                 </button>
                             @endforeach
@@ -310,7 +309,7 @@
                     {{-- Link Type Option (Route vs Outer Link) --}}
                     <div class="rounded-2xl border border-gray-200 dark:border-gray-800 p-3.5 bg-gray-50/50 dark:bg-gray-950/50 space-y-3">
                         <label class="block text-xs font-bold text-gray-700 dark:text-gray-300">Pilihan Tautan / Navigasi Kartu:</label>
-                        <div class="grid grid-cols-3 gap-2">
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
                             <label class="flex items-center gap-2 p-2 rounded-xl border text-xs font-medium cursor-pointer transition"
                                 :class="createLinkType === 'route' ? 'border-telkom-600 bg-telkom-50/60 dark:bg-telkom-950/60 text-telkom-700 dark:text-telkom-400 font-bold' : 'border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 text-gray-700 dark:text-gray-300'">
                                 <input type="radio" name="link_type" value="route" x-model="createLinkType" class="text-telkom-600 focus:ring-telkom-500">
@@ -366,25 +365,23 @@
                         <label class="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1.5">Batasi Hak Akses Role (Opsional)</label>
                         <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
                             @foreach ($roles as $r)
-                                <label class="flex items-center gap-2 p-2 rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-950 text-xs cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-850">
-                                    <input type="checkbox" name="allowed_roles[]" value="{{ $r }}"
+                                <div class="flex items-center gap-2 p-2 rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-950 text-xs hover:bg-gray-100 dark:hover:bg-gray-850">
+                                    <input type="checkbox" id="create_mod_role_{{ $r }}" name="allowed_roles[]" value="{{ $r }}"
                                         class="rounded border-gray-300 text-telkom-600 focus:ring-telkom-500">
-                                    <span class="text-gray-700 dark:text-gray-300">{{ $r }}</span>
-                                </label>
+                                    <label for="create_mod_role_{{ $r }}" class="text-gray-700 dark:text-gray-300 cursor-pointer flex-1">{{ $r }}</label>
+                                </div>
                             @endforeach
                         </div>
                         <p class="text-[11px] text-gray-400 mt-1">Jika tidak ada role yang dicentang, modul dapat diakses oleh semua pengguna.</p>
                     </div>
 
                     <div class="flex justify-end gap-2 pt-3 border-t border-gray-100 dark:border-gray-800">
-                        <button type="button" @click="createModal = false"
-                            class="px-4 py-2 text-xs font-semibold text-gray-600 dark:text-gray-400 rounded-xl hover:bg-gray-100 dark:hover:bg-gray-800">
+                        <x-button type="button" variant="secondary" size="md" @click="createModal = false">
                             Batal
-                        </button>
-                        <button type="submit"
-                            class="px-4 py-2 text-xs font-semibold bg-telkom-600 hover:bg-telkom-700 text-white rounded-xl shadow-xs">
+                        </x-button>
+                        <x-button type="submit" variant="primary" size="md">
                             Simpan Modul
-                        </button>
+                        </x-button>
                     </div>
                 </form>
             </div>
@@ -403,7 +400,7 @@
                         <p class="text-xs text-gray-400 mt-0.5">Perbarui informasi tampilan kartu portal, tautan, dan hak akses.</p>
                     </div>
                     <button @click="editModal = false" class="text-gray-400 hover:text-gray-600">
-                        <i data-lucide="x" class="w-5 h-5"></i>
+                        <iconify-icon icon="lucide:x" class="text-xl" aria-hidden="true"></iconify-icon>
                     </button>
                 </div>
 
@@ -453,7 +450,7 @@
                                 <button type="button" @click="moduleToEdit.icon = '{{ $preset }}'"
                                     :class="moduleToEdit.icon === '{{ $preset }}' ? 'bg-telkom-600 text-white' : 'bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300'"
                                     class="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] transition">
-                                    <i data-lucide="{{ $preset }}" class="w-3 h-3"></i>
+                                    <iconify-icon icon="{{ str_contains((string) ($preset), ':') ? $preset : 'lucide:' . ($preset) }}" class="text-xs" aria-hidden="true"></iconify-icon>
                                     <span>{{ $preset }}</span>
                                 </button>
                             @endforeach
@@ -479,7 +476,7 @@
                     {{-- Link Type Option (Route vs Outer Link) --}}
                     <div class="rounded-2xl border border-gray-200 dark:border-gray-800 p-3.5 bg-gray-50/50 dark:bg-gray-950/50 space-y-3">
                         <label class="block text-xs font-bold text-gray-700 dark:text-gray-300">Pilihan Tautan / Navigasi Kartu:</label>
-                        <div class="grid grid-cols-3 gap-2">
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
                             <label class="flex items-center gap-2 p-2 rounded-xl border text-xs font-medium cursor-pointer transition"
                                 :class="moduleToEdit.link_type === 'route' ? 'border-telkom-600 bg-telkom-50/60 dark:bg-telkom-950/60 text-telkom-700 dark:text-telkom-400 font-bold' : 'border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 text-gray-700 dark:text-gray-300'">
                                 <input type="radio" name="link_type" value="route" x-model="moduleToEdit.link_type" class="text-telkom-600 focus:ring-telkom-500">
@@ -538,27 +535,25 @@
                         <label class="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1.5">Batasi Hak Akses Role (Opsional)</label>
                         <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
                             @foreach ($roles as $r)
-                                <label class="flex items-center gap-2 p-2 rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-950 text-xs cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-850">
-                                    <input type="checkbox" name="allowed_roles[]" value="{{ $r }}"
+                                <div class="flex items-center gap-2 p-2 rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-950 text-xs hover:bg-gray-100 dark:hover:bg-gray-850">
+                                    <input type="checkbox" id="edit_mod_role_{{ $r }}" name="allowed_roles[]" value="{{ $r }}"
                                         :checked="moduleToEdit.allowed_roles.includes('{{ $r }}')"
                                         @change="toggleRole('{{ $r }}')"
                                         class="rounded border-gray-300 text-telkom-600 focus:ring-telkom-500">
-                                    <span class="text-gray-700 dark:text-gray-300">{{ $r }}</span>
-                                </label>
+                                    <label for="edit_mod_role_{{ $r }}" class="text-gray-700 dark:text-gray-300 cursor-pointer flex-1">{{ $r }}</label>
+                                </div>
                             @endforeach
                         </div>
                         <p class="text-[11px] text-gray-400 mt-1">Jika tidak ada role yang dicentang, modul dapat diakses oleh semua pengguna.</p>
                     </div>
 
                     <div class="flex justify-end gap-2 pt-3 border-t border-gray-100 dark:border-gray-800">
-                        <button type="button" @click="editModal = false"
-                            class="px-4 py-2 text-xs font-semibold text-gray-600 dark:text-gray-400 rounded-xl hover:bg-gray-100 dark:hover:bg-gray-800">
+                        <x-button type="button" variant="secondary" size="md" @click="editModal = false">
                             Batal
-                        </button>
-                        <button type="submit"
-                            class="px-4 py-2 text-xs font-semibold bg-telkom-600 hover:bg-telkom-700 text-white rounded-xl shadow-xs">
+                        </x-button>
+                        <x-button type="submit" variant="primary" size="md">
                             Simpan Perubahan
-                        </button>
+                        </x-button>
                     </div>
                 </form>
             </div>

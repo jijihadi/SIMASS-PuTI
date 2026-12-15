@@ -8,15 +8,15 @@
     <section id="view-ticketing-luna" class="view max-w-5xl mx-auto">
         <!-- Main White Canvas Card -->
         <div
-            class="bg-white dark:bg-gray-900 rounded-3xl border border-gray-200/90 dark:border-gray-800 h-[calc(100vh-12rem)] flex flex-col overflow-hidden shadow-sm">
+            class="bg-white dark:bg-gray-900 rounded-3xl border border-gray-200/90 dark:border-gray-800 h-[calc(100dvh-10rem)] sm:h-[calc(100dvh-12rem)] min-h-[460px] flex flex-col overflow-hidden shadow-sm">
 
             <!-- 1. Header (Signifiers, Visibility, Conceptual Model) -->
             <div
-                class="px-6 py-4 bg-white dark:bg-gray-900 border-b border-gray-150 dark:border-gray-800 flex items-center justify-between shrink-0">
+                class="px-4 sm:px-6 py-4 bg-white dark:bg-gray-900 border-b border-gray-150 dark:border-gray-800 flex items-center justify-between gap-3 shrink-0">
                 <div class="flex items-center gap-3.5">
                     <div
                         class="w-11 h-11 rounded-2xl bg-telkom-50 dark:bg-telkom-950/60 border border-telkom-200/60 dark:border-telkom-900/60 flex items-center justify-center text-telkom-600 dark:text-telkom-400 shadow-sm">
-                        <i data-lucide="bot" class="w-6 h-6"></i>
+                        <iconify-icon icon="lucide:bot" class="text-2xl" aria-hidden="true"></iconify-icon>
                     </div>
                     <div>
                         <div class="flex items-center gap-2">
@@ -33,16 +33,15 @@
 
                 <!-- Quick Header Action (Affordance & Escalation to Human / New Ticket) -->
                 <div class="flex items-center gap-2">
-                    <a href="{{ route('ticket.create') }}" title="Buat tiket langsung melalui formulir standar"
-                        class="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold text-telkom-700 dark:text-telkom-300 bg-telkom-50 dark:bg-telkom-950/50 hover:bg-telkom-100 dark:hover:bg-telkom-900/80 border border-telkom-200/80 dark:border-telkom-900 transition">
-                        <i data-lucide="plus-circle" class="w-3.5 h-3.5"></i>
-                        <span>Form Tiket Manual</span>
-                    </a>
-                    <a href="{{ route('ticket.my-tickets') }}" title="Lihat riwayat tiket Anda"
-                        class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white bg-gray-100 dark:bg-gray-800 hover:bg-gray-200 dark:hover:bg-gray-750 transition">
-                        <i data-lucide="ticket" class="w-3.5 h-3.5"></i>
+                    <x-button :href="route('ticket.create')" variant="table-primary" size="md" icon="plus-circle"
+                        title="Buat tiket langsung melalui formulir standar"
+                        class="hidden sm:inline-flex border border-telkom-200/80 dark:border-telkom-900">
+                        Form Tiket Manual
+                    </x-button>
+                    <x-button :href="route('ticket.my-tickets')" variant="secondary" size="md" icon="ticket"
+                        title="Lihat riwayat tiket Anda">
                         <span class="hidden md:inline">Tiket Saya</span>
-                    </a>
+                    </x-button>
                 </div>
             </div>
 
@@ -52,12 +51,12 @@
                 <div class="flex gap-3 max-w-[85%] sm:max-w-[75%]">
                     <div
                         class="w-9 h-9 rounded-xl bg-telkom-50 dark:bg-telkom-950/60 border border-telkom-100 dark:border-telkom-900/50 flex items-center justify-center text-telkom-600 dark:text-telkom-400 shrink-0 shadow-sm mt-0.5">
-                        <i data-lucide="bot" class="w-4 h-4"></i>
+                        <iconify-icon icon="lucide:bot" class="text-base" aria-hidden="true"></iconify-icon>
                     </div>
                     <div
                         class="bg-white dark:bg-gray-800/90 p-4 rounded-3xl rounded-tl-sm border border-gray-200/80 dark:border-gray-700/80 shadow-sm text-sm text-gray-800 dark:text-gray-200 leading-relaxed space-y-2">
                         <p>Halo! Saya <strong class="text-telkom-600 dark:text-telkom-400 font-bold">Luna AI</strong>,
-                            asisten virtual PuTI Telkom University Surabaya. 👋</p>
+                            asisten virtual PuTI Telkom University Surabaya.</p>
                         <p class="text-xs text-gray-600 dark:text-gray-300">
                             Saya siap membantu Anda menanyakan status tiket, memahami kendala jaringan Wi-Fi kampus, akun
                             iGracias/SSO, atau membantu merangkum tiket kendala Anda.
@@ -67,21 +66,21 @@
                             <p class="text-[11px] font-semibold text-gray-400 uppercase tracking-wider mb-2">Pilih Topik
                                 Cepat:</p>
                             <div class="flex flex-wrap gap-2">
-                                <button type="button"
+                                <x-button type="button" variant="secondary" size="sm" icon="search"
                                     onclick="sendQuickPrompt('Bagaimana status tiket kendala saya yang terbaru?')"
-                                    class="px-3 py-1.5 rounded-xl bg-gray-50 hover:bg-telkom-50 dark:bg-gray-700/50 dark:hover:bg-telkom-950/60 border border-gray-200 dark:border-gray-600 text-xs text-gray-700 dark:text-gray-200 hover:text-telkom-700 dark:hover:text-telkom-300 transition text-left">
-                                    🔍 Cek status tiket saya
-                                </button>
-                                <button type="button"
+                                    class="border border-gray-200 dark:border-gray-600">
+                                    Cek status tiket saya
+                                </x-button>
+                                <x-button type="button" variant="secondary" size="sm" icon="wifi"
                                     onclick="sendQuickPrompt('Wi-Fi kampus di lantai 2 kenapa lambat ya?')"
-                                    class="px-3 py-1.5 rounded-xl bg-gray-50 hover:bg-telkom-50 dark:bg-gray-700/50 dark:hover:bg-telkom-950/60 border border-gray-200 dark:border-gray-600 text-xs text-gray-700 dark:text-gray-200 hover:text-telkom-700 dark:hover:text-telkom-300 transition text-left">
-                                    📶 Kendala Wi-Fi lambat
-                                </button>
-                                <button type="button"
+                                    class="border border-gray-200 dark:border-gray-600">
+                                    Kendala Wi-Fi lambat
+                                </x-button>
+                                <x-button type="button" variant="secondary" size="sm" icon="key-round"
                                     onclick="sendQuickPrompt('Bagaimana prosedur reset kata sandi akun SSO iGracias?')"
-                                    class="px-3 py-1.5 rounded-xl bg-gray-50 hover:bg-telkom-50 dark:bg-gray-700/50 dark:hover:bg-telkom-950/60 border border-gray-200 dark:border-gray-600 text-xs text-gray-700 dark:text-gray-200 hover:text-telkom-700 dark:hover:text-telkom-300 transition text-left">
-                                    🔐 Reset sandi SSO iGracias
-                                </button>
+                                    class="border border-gray-200 dark:border-gray-600">
+                                    Reset sandi SSO iGracias
+                                </x-button>
                             </div>
                         </div>
                     </div>
@@ -103,11 +102,10 @@
                     </div>
 
                     <!-- Submit Button (Affordance with disabled constraint) -->
-                    <button type="submit" id="btnSend"
-                        class="px-5 py-3.5 bg-telkom-600 hover:bg-telkom-700 active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-telkom-600 text-white rounded-2xl transition flex items-center justify-center gap-2 shadow-lg shadow-telkom-600/20 font-semibold text-sm shrink-0">
+                    <x-button type="submit" id="btnSend" variant="primary" size="lg" class="shrink-0 shadow-lg shadow-telkom-600/20 disabled:opacity-40 disabled:cursor-not-allowed">
                         <span class="hidden sm:inline">Kirim</span>
-                        <i data-lucide="send" class="w-4 h-4"></i>
-                    </button>
+                        <iconify-icon icon="lucide:send" class="text-base shrink-0" aria-hidden="true"></iconify-icon>
+                    </x-button>
                 </form>
                 <p class="text-[11px] text-gray-400 text-center mt-2">
                     Luna AI menjaga kerahasiaan Anda. Jangan pernah membagikan password atau kredensial rahasia akun.
@@ -172,10 +170,10 @@
             typingMsg.className = 'flex gap-3 max-w-[85%] sm:max-w-[75%]';
             typingMsg.innerHTML = `
       <div class="w-9 h-9 rounded-xl bg-telkom-50 dark:bg-telkom-950/60 border border-telkom-100 dark:border-telkom-900/50 flex items-center justify-center text-telkom-600 dark:text-telkom-400 shrink-0 shadow-sm mt-0.5">
-        <i data-lucide="bot" class="w-4 h-4"></i>
+        <iconify-icon icon="lucide:bot" class="text-base" aria-hidden="true"></iconify-icon>
       </div>
       <div class="bg-white dark:bg-gray-800/90 px-4 py-3 rounded-3xl rounded-tl-sm border border-gray-200/80 dark:border-gray-700/80 shadow-sm text-xs text-gray-500 italic flex items-center gap-2">
-        <span class="w-2 h-2 rounded-full bg-telkom-500 animate-ping"></span> Luna sedang menganalisis & mengetik...
+        <iconify-icon icon="lucide:loader-2" class="text-sm text-telkom-500 animate-spin shrink-0" aria-hidden="true"></iconify-icon> Luna sedang menganalisis & mengetik...
       </div>
     `;
             container.appendChild(typingMsg);
@@ -202,7 +200,7 @@
                     aiMsg.className = 'flex gap-3 max-w-[85%] sm:max-w-[75%] animate-fadeIn';
                     aiMsg.innerHTML = `
         <div class="w-9 h-9 rounded-xl bg-telkom-50 dark:bg-telkom-950/60 border border-telkom-100 dark:border-telkom-900/50 flex items-center justify-center text-telkom-600 dark:text-telkom-400 shrink-0 shadow-sm mt-0.5">
-          <i data-lucide="bot" class="w-4 h-4"></i>
+          <iconify-icon icon="lucide:bot" class="text-base" aria-hidden="true"></iconify-icon>
         </div>
         <div class="bg-white dark:bg-gray-800/90 p-4 rounded-3xl rounded-tl-sm border border-gray-200/80 dark:border-gray-700/80 shadow-sm text-sm text-gray-800 dark:text-gray-200 leading-relaxed whitespace-pre-line">
           ${escapeHtml(data.reply || '')}

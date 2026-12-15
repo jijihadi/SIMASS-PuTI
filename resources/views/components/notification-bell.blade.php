@@ -69,12 +69,6 @@
                     {{ $totalBadgeCount > 99 ? '99+' : $totalBadgeCount }}
                 </span>
             @endif
-
-            <span id="notifUrgentPulse"
-                class="{{ $persistedHasUrgent ? '' : 'hidden' }} absolute -top-1 -right-1 w-[18px] h-[18px] rounded-full bg-rose-500/60 animate-ping pointer-events-none motion-reduce:hidden"></span>
-
-            <span id="notifUnreadDot"
-                class="hidden absolute top-1.5 right-1.5 w-2 h-2 bg-telkom-600 rounded-full ring-2 ring-white dark:ring-gray-900"></span>
         </button>
 
         <div id="notifDropdownMenu"
@@ -182,7 +176,6 @@
                     event.stopPropagation();
                     const dropdown = document.getElementById('notifDropdownMenu');
                     const btn = document.getElementById('notifBellBtn');
-                    const dot = document.getElementById('notifUnreadDot');
                     if (!dropdown) return;
 
                     if (dropdown.classList.contains('hidden')) {
@@ -190,7 +183,6 @@
                         void dropdown.offsetWidth;
                         dropdown.classList.remove('opacity-0', 'scale-[0.97]');
                         if (btn) btn.setAttribute('aria-expanded', 'true');
-                        if (dot) dot.classList.add('hidden');
                     } else {
                         hideNotifDropdown();
                     }
@@ -241,7 +233,6 @@
                         let badge = document.querySelector('[data-notif-badge]');
                         const bellIcon = document.getElementById('notifBellIcon');
                         const pill = document.getElementById('notifUnreadPill');
-                        const pulse = document.getElementById('notifUrgentPulse');
                         const markAllBtn = document.getElementById('notifMarkAllBtn');
 
                         const hasUrgentUnread = notifications.some((item) => !item.is_read && item.severity === 'urgent');
@@ -268,10 +259,6 @@
                             bellIcon.classList.toggle('dark:text-telkom-400', total > 0);
                             bellIcon.classList.toggle('text-gray-700', total <= 0);
                             bellIcon.classList.toggle('dark:text-gray-300', total <= 0);
-                        }
-
-                        if (pulse) {
-                            pulse.classList.toggle('hidden', !hasUrgentUnread);
                         }
 
                         if (pill) {
@@ -342,9 +329,8 @@
                         }
                     };
 
-                    function renderNotifications(showDot = false) {
+                    function renderNotifications() {
                         const list = document.getElementById('notifList');
-                        const dot = document.getElementById('notifUnreadDot');
                         if (!list) return;
 
                         list.replaceChildren();
@@ -356,12 +342,7 @@
                             empty.className = 'px-4 py-6 text-center text-xs text-gray-400';
                             empty.textContent = 'Belum ada notifikasi.';
                             list.appendChild(empty);
-                            if (dot) dot.classList.add('hidden');
                             return;
-                        }
-
-                        if (showDot && dot) {
-                            dot.classList.remove('hidden');
                         }
 
                         notifications.forEach((item) => {

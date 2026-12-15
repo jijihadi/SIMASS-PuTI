@@ -45,7 +45,7 @@
     @if($tickets->isEmpty())
       <div class="p-12 text-center">
         <div class="w-14 h-14 rounded-3xl bg-gray-100 dark:bg-gray-800 flex items-center justify-center text-gray-400 mx-auto mb-3">
-          <i data-lucide="inbox" class="w-7 h-7"></i>
+          <iconify-icon icon="lucide:inbox" class="text-[28px]" aria-hidden="true"></iconify-icon>
         </div>
         <h3 class="text-base font-bold text-gray-900 dark:text-white">Tidak ada tiket ditemukan</h3>
         <p class="text-xs text-gray-500 dark:text-gray-400 mt-1 max-w-sm mx-auto">
@@ -80,7 +80,7 @@
                   <p class="font-semibold text-gray-900 dark:text-white line-clamp-1">{{ $ticket->title }}</p>
                   @if($ticket->location)
                     <p class="text-xs text-gray-500 dark:text-gray-400 mt-0.5 flex items-center gap-1">
-                      <i data-lucide="map-pin" class="w-3 h-3"></i> {{ $ticket->location }}
+                      <iconify-icon icon="lucide:map-pin" class="text-xs" aria-hidden="true"></iconify-icon> {{ $ticket->location }}
                     </p>
                   @endif
                 </td>

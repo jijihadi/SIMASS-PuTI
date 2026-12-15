@@ -387,7 +387,9 @@
                                         Edit
                                     </x-button>
                                     <form action="{{ route('admin.inventory-categories.destroy', $cat) }}" method="POST" class="inline"
-                                        onsubmit="return confirm('Apakah Anda yakin ingin menghapus kategori ini?')">
+                                        data-confirm-title="Kategori {{ $cat->name }} akan dihapus"
+                                        data-confirm="Kategori yang telah dihapus akan hilang dari daftar dan tidak akan bisa dikembalikan."
+                                        data-confirm-button="Ya, Hapus">
                                         @csrf
                                         @method('DELETE')
                                         <x-button type="submit" variant="table-danger" icon="trash-2">Hapus</x-button>
@@ -460,7 +462,9 @@
                                         Edit
                                     </x-button>
                                     <form action="{{ route('admin.inventory-types.destroy', $type) }}" method="POST" class="inline"
-                                        onsubmit="return confirm('Apakah Anda yakin ingin menghapus tipe inventaris ini?')">
+                                        data-confirm-title="Tipe {{ $type->name }} akan dihapus"
+                                        data-confirm="Tipe inventaris yang telah dihapus akan hilang dari daftar dan tidak akan bisa dikembalikan."
+                                        data-confirm-button="Ya, Hapus">
                                         @csrf
                                         @method('DELETE')
                                         <x-button type="submit" variant="table-danger" icon="trash-2">Hapus</x-button>
@@ -520,8 +524,7 @@
                                 <td class="px-5 py-3.5 font-bold text-gray-900 dark:text-white">{{ $st->name }}</td>
                                 <td class="px-5 py-3.5 font-mono"><code>{{ $st->code }}</code></td>
                                 <td class="px-5 py-3.5">
-                                    <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full font-semibold border text-[11px] bg-{{ $st->color }}-50 text-{{ $st->color }}-700 border-{{ $st->color }}-200">
-                                        <span class="w-2 h-2 rounded-full bg-{{ $st->color }}-500"></span>
+                                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full font-semibold border text-[11px] bg-{{ $st->color }}-50 text-{{ $st->color }}-700 border-{{ $st->color }}-200">
                                         {{ $st->color }}
                                     </span>
                                 </td>
@@ -538,7 +541,9 @@
                                         Edit
                                     </x-button>
                                     <form action="{{ route('admin.inventory-statuses.destroy', $st) }}" method="POST" class="inline"
-                                        onsubmit="return confirm('Apakah Anda yakin ingin menghapus status ini?')">
+                                        data-confirm-title="Status {{ $st->name }} akan dihapus"
+                                        data-confirm="Status inventaris yang telah dihapus akan hilang dari daftar dan tidak akan bisa dikembalikan."
+                                        data-confirm-button="Ya, Hapus">
                                         @csrf
                                         @method('DELETE')
                                         <x-button type="submit" variant="table-danger" icon="trash-2">Hapus</x-button>
@@ -598,8 +603,7 @@
                                 <td class="px-5 py-3.5 font-bold text-gray-900 dark:text-white">{{ $cd->name }}</td>
                                 <td class="px-5 py-3.5 font-mono"><code>{{ $cd->code }}</code></td>
                                 <td class="px-5 py-3.5">
-                                    <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full font-semibold border text-[11px] bg-{{ $cd->color }}-50 text-{{ $cd->color }}-700 border-{{ $cd->color }}-200">
-                                        <span class="w-2 h-2 rounded-full bg-{{ $cd->color }}-500"></span>
+                                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full font-semibold border text-[11px] bg-{{ $cd->color }}-50 text-{{ $cd->color }}-700 border-{{ $cd->color }}-200">
                                         {{ $cd->color }}
                                     </span>
                                 </td>
@@ -616,7 +620,9 @@
                                         Edit
                                     </x-button>
                                     <form action="{{ route('admin.inventory-conditions.destroy', $cd) }}" method="POST" class="inline"
-                                        onsubmit="return confirm('Apakah Anda yakin ingin menghapus kondisi ini?')">
+                                        data-confirm-title="Kondisi {{ $cd->name }} akan dihapus"
+                                        data-confirm="Kondisi inventaris yang telah dihapus akan hilang dari daftar dan tidak akan bisa dikembalikan."
+                                        data-confirm-button="Ya, Hapus">
                                         @csrf
                                         @method('DELETE')
                                         <x-button type="submit" variant="table-danger" icon="trash-2">Hapus</x-button>
@@ -767,7 +773,7 @@
 
         {{-- 3. Modal Tambah Layanan --}}
         <div x-show="serviceModal" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm" x-cloak>
-            <div @click.away="serviceModal = false" class="bg-white dark:bg-gray-900 rounded-2xl max-w-md w-full p-6 shadow-xl border border-gray-200 dark:border-gray-800 space-y-4">
+            <div @click.away="serviceModal = false" class="bg-white dark:bg-gray-900 rounded-2xl max-w-md w-full p-6 shadow-xl border border-gray-200 dark:border-gray-800 space-y-4 max-h-[90vh] overflow-y-auto">
                 <h3 class="font-bold text-base text-gray-900 dark:text-white">Tambah Katalog Layanan PuTI</h3>
                 <form action="{{ route('admin.services.store') }}" method="POST" class="space-y-3 text-xs">
                     @csrf
@@ -786,7 +792,7 @@
                         <textarea name="description" rows="2" placeholder="Penjelasan singkat layanan pada halaman publik..."
                             class="w-full text-xs rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-950 p-2.5 text-gray-900 dark:text-white"></textarea>
                     </div>
-                    <div class="grid grid-cols-2 gap-3">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <div>
                             <label class="block font-bold mb-1 text-gray-700 dark:text-gray-300">Target SLA (Jam) *</label>
                             <input type="number" name="sla_resolution_hours" required value="24" min="1" max="720"
@@ -800,7 +806,7 @@
                             </select>
                         </div>
                     </div>
-                    <div class="grid grid-cols-2 gap-3">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <div>
                             <label class="block font-bold mb-1 text-gray-700 dark:text-gray-300">Unit Penanggung Jawab</label>
                             <select name="default_unit_id" class="w-full text-xs rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-950 p-2.5 text-gray-900 dark:text-white">
@@ -825,7 +831,7 @@
                             @endforeach
                         </select>
                     </div>
-                    <div class="grid grid-cols-2 gap-3">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <div>
                             <label class="block font-bold mb-1 text-gray-700 dark:text-gray-300">Ikon Lucide</label>
                             <input type="text" name="icon" placeholder="wifi / key-round / monitor"
@@ -847,7 +853,7 @@
 
         {{-- 3b. Modal Edit Layanan --}}
         <div x-show="editServiceModal" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm" x-cloak>
-            <div @click.away="editServiceModal = false" class="bg-white dark:bg-gray-900 rounded-2xl max-w-md w-full p-6 shadow-xl border border-gray-200 dark:border-gray-800 space-y-4">
+            <div @click.away="editServiceModal = false" class="bg-white dark:bg-gray-900 rounded-2xl max-w-md w-full p-6 shadow-xl border border-gray-200 dark:border-gray-800 space-y-4 max-h-[90vh] overflow-y-auto">
                 <h3 class="font-bold text-base text-gray-900 dark:text-white">Edit Layanan & SLA</h3>
                 <form :action="'{{ url('admin/services') }}/' + editServiceData.id" method="POST" class="space-y-3 text-xs">
                     @csrf
@@ -867,7 +873,7 @@
                         <textarea name="description" rows="2" x-model="editServiceData.description"
                             class="w-full text-xs rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-950 p-2.5 text-gray-900 dark:text-white"></textarea>
                     </div>
-                    <div class="grid grid-cols-2 gap-3">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <div>
                             <label class="block font-bold mb-1 text-gray-700 dark:text-gray-300">Target SLA (Jam) *</label>
                             <input type="number" name="sla_resolution_hours" x-model="editServiceData.sla_resolution_hours" required min="1" max="720"
@@ -881,7 +887,7 @@
                             </select>
                         </div>
                     </div>
-                    <div class="grid grid-cols-2 gap-3">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <div>
                             <label class="block font-bold mb-1 text-gray-700 dark:text-gray-300">Unit Penanggung Jawab</label>
                             <select name="default_unit_id" x-model="editServiceData.default_unit_id" class="w-full text-xs rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-950 p-2.5 text-gray-900 dark:text-white">
@@ -906,7 +912,7 @@
                             @endforeach
                         </select>
                     </div>
-                    <div class="grid grid-cols-2 gap-3">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <div>
                             <label class="block font-bold mb-1 text-gray-700 dark:text-gray-300">Ikon Lucide</label>
                             <input type="text" name="icon" x-model="editServiceData.icon" placeholder="wifi / key-round"
@@ -918,11 +924,8 @@
                                 class="w-full text-xs rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-950 p-2.5 text-gray-900 dark:text-white">
                         </div>
                     </div>
-                    <div class="flex items-center gap-2 pt-1">
-                        <input type="hidden" name="is_active" value="0">
-                        <input type="checkbox" name="is_active" id="edit_srv_is_active" value="1" :checked="editServiceData.is_active"
-                            class="rounded border-gray-300 text-telkom-600 focus:ring-telkom-500">
-                        <label for="edit_srv_is_active" class="font-semibold text-gray-700 dark:text-gray-300">Layanan Aktif</label>
+                    <div class="pt-1">
+                        <x-status-toggle name="is_active" id="edit_srv_is_active" x-model="editServiceData.is_active" label="Layanan Aktif" />
                     </div>
                     <div class="flex justify-end gap-2 pt-2">
                         <x-button type="button" variant="secondary" size="sm" @click="editServiceModal = false">Batal</x-button>
@@ -1015,10 +1018,8 @@
                         <textarea name="description" x-model="editCategoryData.description" rows="2"
                             class="w-full text-xs rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-950 p-2.5 text-gray-900 dark:text-white"></textarea>
                     </div>
-                    <div class="flex items-center gap-2 pt-1">
-                        <input type="checkbox" name="is_active" id="edit_cat_is_active" value="1" :checked="editCategoryData.is_active"
-                            class="rounded border-gray-300 text-telkom-600 focus:ring-telkom-500">
-                        <label for="edit_cat_is_active" class="font-semibold text-gray-700 dark:text-gray-300">Kategori Aktif</label>
+                    <div class="pt-1">
+                        <x-status-toggle name="is_active" id="edit_cat_is_active" x-model="editCategoryData.is_active" label="Kategori Aktif" />
                     </div>
                     <div class="flex justify-end gap-2 pt-2">
                         <x-button type="button" variant="secondary" size="sm" @click="editCategoryModal = false">Batal</x-button>
@@ -1079,10 +1080,8 @@
                         <textarea name="description" x-model="editTypeData.description" rows="2"
                             class="w-full text-xs rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-950 p-2.5 text-gray-900 dark:text-white"></textarea>
                     </div>
-                    <div class="flex items-center gap-2 pt-1">
-                        <input type="checkbox" name="is_active" id="edit_type_is_active" value="1" :checked="editTypeData.is_active"
-                            class="rounded border-gray-300 text-telkom-600 focus:ring-telkom-500">
-                        <label for="edit_type_is_active" class="font-semibold text-gray-700 dark:text-gray-300">Tipe Aktif</label>
+                    <div class="pt-1">
+                        <x-status-toggle name="is_active" id="edit_type_is_active" x-model="editTypeData.is_active" label="Tipe Aktif" />
                     </div>
                     <div class="flex justify-end gap-2 pt-2">
                         <x-button type="button" variant="secondary" size="sm" @click="editTypeModal = false">Batal</x-button>
@@ -1155,10 +1154,8 @@
                             <option value="gray">Gray (Abu-abu)</option>
                         </select>
                     </div>
-                    <div class="flex items-center gap-2 pt-1">
-                        <input type="checkbox" name="is_active" id="edit_st_is_active" value="1" :checked="editStatusData.is_active"
-                            class="rounded border-gray-300 text-telkom-600 focus:ring-telkom-500">
-                        <label for="edit_st_is_active" class="font-semibold text-gray-700 dark:text-gray-300">Status Aktif</label>
+                    <div class="pt-1">
+                        <x-status-toggle name="is_active" id="edit_st_is_active" x-model="editStatusData.is_active" label="Status Aktif" />
                     </div>
                     <div class="flex justify-end gap-2 pt-2">
                         <x-button type="button" variant="secondary" size="sm" @click="editStatusModal = false">Batal</x-button>
@@ -1231,10 +1228,8 @@
                             <option value="gray">Gray (Abu-abu)</option>
                         </select>
                     </div>
-                    <div class="flex items-center gap-2 pt-1">
-                        <input type="checkbox" name="is_active" id="edit_cd_is_active" value="1" :checked="editConditionData.is_active"
-                            class="rounded border-gray-300 text-telkom-600 focus:ring-telkom-500">
-                        <label for="edit_cd_is_active" class="font-semibold text-gray-700 dark:text-gray-300">Kondisi Aktif</label>
+                    <div class="pt-1">
+                        <x-status-toggle name="is_active" id="edit_cd_is_active" x-model="editConditionData.is_active" label="Kondisi Aktif" />
                     </div>
                     <div class="flex justify-end gap-2 pt-2">
                         <x-button type="button" variant="secondary" size="sm" @click="editConditionModal = false">Batal</x-button>

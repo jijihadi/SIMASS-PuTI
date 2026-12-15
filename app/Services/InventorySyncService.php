@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Enums\InventoryCondition;
 use App\Enums\InventoryStatus;
+use App\Enums\MaintenanceCycle;
 use App\Enums\MaintenanceStatus;
 use App\Enums\TicketAssetResolution;
 use App\Enums\TicketStatus;
@@ -19,7 +20,8 @@ use Illuminate\Support\Facades\DB;
 class InventorySyncService
 {
     public function __construct(
-        public TicketAssignmentService $assignmentService
+        public TicketAssignmentService $assignmentService,
+        public ?MaintenanceReminderService $maintenanceReminder = null,
     ) {}
 
     /**
@@ -676,6 +678,10 @@ class InventorySyncService
             $itemUpdates = ['condition' => $resultCondition];
             if ($resultCondition === InventoryCondition::Good->value) {
                 $itemUpdates['last_maintained_at'] = $now;
+                $cycle = MaintenanceCycle::tryFrom((string) $item->maintenance_cycle);
+                if ($cycle !== null) {
+                    $itemUpdates['next_maintenance_date'] = $cycle->nextDate($now)->toDateString();
+                }
             }
             $item->update($itemUpdates);
 
@@ -704,7 +710,7 @@ class InventorySyncService
                             'ticket_id' => $ticket->id,
                             'user_id' => $actor?->id ?? $maintenance->performed_by,
                             'sender_type' => 'system',
-                            'message' => "🔧 **Sinkronisasi Inventaris:** Aset **{$item->asset_code} ({$item->name})** telah selesai diperbaiki pada Maintenance **#{$maintenance->maintenance_code}**. Masih menunggu penyelesaian **{$remainingCount} aset** lainnya pada tiket ini.",
+                            'message' => "**Sinkronisasi Inventaris:** Aset **{$item->asset_code} ({$item->name})** telah selesai diperbaiki pada Maintenance **#{$maintenance->maintenance_code}**. Masih menunggu penyelesaian **{$remainingCount} aset** lainnya pada tiket ini.",
                         ]);
                     } else {
                         $ticket->update([
@@ -718,7 +724,7 @@ class InventorySyncService
                             'ticket_id' => $ticket->id,
                             'user_id' => $actor?->id ?? $maintenance->performed_by,
                             'sender_type' => 'system',
-                            'message' => "🔧 **Sinkronisasi Inventaris:** Seluruh aset tertaut termasuk **{$item->asset_code} ({$item->name})** telah selesai diperbaiki pada Maintenance **#{$maintenance->maintenance_code}**. Status tiket otomatis ditandai **Selesai**.",
+                            'message' => "**Sinkronisasi Inventaris:** Seluruh aset tertaut termasuk **{$item->asset_code} ({$item->name})** telah selesai diperbaiki pada Maintenance **#{$maintenance->maintenance_code}**. Status tiket otomatis ditandai **Selesai**.",
                         ]);
                     }
                 }
@@ -743,7 +749,7 @@ class InventorySyncService
                     'status' => TicketStatus::Open->value,
                     'priority' => 'high',
                     'location' => $item->display_location,
-                    'title' => "🚨 Tindak Lanjut Kerusakan Aset {$item->asset_code} ({$item->name})",
+                    'title' => "Tindak Lanjut Kerusakan Aset {$item->asset_code} ({$item->name})",
                     'description' => $maintenance->action_notes ?: "Ditemukan kerusakan pada aset {$item->name} ({$item->asset_code}) saat kegiatan maintenance #{$maintenance->maintenance_code}.",
                     'source_channel' => $maintenance->bulk_batch_id ? 'bulk_maintenance' : 'web',
                     'sla_due_at' => $now->copy()->addHours(12),
@@ -757,7 +763,7 @@ class InventorySyncService
                     'ticket_id' => $ticket->id,
                     'user_id' => $reporterId,
                     'sender_type' => 'system',
-                    'message' => "🛠️ **Tiket Otomatis dari Inventaris:** Dibuat dari hasil pengecekan maintenance **#{$maintenance->maintenance_code}** pada aset **{$item->asset_code} ({$item->name})**.",
+                    'message' => "**Tiket Otomatis dari Inventaris:** Dibuat dari hasil pengecekan maintenance **#{$maintenance->maintenance_code}** pada aset **{$item->asset_code} ({$item->name})**.",
                 ]);
 
                 $maintenance->update(['ticket_id' => $ticket->id]);
@@ -819,6 +825,11 @@ class InventorySyncService
                 'completed_at' => $now,
                 'performed_by' => $actor?->id ?? $batch->performed_by,
             ]);
+
+            if ($batch->maintenance_schedule_id !== null && ($schedule = $batch->maintenanceSchedule)) {
+                ($this->maintenanceReminder ?? app(MaintenanceReminderService::class))
+                    ->markScheduleCompleted($schedule, $batch, $actor, $now);
+            }
 
             return $spawnedTickets;
         });

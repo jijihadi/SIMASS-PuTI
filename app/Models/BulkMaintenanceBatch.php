@@ -24,6 +24,7 @@ class BulkMaintenanceBatch extends Model
         'scheduled_at',
         'completed_at',
         'performed_by',
+        'maintenance_schedule_id',
         'notes',
     ];
 
@@ -40,6 +41,11 @@ class BulkMaintenanceBatch extends Model
     public function performer(): BelongsTo
     {
         return $this->belongsTo(User::class, 'performed_by');
+    }
+
+    public function maintenanceSchedule(): BelongsTo
+    {
+        return $this->belongsTo(MaintenanceSchedule::class, 'maintenance_schedule_id');
     }
 
     public function maintenances(): HasMany

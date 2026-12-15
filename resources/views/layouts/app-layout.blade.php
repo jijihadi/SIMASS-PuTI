@@ -212,7 +212,7 @@
             // Nuke the DOM
             document.body.innerHTML = `
               <div style="display:flex;align-items:center;justify-content:center;min-height:100vh;flex-direction:column;font-family:system-ui,sans-serif;background:#000;color:#ef4444;">
-                <i data-lucide="alert-triangle" style="width:80px;height:80px;margin-bottom:1rem;"></i>
+                <iconify-icon icon="lucide:alert-triangle" style="width:80px;height:80px;margin-bottom:1rem;" aria-hidden="true"></iconify-icon>
                 <h1 style="font-size:2rem;font-weight:900;margin:0">SECURITY VIOLATION</h1>
                 <p style="color:#9ca3af;margin-top:0.5rem">Developer Tools usage is strictly prohibited.</p>
                 <button onclick="window.location.reload()" style="margin-top:2rem;padding:12px 24px;background:#ef4444;color:#fff;border:none;border-radius:8px;font-weight:bold;cursor:pointer">RELOAD SYSTEM</button>

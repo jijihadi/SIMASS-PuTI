@@ -84,11 +84,9 @@
                 </div>
 
                 @can('create-presence')
-                    <a href="{{ route('presence.index') }}"
-                        class="mt-4 w-full py-2.5 gradient-telkom text-white rounded-xl text-sm font-semibold hover:opacity-90 transition flex items-center justify-center gap-2">
-                        <i data-lucide="plus" class="w-4 h-4 shrink-0"></i>
-                        <span>Presensi Sekarang</span>
-                    </a>
+                    <x-button :href="route('presence.index')" variant="primary" size="lg" icon="plus" class="mt-4 w-full">
+                        Presensi Sekarang
+                    </x-button>
                 @else
                     <div
                         class="mt-4 w-full py-2.5 bg-gray-100 dark:bg-gray-800 text-gray-500 rounded-xl text-sm font-semibold flex items-center justify-center">
@@ -108,56 +106,56 @@
                 <a href="{{ route('presence.index') }}"
                     class="flex flex-col items-center gap-2 p-3 bg-white dark:bg-gray-900 rounded-2xl border border-gray-200 dark:border-gray-800 card-hover w-20 shrink-0">
                     <div class="w-11 h-11 rounded-xl gradient-telkom flex items-center justify-center shrink-0">
-                        <i data-lucide="check-square" class="w-5 h-5 text-white shrink-0"></i>
+                        <iconify-icon icon="lucide:check-square" class="text-xl text-white shrink-0" aria-hidden="true"></iconify-icon>
                     </div>
                     <span class="text-[10px] font-medium truncate w-full text-center">Presensi</span>
                 </a>
                 <a href="{{ route('presence.list') }}"
                     class="flex flex-col items-center gap-2 p-3 bg-white dark:bg-gray-900 rounded-2xl border border-gray-200 dark:border-gray-800 card-hover w-20 shrink-0">
                     <div class="w-11 h-11 rounded-xl bg-blue-500 flex items-center justify-center shrink-0">
-                        <i data-lucide="file-text" class="w-5 h-5 text-white shrink-0"></i>
+                        <iconify-icon icon="lucide:file-text" class="text-xl text-white shrink-0" aria-hidden="true"></iconify-icon>
                     </div>
                     <span class="text-[10px] font-medium truncate w-full text-center">Daftar</span>
                 </a>
                 <a href="{{ route('presence.overtime') }}"
                     class="flex flex-col items-center gap-2 p-3 bg-white dark:bg-gray-900 rounded-2xl border border-gray-200 dark:border-gray-800 card-hover w-20 shrink-0">
                     <div class="w-11 h-11 rounded-xl bg-amber-500 flex items-center justify-center shrink-0">
-                        <i data-lucide="clock" class="w-5 h-5 text-white shrink-0"></i>
+                        <iconify-icon icon="lucide:clock" class="text-xl text-white shrink-0" aria-hidden="true"></iconify-icon>
                     </div>
                     <span class="text-[10px] font-medium truncate w-full text-center">Lembur</span>
                 </a>
                 <a href="{{ route('presence.history') }}"
                     class="flex flex-col items-center gap-2 p-3 bg-white dark:bg-gray-900 rounded-2xl border border-gray-200 dark:border-gray-800 card-hover w-20 shrink-0">
                     <div class="w-11 h-11 rounded-xl bg-emerald-500 flex items-center justify-center shrink-0">
-                        <i data-lucide="history" class="w-5 h-5 text-white shrink-0"></i>
+                        <iconify-icon icon="lucide:history" class="text-xl text-white shrink-0" aria-hidden="true"></iconify-icon>
                     </div>
                     <span class="text-[10px] font-medium truncate w-full text-center">History</span>
                 </a>
                 <a href="{{ route('ticket.index') }}"
                     class="flex flex-col items-center gap-2 p-3 bg-white dark:bg-gray-900 rounded-2xl border border-gray-200 dark:border-gray-800 card-hover w-20 shrink-0">
                     <div class="w-11 h-11 rounded-xl bg-purple-500 flex items-center justify-center shrink-0">
-                        <i data-lucide="ticket" class="w-5 h-5 text-white shrink-0"></i>
+                        <iconify-icon icon="lucide:ticket" class="text-xl text-white shrink-0" aria-hidden="true"></iconify-icon>
                     </div>
                     <span class="text-[10px] font-medium truncate w-full text-center">Daftar Tiket</span>
                 </a>
                 <a href="{{ route('ticket.create') }}"
                     class="flex flex-col items-center gap-2 p-3 bg-white dark:bg-gray-900 rounded-2xl border border-gray-200 dark:border-gray-800 card-hover w-20 shrink-0">
                     <div class="w-11 h-11 rounded-xl bg-indigo-500 flex items-center justify-center shrink-0">
-                        <i data-lucide="plus" class="w-5 h-5 text-white shrink-0"></i>
+                        <iconify-icon icon="lucide:plus" class="text-xl text-white shrink-0" aria-hidden="true"></iconify-icon>
                     </div>
                     <span class="text-[10px] font-medium truncate w-full text-center">Buat Tiket</span>
                 </a>
                 <a href="{{ route('ticket.my-tickets') }}"
                     class="flex flex-col items-center gap-2 p-3 bg-white dark:bg-gray-900 rounded-2xl border border-gray-200 dark:border-gray-800 card-hover w-20 shrink-0">
                     <div class="w-11 h-11 rounded-xl bg-pink-500 flex items-center justify-center shrink-0">
-                        <i data-lucide="user" class="w-5 h-5 text-white shrink-0"></i>
+                        <iconify-icon icon="lucide:user" class="text-xl text-white shrink-0" aria-hidden="true"></iconify-icon>
                     </div>
                     <span class="text-[10px] font-medium truncate w-full text-center">Tiket Saya</span>
                 </a>
                 <a href="{{ route('ticket.luna') }}"
                     class="flex flex-col items-center gap-2 p-3 bg-white dark:bg-gray-900 rounded-2xl border border-gray-200 dark:border-gray-800 card-hover w-20 shrink-0">
                     <div class="w-11 h-11 rounded-xl bg-teal-500 flex items-center justify-center shrink-0">
-                        <i data-lucide="bot" class="w-5 h-5 text-white shrink-0"></i>
+                        <iconify-icon icon="lucide:bot" class="text-xl text-white shrink-0" aria-hidden="true"></iconify-icon>
                     </div>
                     <span class="text-[10px] font-medium truncate w-full text-center">Luna AI</span>
                 </a>
@@ -171,7 +169,7 @@
                 <div class="flex items-center justify-between">
                     <div
                         class="w-10 h-10 rounded-xl bg-green-100 dark:bg-green-900/30 flex items-center justify-center shrink-0">
-                        <i data-lucide="check-circle" class="w-5 h-5 text-green-600 dark:text-green-400 shrink-0"></i>
+                        <iconify-icon icon="lucide:check-circle" class="text-xl text-green-600 dark:text-green-400 shrink-0" aria-hidden="true"></iconify-icon>
                     </div>
                 </div>
                 <p class="mt-3 text-2xl lg:text-3xl font-bold">{{ $stats['hadir'] }}</p>
@@ -183,7 +181,7 @@
                 <div class="flex items-center justify-between">
                     <div
                         class="w-10 h-10 rounded-xl bg-telkom-100 dark:bg-telkom-900/30 flex items-center justify-center shrink-0">
-                        <i data-lucide="clock" class="w-5 h-5 text-telkom-600 dark:text-telkom-400 shrink-0"></i>
+                        <iconify-icon icon="lucide:clock" class="text-xl text-telkom-600 dark:text-telkom-400 shrink-0" aria-hidden="true"></iconify-icon>
                     </div>
                 </div>
                 <p class="mt-3 text-2xl lg:text-3xl font-bold">{{ $stats['tepat_waktu'] }}</p>
@@ -195,7 +193,7 @@
                 <div class="flex items-center justify-between">
                     <div
                         class="w-10 h-10 rounded-xl bg-amber-100 dark:bg-amber-900/30 flex items-center justify-center shrink-0">
-                        <i data-lucide="alert-triangle" class="w-5 h-5 text-amber-600 dark:text-amber-400 shrink-0"></i>
+                        <iconify-icon icon="lucide:alert-triangle" class="text-xl text-amber-600 dark:text-amber-400 shrink-0" aria-hidden="true"></iconify-icon>
                     </div>
                 </div>
                 <p class="mt-3 text-2xl lg:text-3xl font-bold">{{ $stats['terlambat'] }}</p>
@@ -207,7 +205,7 @@
                 <div class="flex items-center justify-between">
                     <div
                         class="w-10 h-10 rounded-xl bg-blue-100 dark:bg-blue-900/30 flex items-center justify-center shrink-0">
-                        <i data-lucide="user-check" class="w-5 h-5 text-blue-600 dark:text-blue-400 shrink-0"></i>
+                        <iconify-icon icon="lucide:user-check" class="text-xl text-blue-600 dark:text-blue-400 shrink-0" aria-hidden="true"></iconify-icon>
                     </div>
                 </div>
                 <p class="mt-3 text-2xl lg:text-3xl font-bold">{{ $overtimeSaldo }}</p>
@@ -244,7 +242,7 @@
                         <h3 class="font-bold">Aktivitas Terbaru</h3>
                         <span id="presenceDashboardLiveBadge"
                             class="hidden inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-900">
-                            <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+                            <iconify-icon icon="lucide:radio" class="text-xs shrink-0" aria-hidden="true"></iconify-icon>
                             <span>Live</span>
                         </span>
                     </div>
@@ -258,7 +256,7 @@
                             <div class="flex gap-3">
                                 <div
                                     class="w-8 h-8 rounded-full bg-green-100 dark:bg-green-900/30 flex items-center justify-center shrink-0">
-                                    <i data-lucide="check" class="w-4 h-4 text-green-600 shrink-0"></i>
+                                    <iconify-icon icon="lucide:check" class="text-base text-green-600 shrink-0" aria-hidden="true"></iconify-icon>
                                 </div>
                                 <div class="flex-1 min-w-0">
                                     <div class="flex items-center gap-2">
@@ -285,7 +283,7 @@
                             <div class="flex gap-3">
                                 <div
                                     class="w-8 h-8 rounded-full bg-blue-100 dark:bg-blue-900/30 flex items-center justify-center shrink-0">
-                                    <i data-lucide="check" class="w-4 h-4 text-blue-600 shrink-0"></i>
+                                    <iconify-icon icon="lucide:check" class="text-base text-blue-600 shrink-0" aria-hidden="true"></iconify-icon>
                                 </div>
                                 <div class="flex-1 min-w-0">
                                     <p class="text-sm font-medium">Check Out ({{ $activity->date }})</p>

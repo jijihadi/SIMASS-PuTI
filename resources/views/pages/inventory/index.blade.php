@@ -15,7 +15,7 @@
         @if (session('success'))
             <div
                 class="p-4 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-900 text-emerald-700 dark:text-emerald-400 text-sm font-semibold flex items-center gap-2">
-                <i data-lucide="check-circle" class="w-5 h-5 shrink-0"></i>
+                <iconify-icon icon="lucide:check-circle" class="text-xl shrink-0" aria-hidden="true"></iconify-icon>
                 <span>{{ session('success') }}</span>
             </div>
         @endif
@@ -23,15 +23,17 @@
         @if (session('warning'))
             <div
                 class="p-4 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900 text-amber-700 dark:text-amber-400 text-sm font-semibold flex items-center gap-2">
-                <i data-lucide="alert-triangle" class="w-5 h-5 shrink-0"></i>
+                <iconify-icon icon="lucide:alert-triangle" class="text-xl shrink-0" aria-hidden="true"></iconify-icon>
                 <span>{{ session('warning') }}</span>
             </div>
         @endif
 
+        <x-maintenance-overdue-banner />
+
         @if (session('error'))
             <div
                 class="p-4 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 text-rose-700 dark:text-rose-400 text-sm font-semibold flex items-center gap-2">
-                <i data-lucide="x-circle" class="w-5 h-5 shrink-0"></i>
+                <iconify-icon icon="lucide:x-circle" class="text-xl shrink-0" aria-hidden="true"></iconify-icon>
                 <span>{{ session('error') }}</span>
             </div>
         @endif
@@ -44,7 +46,7 @@
                     <span>Inventaris Aset Fisik & Digital</span>
                     <span id="inventoryIndexLiveBadge"
                         class="hidden inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-900">
-                        <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                        <iconify-icon icon="lucide:radio" class="text-xs shrink-0" aria-hidden="true"></iconify-icon>
                         <span>Live</span>
                     </span>
                 </h2>
@@ -72,7 +74,7 @@
             <div class="bg-white dark:bg-gray-900 rounded-2xl p-4 border border-gray-200 dark:border-gray-800 shadow-sm">
                 <div class="flex items-center justify-between text-gray-500 text-xs font-semibold uppercase">
                     <span>Total Aset</span>
-                    <i data-lucide="package" class="w-4 h-4"></i>
+                    <iconify-icon icon="lucide:package" class="text-base" aria-hidden="true"></iconify-icon>
                 </div>
                 <p class="text-2xl font-extrabold text-gray-900 dark:text-white mt-1">{{ $stats['total'] }}</p>
             </div>
@@ -81,7 +83,7 @@
                 <div
                     class="flex items-center justify-between text-blue-600 dark:text-blue-400 text-xs font-semibold uppercase">
                     <span>Aset Fisik</span>
-                    <i data-lucide="cpu" class="w-4 h-4"></i>
+                    <iconify-icon icon="lucide:cpu" class="text-base" aria-hidden="true"></iconify-icon>
                 </div>
                 <p class="text-2xl font-extrabold text-gray-900 dark:text-white mt-1">{{ $stats['physical'] }}</p>
             </div>
@@ -90,7 +92,7 @@
                 <div
                     class="flex items-center justify-between text-purple-600 dark:text-purple-400 text-xs font-semibold uppercase">
                     <span>Lisensi Digital</span>
-                    <i data-lucide="cloud" class="w-4 h-4"></i>
+                    <iconify-icon icon="lucide:cloud" class="text-base" aria-hidden="true"></iconify-icon>
                 </div>
                 <p class="text-2xl font-extrabold text-gray-900 dark:text-white mt-1">{{ $stats['digital'] }}</p>
             </div>
@@ -99,7 +101,7 @@
                 <div
                     class="flex items-center justify-between text-emerald-600 dark:text-emerald-400 text-xs font-semibold uppercase">
                     <span>Baik / Normal</span>
-                    <i data-lucide="check-circle-2" class="w-4 h-4"></i>
+                    <iconify-icon icon="lucide:check-circle-2" class="text-base" aria-hidden="true"></iconify-icon>
                 </div>
                 <p class="text-2xl font-extrabold text-gray-900 dark:text-white mt-1">{{ $stats['good'] }}</p>
             </div>
@@ -108,7 +110,7 @@
                 <div
                     class="flex items-center justify-between text-amber-600 dark:text-amber-400 text-xs font-semibold uppercase">
                     <span>Dalam Perbaikan</span>
-                    <i data-lucide="wrench" class="w-4 h-4"></i>
+                    <iconify-icon icon="lucide:wrench" class="text-base" aria-hidden="true"></iconify-icon>
                 </div>
                 <p class="text-2xl font-extrabold text-gray-900 dark:text-white mt-1">{{ $stats['maintenance'] }}</p>
             </div>
@@ -117,7 +119,7 @@
                 <div
                     class="flex items-center justify-between text-rose-600 dark:text-rose-400 text-xs font-semibold uppercase">
                     <span>Rusak / Kendala</span>
-                    <i data-lucide="alert-octagon" class="w-4 h-4"></i>
+                    <iconify-icon icon="lucide:alert-octagon" class="text-base" aria-hidden="true"></iconify-icon>
                 </div>
                 <p class="text-2xl font-extrabold text-gray-900 dark:text-white mt-1">{{ $stats['damaged'] }}</p>
             </div>
@@ -202,33 +204,35 @@
                 </span>
                 <div class="flex flex-wrap items-center gap-2">
                     <form method="POST" action="{{ route('inventory.bulk-action') }}"
-                        data-confirm="Afkirkan semua aset yang dipilih? Aset yang terikat tiket atau pemeliharaan aktif akan dilewati.">
+                        data-confirm-title="Aset terpilih akan diafkirkan"
+                        data-confirm="Status aset yang dipilih akan diubah menjadi Afkir. Aset yang terikat tiket atau pemeliharaan aktif akan dilewati."
+                        data-confirm-button="Ya, Afkirkan">
                         @csrf
                         <input type="hidden" name="action" value="retire">
                         <template x-for="id in selectedAssetIds" :key="'iret-' + id">
                             <input type="hidden" name="ids[]" :value="id">
                         </template>
-                        <button type="submit"
-                            class="px-3 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-semibold transition-transform duration-150 active:scale-[0.98]">
+                        <x-button type="submit" variant="warning" size="sm">
                             Afkirkan Terpilih
-                        </button>
+                        </x-button>
                     </form>
                     <form method="POST" action="{{ route('inventory.bulk-action') }}"
-                        data-confirm="Hapus permanen semua aset yang dipilih? Aset yang terikat tiket atau pemeliharaan aktif akan dilewati.">
+                        data-confirm-title="Aset terpilih akan dihapus permanen"
+                        data-confirm="Data aset yang dipilih akan hilang dan tidak akan bisa dikembalikan. Aset yang terikat tiket atau pemeliharaan aktif akan dilewati."
+                        data-confirm-button="Ya, Hapus">
                         @csrf
                         <input type="hidden" name="action" value="delete">
                         <template x-for="id in selectedAssetIds" :key="'idel-' + id">
                             <input type="hidden" name="ids[]" :value="id">
                         </template>
-                        <button type="submit"
-                            class="px-3 py-1.5 rounded-xl bg-red-600 hover:bg-red-700 text-white font-semibold transition-transform duration-150 active:scale-[0.98]">
+                        <x-button type="submit" variant="danger" size="sm">
                             Hapus Terpilih
-                        </button>
+                        </x-button>
                     </form>
-                    <button type="button" @click="selectedAssetIds = []"
-                        class="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-white font-semibold">
+                    <x-button type="button" variant="ghost" size="sm" @click="selectedAssetIds = []"
+                        class="!bg-white/10 hover:!bg-white/20 !text-white">
                         Batal
-                    </button>
+                    </x-button>
                 </div>
             </div>
         @endcan
@@ -239,7 +243,7 @@
                 <div class="p-12 text-center">
                     <div
                         class="w-12 h-12 rounded-2xl bg-gray-100 dark:bg-gray-800 flex items-center justify-center mx-auto mb-3 text-gray-400">
-                        <i data-lucide="inbox" class="w-6 h-6"></i>
+                        <iconify-icon icon="lucide:inbox" class="text-2xl" aria-hidden="true"></iconify-icon>
                     </div>
                     <p class="text-sm font-semibold text-gray-700 dark:text-gray-300">Belum ada aset inventaris yang sesuai
                         dengan filter.</p>
@@ -295,7 +299,7 @@
                                         <!-- Jenis below nama + Short Info -->
                                         <div class="flex flex-wrap items-center gap-2 mt-1.5 text-xs">
                                             <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-semibold {{ $item->asset_type_badge_class }}">
-                                                <i data-lucide="{{ $item->asset_type_icon }}" class="w-3 h-3"></i>
+                                                <iconify-icon icon="{{ str_contains((string) ($item->asset_type_icon), ':') ? $item->asset_type_icon : 'lucide:' . ($item->asset_type_icon) }}" class="text-xs" aria-hidden="true"></iconify-icon>
                                                 {{ $item->asset_type_label }}
                                             </span>
 
@@ -316,7 +320,7 @@
                                                 @if ($item->billing_cycle)
                                                     <span
                                                         class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-gray-100 dark:bg-gray-800 text-[11px] text-gray-600 dark:text-gray-300 border border-gray-200 dark:border-gray-700">
-                                                        <i data-lucide="refresh-cw" class="w-3 h-3 text-gray-400"></i>
+                                                        <iconify-icon icon="lucide:refresh-cw" class="text-xs text-gray-400" aria-hidden="true"></iconify-icon>
                                                         Siklus: {{ $item->billing_cycle_label }}
                                                     </span>
                                                 @endif
@@ -325,21 +329,20 @@
                                                     @if ($item->isRenewalOverdue())
                                                         <span
                                                             class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-rose-100 text-rose-700 dark:bg-rose-950/70 dark:text-rose-300 border border-rose-300 dark:border-rose-800">
-                                                            <i data-lucide="alert-circle" class="w-3 h-3"></i>
+                                                            <iconify-icon icon="lucide:alert-circle" class="text-xs" aria-hidden="true"></iconify-icon>
                                                             Lewat Tempo ({{ $item->renewal_date->format('d M Y') }})
                                                         </span>
                                                     @elseif($item->isRenewalComingSoon())
                                                         <span
-                                                            class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300 border border-amber-300 dark:border-amber-700 animate-pulse">
-                                                            <i data-lucide="clock" class="w-3 h-3"></i>
+                                                            class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300 border border-amber-300 dark:border-amber-700">
+                                                            <iconify-icon icon="lucide:clock" class="text-xs" aria-hidden="true"></iconify-icon>
                                                             Segera Diperbarui (H-{{ $item->renewalDaysRemaining() }} •
                                                             {{ $item->renewal_date->format('d M Y') }})
                                                         </span>
                                                     @else
                                                         <span
                                                             class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 text-[11px]">
-                                                            <i data-lucide="calendar"
-                                                                class="w-3 h-3 text-emerald-500"></i>
+                                                            <iconify-icon icon="lucide:calendar" class="text-xs text-emerald-500" aria-hidden="true"></iconify-icon>
                                                             Perbarui: {{ $item->renewal_date->format('d M Y') }}
                                                         </span>
                                                     @endif
@@ -350,7 +353,7 @@
                                                 @if ($item->maintenance_cycle)
                                                     <span
                                                         class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-gray-100 dark:bg-gray-800 text-[11px] text-gray-600 dark:text-gray-300 border border-gray-200 dark:border-gray-700">
-                                                        <i data-lucide="wrench" class="w-3 h-3 text-gray-400"></i>
+                                                        <iconify-icon icon="lucide:wrench" class="text-xs text-gray-400" aria-hidden="true"></iconify-icon>
                                                         Siklus Rawat: {{ $item->maintenance_cycle_label }}
                                                     </span>
                                                 @endif
@@ -359,21 +362,21 @@
                                                     @if ($item->isMaintenanceOverdue())
                                                         <span
                                                             class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-rose-100 text-rose-700 dark:bg-rose-950/70 dark:text-rose-300 border border-rose-300 dark:border-rose-800">
-                                                            <i data-lucide="alert-octagon" class="w-3 h-3"></i>
+                                                            <iconify-icon icon="lucide:alert-octagon" class="text-xs" aria-hidden="true"></iconify-icon>
                                                             Maintenance Terlewat
                                                             ({{ $item->next_maintenance_date->format('d M Y') }})
                                                         </span>
                                                     @elseif($item->isMaintenanceComingSoon())
                                                         <span
-                                                            class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300 border border-amber-300 dark:border-amber-700 animate-pulse">
-                                                            <i data-lucide="wrench" class="w-3 h-3"></i>
+                                                            class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300 border border-amber-300 dark:border-amber-700">
+                                                            <iconify-icon icon="lucide:wrench" class="text-xs" aria-hidden="true"></iconify-icon>
                                                             Perlu Maintenance (H-{{ $item->maintenanceDaysRemaining() }} •
                                                             {{ $item->next_maintenance_date->format('d M Y') }})
                                                         </span>
                                                     @else
                                                         <span
                                                             class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-blue-50 text-blue-700 dark:bg-blue-950/50 dark:text-blue-300 border border-blue-200 dark:border-blue-800 text-[11px]">
-                                                            <i data-lucide="calendar" class="w-3 h-3 text-blue-500"></i>
+                                                            <iconify-icon icon="lucide:calendar" class="text-xs text-blue-500" aria-hidden="true"></iconify-icon>
                                                             Jadwal Rawat:
                                                             {{ $item->next_maintenance_date->format('d M Y') }}
                                                         </span>
@@ -397,7 +400,7 @@
                                             @if ($item->access_url)
                                                 <a href="{{ $item->access_url }}" target="_blank"
                                                     class="text-blue-600 hover:text-blue-700 dark:text-blue-400 hover:underline inline-flex items-center gap-1 font-semibold break-all">
-                                                    <i data-lucide="external-link" class="w-3.5 h-3.5 shrink-0"></i>
+                                                    <iconify-icon icon="lucide:external-link" class="text-sm shrink-0" aria-hidden="true"></iconify-icon>
                                                     <span class="truncate">{{ $item->access_url }}</span>
                                                 </a>
                                             @else
@@ -459,7 +462,7 @@
                             digital/software</p>
                     </div>
                     <button type="button" @click="openAddModal = false" class="text-gray-400 hover:text-gray-600">
-                        <i data-lucide="x" class="w-5 h-5"></i>
+                        <iconify-icon icon="lucide:x" class="text-xl" aria-hidden="true"></iconify-icon>
                     </button>
                 </div>
 
@@ -479,7 +482,7 @@
                                 <input type="radio" name="asset_type" value="physical" x-model="newAssetType"
                                     class="text-telkom-600 focus:ring-telkom-500">
                                 <div class="flex items-center gap-2">
-                                    <i data-lucide="cpu" class="w-4 h-4"></i>
+                                    <iconify-icon icon="lucide:cpu" class="text-base" aria-hidden="true"></iconify-icon>
                                     <span>Aset Fisik (Hardware / Lab)</span>
                                 </div>
                             </label>
@@ -492,7 +495,7 @@
                                 <input type="radio" name="asset_type" value="digital" x-model="newAssetType"
                                     class="text-purple-600 focus:ring-purple-500">
                                 <div class="flex items-center gap-2">
-                                    <i data-lucide="cloud" class="w-4 h-4"></i>
+                                    <iconify-icon icon="lucide:cloud" class="text-base" aria-hidden="true"></iconify-icon>
                                     <span>Lisensi Digital / Software</span>
                                 </div>
                             </label>
@@ -610,6 +613,8 @@
                                     <select name="maintenance_cycle"
                                         class="w-full px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800">
                                         <option value="">-- Tanpa Rutin --</option>
+                                        <option value="weekly">Mingguan (7 Hari)</option>
+                                        <option value="biweekly">2 Mingguan (14 Hari)</option>
                                         <option value="monthly">Bulanan (Monthly)</option>
                                         <option value="quarterly">Triwulan (3 Bulan)</option>
                                         <option value="semester">Semester (6 Bulan)</option>
@@ -690,17 +695,17 @@
         <div x-show="openExcelModal" x-cloak
             class="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
             <div @click.away="openExcelModal = false"
-                class="bg-white dark:bg-gray-900 w-full max-w-2xl rounded-3xl border border-gray-200 dark:border-gray-800 p-6 shadow-2xl space-y-4">
+                class="bg-white dark:bg-gray-900 w-full max-w-2xl rounded-3xl border border-gray-200 dark:border-gray-800 p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
                 <div class="flex items-center justify-between border-b border-gray-100 dark:border-gray-800 pb-3">
                     <div>
                         <h3 class="font-bold text-base text-gray-900 dark:text-white flex items-center gap-2">
-                            <i data-lucide="file-spreadsheet" class="w-5 h-5 text-purple-600"></i>
+                            <iconify-icon icon="lucide:file-spreadsheet" class="text-xl text-purple-600" aria-hidden="true"></iconify-icon>
                             <span>Import Berkas Excel / CSV</span>
                         </h3>
                         <p class="text-xs text-gray-500 mt-0.5">Unggah berkas spreadsheet dengan format kolom standar</p>
                     </div>
                     <button type="button" @click="openExcelModal = false" class="text-gray-400 hover:text-gray-600">
-                        <i data-lucide="x" class="w-5 h-5"></i>
+                        <iconify-icon icon="lucide:x" class="text-xl" aria-hidden="true"></iconify-icon>
                     </button>
                 </div>
 
@@ -711,11 +716,9 @@
                         <p class="text-purple-700 dark:text-purple-400 mt-0.5">Mendukung aset fisik & lisensi digital
                             (tanggal pembaruan, URL akses, dan penerima hak akses).</p>
                     </div>
-                    <a href="{{ route('inventory.template') }}"
-                        class="px-3.5 py-2 rounded-xl bg-purple-600 hover:bg-purple-700 text-white font-semibold transition shrink-0 inline-flex items-center gap-1.5 shadow-sm">
-                        <i data-lucide="download" class="w-4 h-4"></i>
-                        <span>Unduh Template CSV</span>
-                    </a>
+                    <x-button :href="route('inventory.template')" variant="primary" size="md" icon="download" class="shrink-0">
+                        Unduh Template CSV
+                    </x-button>
                 </div>
 
                 <form action="{{ route('inventory.import') }}" method="POST" enctype="multipart/form-data"
@@ -723,7 +726,7 @@
                     @csrf
                     <div
                         class="border-2 border-dashed border-gray-300 dark:border-gray-700 rounded-2xl p-8 text-center hover:bg-gray-50 dark:hover:bg-gray-800/50 transition">
-                        <i data-lucide="upload-cloud" class="w-10 h-10 text-gray-400 mx-auto mb-2"></i>
+                        <iconify-icon icon="lucide:upload-cloud" class="text-[40px] text-gray-400 mx-auto mb-2" aria-hidden="true"></iconify-icon>
                         <p class="font-semibold text-gray-700 dark:text-gray-300">Pilih berkas Excel (.xlsx) atau (.csv)
                         </p>
                         <p class="text-[11px] text-gray-400 mt-1">Maksimal 10 MB per file</p>

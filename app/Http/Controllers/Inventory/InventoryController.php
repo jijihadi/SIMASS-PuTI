@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Inventory;
 use App\Domain\Bulk\InventoryDeleteGuard;
 use App\Enums\InventoryCondition;
 use App\Enums\InventoryStatus;
+use App\Enums\MaintenanceCycle;
 use App\Enums\MaintenanceStatus;
 use App\Enums\TicketStatus;
 use App\Http\Controllers\Controller;
@@ -112,7 +113,7 @@ class InventoryController extends Controller
             'location_detail' => ['nullable', 'string', 'max:255'],
             'condition' => ['required', Rule::enum(InventoryCondition::class)],
             'status' => ['required', Rule::enum(InventoryStatus::class)],
-            'maintenance_cycle' => ['nullable', 'string', 'in:monthly,quarterly,semester,yearly'],
+            'maintenance_cycle' => ['nullable', 'string', Rule::enum(MaintenanceCycle::class)],
             'next_maintenance_date' => ['nullable', 'date'],
             'renewal_date' => ['nullable', 'date'],
             'billing_cycle' => ['nullable', 'string', 'in:monthly,yearly'],
@@ -186,7 +187,7 @@ class InventoryController extends Controller
             'location_detail' => ['nullable', 'string', 'max:255'],
             'condition' => ['required', Rule::enum(InventoryCondition::class)],
             'status' => ['required', Rule::enum(InventoryStatus::class)],
-            'maintenance_cycle' => ['nullable', 'string', 'in:monthly,quarterly,semester,yearly'],
+            'maintenance_cycle' => ['nullable', 'string', Rule::enum(MaintenanceCycle::class)],
             'next_maintenance_date' => ['nullable', 'date'],
             'renewal_date' => ['nullable', 'date'],
             'billing_cycle' => ['nullable', 'string', 'in:monthly,yearly'],

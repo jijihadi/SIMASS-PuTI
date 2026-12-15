@@ -11,6 +11,8 @@
         </p>
     </div>
 
+    <x-maintenance-overdue-banner />
+
     <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
         @foreach ($modules as $mod)
             @php
@@ -24,13 +26,13 @@
                         <div class="flex items-center justify-between mb-5">
                             <div
                                 class="w-13 h-13 rounded-2xl flex items-center justify-center shadow-xs {{ $theme['bg_icon'] }}">
-                                <i data-lucide="{{ $mod->icon }}" class="w-6 h-6"></i>
+                                <iconify-icon icon="{{ str_contains((string) ($mod->icon), ':') ? $mod->icon : 'lucide:' . ($mod->icon) }}" class="text-2xl" aria-hidden="true"></iconify-icon>
                             </div>
                             <div class="flex items-center gap-1.5">
                                 @if (($staffTotalNotifyCount ?? 0) > 0 && str_contains((string) $mod->getTargetUrl(), '/ticket'))
                                     <span
                                         class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold {{ ($staffHasUrgentAssigned ?? false) ? 'bg-rose-600 text-white' : 'bg-telkom-600 text-white' }}">
-                                        <i data-lucide="bell-ring" class="w-3.5 h-3.5"></i>
+                                        <iconify-icon icon="lucide:bell-ring" class="text-sm" aria-hidden="true"></iconify-icon>
                                         <span>{{ $staffTotalNotifyCount > 99 ? '99+' : $staffTotalNotifyCount }} Tiket</span>
                                     </span>
                                 @endif
@@ -54,8 +56,7 @@
                     <div
                         class="pointer-events-none mt-6 pt-4 border-t border-gray-100 dark:border-gray-800 flex items-center justify-between text-sm font-semibold {{ $theme['text_accent'] }}">
                         <span>Buka {{ $mod->name }}</span>
-                        <i data-lucide="{{ $mod->isExternalLink() ? 'external-link' : 'arrow-right' }}"
-                            class="w-4 h-4 transform group-hover:translate-x-1 transition-transform"></i>
+                        <iconify-icon icon="lucide:{{ $mod->isExternalLink() ? 'external-link' : 'arrow-right' }}" class="text-base transform group-hover:translate-x-1 transition-transform" aria-hidden="true"></iconify-icon>
                     </div>
                 </a>
             @else
@@ -65,7 +66,7 @@
                         <div class="flex items-center justify-between mb-5">
                             <div
                                 class="w-13 h-13 rounded-2xl {{ $theme['bg_icon'] }} flex items-center justify-center">
-                                <i data-lucide="{{ $mod->icon }}" class="w-6 h-6"></i>
+                                <iconify-icon icon="{{ str_contains((string) ($mod->icon), ':') ? $mod->icon : 'lucide:' . ($mod->icon) }}" class="text-2xl" aria-hidden="true"></iconify-icon>
                             </div>
                             <span
                                 class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold {{ $theme['badge'] }}">

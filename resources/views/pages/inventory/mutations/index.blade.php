@@ -19,7 +19,7 @@
 
   @if(session('success'))
     <div class="p-4 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-900 text-emerald-700 dark:text-emerald-400 text-sm font-semibold flex items-center gap-2">
-      <i data-lucide="check-circle" class="w-5 h-5 shrink-0"></i>
+      <iconify-icon icon="lucide:check-circle" class="text-xl shrink-0" aria-hidden="true"></iconify-icon>
       <span>{{ session('success') }}</span>
     </div>
   @endif
@@ -27,7 +27,7 @@
   @if($errors->any())
     <div class="p-4 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 text-rose-700 dark:text-rose-400 text-sm font-semibold space-y-1">
       <p class="font-bold flex items-center gap-1.5">
-        <i data-lucide="alert-octagon" class="w-4 h-4"></i>
+        <iconify-icon icon="lucide:alert-octagon" class="text-base" aria-hidden="true"></iconify-icon>
         <span>Terdapat kendala pada isian mutasi:</span>
       </p>
       <ul class="list-disc list-inside text-xs pl-2">
@@ -42,7 +42,7 @@
   <div class="bg-white dark:bg-gray-900 p-6 rounded-3xl border border-gray-200 dark:border-gray-800 shadow-sm flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
     <div>
       <div class="flex items-center gap-2 text-blue-600 dark:text-blue-400 font-bold text-xs uppercase tracking-wider">
-        <i data-lucide="arrow-right-left" class="w-4 h-4"></i>
+        <iconify-icon icon="lucide:arrow-right-left" class="text-base" aria-hidden="true"></iconify-icon>
         <span>Manajemen Mutasi Inventaris</span>
       </div>
       <h2 class="text-xl font-bold tracking-tight text-gray-900 dark:text-white mt-1">Mutasi Lokasi, Status & Kondisi Aset</h2>
@@ -117,7 +117,7 @@
 
         @if($items->isEmpty())
           <div class="p-12 text-center text-xs text-gray-500">
-            <i data-lucide="package-search" class="w-8 h-8 mx-auto mb-2 text-gray-400"></i>
+            <iconify-icon icon="lucide:package-search" class="text-[32px] mx-auto mb-2 text-gray-400" aria-hidden="true"></iconify-icon>
             <p class="font-semibold text-gray-700 dark:text-gray-300">Tidak ada aset fisik ditemukan pada filter ini.</p>
           </div>
         @else
@@ -178,7 +178,7 @@
       <!-- Form Mutasi Box -->
       <div class="bg-white dark:bg-gray-900 rounded-3xl border border-gray-200 dark:border-gray-800 p-6 shadow-sm space-y-4">
         <h3 class="font-bold text-base text-gray-900 dark:text-white border-b border-gray-100 dark:border-gray-800 pb-3 flex items-center gap-2">
-          <i data-lucide="edit-3" class="w-4 h-4 text-blue-600"></i>
+          <iconify-icon icon="lucide:edit-3" class="text-base text-blue-600" aria-hidden="true"></iconify-icon>
           <span>Formulir Mutasi & Pemindahan</span>
         </h3>
 
@@ -268,7 +268,7 @@
       <!-- Recent Mutations Activity -->
       <div class="bg-white dark:bg-gray-900 rounded-3xl border border-gray-200 dark:border-gray-800 p-6 shadow-sm space-y-4">
         <h3 class="font-bold text-sm text-gray-900 dark:text-white border-b border-gray-100 dark:border-gray-800 pb-3 flex items-center gap-2">
-          <i data-lucide="history" class="w-4 h-4 text-purple-600"></i>
+          <iconify-icon icon="lucide:history" class="text-base text-purple-600" aria-hidden="true"></iconify-icon>
           <span>Log Mutasi Terkini</span>
         </h3>
 
@@ -286,7 +286,7 @@
                 @if($mut->old_location || $mut->new_location)
                   <p class="text-[11px] text-gray-600 dark:text-gray-300">
                     <span class="line-through text-gray-400">{{ $mut->old_location ?: '-' }}</span>
-                    <i data-lucide="arrow-right" class="w-3 h-3 inline mx-0.5 text-gray-400"></i>
+                    <iconify-icon icon="lucide:arrow-right" class="text-xs inline mx-0.5 text-gray-400" aria-hidden="true"></iconify-icon>
                     <strong class="text-gray-900 dark:text-white">{{ $mut->new_location ?: '-' }}</strong>
                   </p>
                 @endif

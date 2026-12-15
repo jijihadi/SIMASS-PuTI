@@ -66,23 +66,31 @@
             this.bulkRows.splice(index, 1);
             delete this.showDetails[index];
         } else {
-            alert('Minimal harus ada 1 baris input.');
+            window.appSwal('Formulir input massal harus memiliki minimal satu baris aset aktif. Tambahkan baris baru terlebih dahulu jika ingin mengganti baris ini.', {
+                icon: 'warning',
+                title: 'Minimal satu baris input diperlukan'
+            });
         }
     },
     clearAll() {
-        if (confirm('Kosongkan semua baris dan mulai ulang?')) {
+        window.appConfirm('Data yang telah Anda masukkan akan hilang dan tidak akan bisa dikembalikan.', {
+            title: 'Baris input akan dikosongkan',
+            confirmButtonText: 'Ya, Kosongkan',
+            cancelButtonText: 'Batal'
+        }).then((confirmed) => {
+            if (!confirmed) return;
             this.bulkRows = [
                 { name: '', category: '{{ $categories[0] ?? 'Komputer & PC Lab' }}', asset_type: 'physical', brand_model: '', serial_number: '', building_id: '', floor_id: '', location_detail: '', condition: 'good', status: 'active', notes: '' }
             ];
             this.showDetails = {};
-        }
+        });
     }
 }" class="space-y-5">
 
   @if($errors->any())
     <div class="p-4 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 text-rose-700 dark:text-rose-400 text-sm font-semibold space-y-1">
       <p class="font-bold flex items-center gap-1.5">
-        <i data-lucide="alert-octagon" class="w-4 h-4"></i>
+        <iconify-icon icon="lucide:alert-octagon" class="text-base" aria-hidden="true"></iconify-icon>
         <span>Terdapat data yang belum lengkap pada formulir:</span>
       </p>
       <ul class="list-disc list-inside text-xs pl-2">
@@ -97,7 +105,7 @@
   <div class="bg-white dark:bg-gray-900 p-5 rounded-3xl border border-gray-200 dark:border-gray-800 shadow-sm flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
     <div>
       <div class="flex items-center gap-2 text-blue-600 dark:text-blue-400 font-bold text-xs uppercase tracking-wider">
-        <i data-lucide="table" class="w-4 h-4"></i>
+        <iconify-icon icon="lucide:table" class="text-base" aria-hidden="true"></iconify-icon>
         <span>Formulir Entri Massal Terintegrasi Database</span>
       </div>
       <h2 class="text-xl font-bold tracking-tight text-gray-900 dark:text-white mt-1">Bulk Input Aset Inventaris</h2>
@@ -143,9 +151,10 @@
       </div>
     </div>
 
-    <!-- Multi-Row Table (FIT SCREEN - ZERO HORIZONTAL OVERFLOW) -->
-    <div class="bg-white dark:bg-gray-900 rounded-2xl border border-gray-200 dark:border-gray-800 shadow-sm">
-      <table class="w-full text-left text-xs">
+    <!-- Multi-Row Table (Scrollable on smaller viewports) -->
+    <div class="bg-white dark:bg-gray-900 rounded-2xl border border-gray-200 dark:border-gray-800 shadow-sm overflow-hidden">
+      <div class="overflow-x-auto">
+      <table class="w-full min-w-[960px] text-left text-xs">
         <thead class="bg-gray-50 dark:bg-gray-800/70 text-gray-600 dark:text-gray-400 font-semibold border-b border-gray-200 dark:border-gray-800">
           <tr>
             <th class="py-2.5 px-2 w-8 text-center">#</th>
@@ -264,29 +273,26 @@
               <!-- Aksi: Copy & Delete -->
               <td class="py-2 px-2 text-center">
                 <div class="flex items-center justify-center gap-1">
-                  <button type="button" @click="copyRow(idx)" title="Copy / Gandakan baris ini"
-                    class="p-1.5 rounded-lg bg-blue-50 dark:bg-blue-950/60 hover:bg-blue-100 text-blue-600 dark:text-blue-400 transition">
-                    <i data-lucide="copy" class="w-3.5 h-3.5"></i>
-                  </button>
-                  <button type="button" @click="removeRow(idx)" title="Hapus baris ini"
-                    class="p-1.5 rounded-lg bg-rose-50 dark:bg-rose-950/60 hover:bg-rose-100 text-rose-600 dark:text-rose-400 transition">
-                    <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
-                  </button>
+                  <x-button type="button" variant="table-blue" size="table" icon="copy" @click="copyRow(idx)"
+                    title="Copy / Gandakan baris ini" aria-label="Copy / Gandakan baris ini" class="!p-1.5" />
+                  <x-button type="button" variant="table-danger" size="table" icon="trash-2" @click="removeRow(idx)"
+                    title="Hapus baris ini" aria-label="Hapus baris ini" class="!p-1.5" />
                 </div>
               </td>
             </tr>
           </template>
         </tbody>
       </table>
+      </div>
     </div>
 
     <!-- Bottom Actions Bar -->
-    <div class="bg-white dark:bg-gray-900 p-4 rounded-2xl border border-gray-200 dark:border-gray-800 shadow-sm flex items-center justify-between">
+    <div class="bg-white dark:bg-gray-900 p-4 rounded-2xl border border-gray-200 dark:border-gray-800 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
       <x-button type="button" variant="secondary" size="sm" icon="plus" @click="addEmptyRow()">
         Tambah Baris Baru
       </x-button>
 
-      <div class="flex items-center gap-3">
+      <div class="flex flex-wrap items-center justify-end gap-3">
         <x-button variant="ghost" size="sm" href="{{ route('inventory.index') }}">
           Batal
         </x-button>

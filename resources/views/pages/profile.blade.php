@@ -48,18 +48,16 @@
           @endif
         </div>
         <div class="flex items-center gap-2 flex-wrap justify-center sm:justify-end">
-          <button onclick="openEditProfileModal()"
-            class="px-4 py-2 bg-white/10 rounded-xl text-sm font-semibold hover:bg-white/20 transition flex items-center gap-2">
-            <i data-lucide="user-cog" class="w-4 h-4"></i>
-            <span>Edit Profil</span>
-          </button>
+          <x-button type="button" variant="ghost" size="md" icon="user-cog" onclick="openEditProfileModal()"
+            class="!bg-white/10 hover:!bg-white/20 !text-white">
+            Edit Profil
+          </x-button>
           <form method="POST" action="{{ route('logout') }}">
             @csrf
-            <button type="submit"
-              class="px-4 py-2 bg-red-500/30 text-white rounded-xl text-sm font-semibold hover:bg-red-500/50 transition flex items-center gap-2">
-              <i data-lucide="log-out" class="w-4 h-4"></i>
-              <span>Logout</span>
-            </button>
+            <x-button type="submit" variant="danger" size="md" icon="log-out"
+              class="!bg-red-500/30 hover:!bg-red-500/50 shadow-none">
+              Logout
+            </x-button>
           </form>
         </div>
       </div>
@@ -100,7 +98,7 @@
             <div class="flex items-center gap-4">
               <div
                 class="w-12 h-12 rounded-xl bg-emerald-100 dark:bg-emerald-900/40 text-emerald-600 flex items-center justify-center shrink-0">
-                <i data-lucide="scan-face" class="w-6 h-6"></i>
+                <iconify-icon icon="lucide:scan-face" class="text-2xl" aria-hidden="true"></iconify-icon>
               </div>
               <div>
                 <p class="font-bold text-sm text-emerald-900 dark:text-emerald-300">Wajah Terdaftar</p>
@@ -108,11 +106,11 @@
                   terverifikasi untuk presensi wajah.</p>
               </div>
             </div>
-            <button type="button"
+            <x-button type="button" variant="table-danger" size="md"
               onclick="confirmDelete('{{ route('presence.remove-face') }}', 'Data Wajah Anda')"
-              class="px-4 py-2 bg-red-100 text-red-600 hover:bg-red-200 dark:bg-red-900/40 dark:text-red-400 dark:hover:bg-red-900/60 rounded-xl text-xs font-bold transition w-full sm:w-auto text-center">
+              class="w-full sm:w-auto">
               Hapus Data Wajah
-            </button>
+            </x-button>
           </div>
         @else
           <div
@@ -120,7 +118,7 @@
             <div class="flex items-center gap-4">
               <div
                 class="w-12 h-12 rounded-xl bg-gray-200 dark:bg-gray-700 text-gray-500 dark:text-gray-400 flex items-center justify-center shrink-0">
-                <i data-lucide="scan-face" class="w-6 h-6"></i>
+                <iconify-icon icon="lucide:scan-face" class="text-2xl" aria-hidden="true"></iconify-icon>
               </div>
               <div>
                 <p class="font-bold text-sm text-gray-900 dark:text-gray-100">Wajah Belum Terdaftar</p>
@@ -128,10 +126,10 @@
                   mendaftar.</p>
               </div>
             </div>
-            <a href="{{ route('presence.index') }}"
-              class="px-4 py-2 gradient-telkom text-white rounded-xl text-xs font-bold transition w-full sm:w-auto text-center shadow-lg shadow-telkom-500/20">
+            <x-button :href="route('presence.index')" variant="primary" size="md"
+              class="w-full sm:w-auto shadow-lg shadow-telkom-500/20">
               Daftar Sekarang
-            </a>
+            </x-button>
           </div>
         @endif
       </div>
@@ -190,9 +188,9 @@
         </div>
       </div>
       <div class="pt-2">
-        <button type="submit"
-          class="w-full py-2.5 gradient-telkom text-white rounded-xl text-sm font-semibold hover:opacity-90 transition">Simpan
-          Perubahan</button>
+        <x-button type="submit" variant="primary" size="lg" class="w-full">
+          Simpan Perubahan
+        </x-button>
       </div>
     </form>
   </x-modal>

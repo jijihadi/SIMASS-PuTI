@@ -3,13 +3,16 @@
 namespace App\Http\Controllers\Inventory;
 
 use App\Enums\InventoryCondition;
+use App\Enums\MaintenanceCycle;
 use App\Enums\MaintenanceStatus;
 use App\Http\Controllers\Controller;
 use App\Models\BulkMaintenanceBatch;
 use App\Models\CampusLocation;
 use App\Models\InventoryItem;
 use App\Models\InventoryMaintenance;
+use App\Models\MaintenanceSchedule;
 use App\Models\Ticket;
+use App\Models\User;
 use App\Services\InventorySyncService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -41,11 +44,30 @@ class InventoryMaintenanceController extends Controller
         $maintenances = $query->paginate(15, ['*'], 'maintenance_page')->withQueryString();
 
         // 2. Bulk Maintenance Batches Query
-        $batches = BulkMaintenanceBatch::with(['location', 'performer'])
+        $batches = BulkMaintenanceBatch::with(['campusLocation', 'performer'])
             ->withCount('maintenances')
             ->latest()
             ->paginate(10, ['*'], 'bulk_page')
             ->withQueryString();
+
+        // 3. Configurable Routine Maintenance Schedules
+        $schedules = MaintenanceSchedule::with(['pic', 'building', 'campusLocation', 'lastBatch'])
+            ->orderByDesc('is_active')
+            ->orderBy('next_run_at')
+            ->get();
+
+        $maintenanceCycles = MaintenanceCycle::cases();
+        $locations = CampusLocation::where('type', '!=', 'building')->orderBy('name')->get();
+        $eligiblePics = User::query()
+            ->where('is_active', true)
+            ->where(function ($query): void {
+                $query->where('can_be_pic', true)
+                    ->orWhereHas('roles', static function ($roleQuery): void {
+                        $roleQuery->whereIn('name', ['super-admin', 'unit-head', 'staff']);
+                    });
+            })
+            ->orderBy('name')
+            ->get(['id', 'name', 'position', 'unit_id']);
 
         $inventoryItems = InventoryItem::where('condition', '!=', InventoryCondition::Retired->value)
             ->orderBy('asset_code')
@@ -64,6 +86,10 @@ class InventoryMaintenanceController extends Controller
             'activeTab',
             'maintenances',
             'batches',
+            'schedules',
+            'maintenanceCycles',
+            'locations',
+            'eligiblePics',
             'inventoryItems',
             'activeTickets',
             'buildings',

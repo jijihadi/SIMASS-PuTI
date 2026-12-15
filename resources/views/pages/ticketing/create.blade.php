@@ -10,7 +10,7 @@
         <div>
             <a href="{{ route('ticket.index') }}"
                 class="inline-flex items-center gap-2 text-sm font-semibold text-gray-500 hover:text-gray-900 dark:hover:text-white transition">
-                <i data-lucide="arrow-left" class="w-4 h-4"></i>
+                <iconify-icon icon="lucide:arrow-left" class="text-base" aria-hidden="true"></iconify-icon>
                 <span>Kembali ke Pusat Bantuan</span>
             </a>
         </div>
@@ -27,7 +27,7 @@
                 <div
                     class="mb-6 p-4 rounded-2xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900 text-red-700 dark:text-red-400 text-sm">
                     <p class="font-bold mb-1 flex items-center gap-1.5">
-                        <i data-lucide="alert-triangle" class="w-4 h-4"></i> Mohon periksa kembali isian form Anda:
+                        <iconify-icon icon="lucide:alert-triangle" class="text-base" aria-hidden="true"></iconify-icon> Mohon periksa kembali isian form Anda:
                     </p>
                     <ul class="list-disc list-inside space-y-0.5 text-xs">
                         @foreach ($errors->all() as $error)
@@ -42,7 +42,7 @@
                 class="hidden mb-6 p-4 rounded-2xl bg-telkom-50/70 dark:bg-telkom-950/30 border border-telkom-200 dark:border-telkom-900/50 flex items-start gap-3 transition">
                 <div
                     class="w-9 h-9 rounded-xl bg-telkom-600 text-white flex items-center justify-center shrink-0 shadow-sm mt-0.5">
-                    <i data-lucide="bot" class="w-5 h-5"></i>
+                    <iconify-icon icon="lucide:bot" class="text-xl" aria-hidden="true"></iconify-icon>
                 </div>
                 <div class="flex-1 text-xs">
                     <p class="font-bold text-telkom-900 dark:text-telkom-200 flex items-center gap-1.5">
@@ -51,10 +51,9 @@
                             class="text-[10px] px-2 py-0.5 rounded-full bg-telkom-100 dark:bg-telkom-900 text-telkom-700 dark:text-telkom-300 font-semibold">Rekomendasi</span>
                     </p>
                     <p class="text-gray-600 dark:text-gray-300 mt-0.5" id="lunaSuggestionText"></p>
-                    <button type="button" id="btnApplySuggestion"
-                        class="mt-2 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-telkom-600 hover:bg-telkom-700 text-white font-semibold shadow-sm transition">
-                        <i data-lucide="check" class="w-3.5 h-3.5"></i> Terapkan Kategori Ini
-                    </button>
+                    <x-button type="button" id="btnApplySuggestion" variant="primary" size="sm" icon="check" class="mt-2">
+                        Terapkan Kategori Ini
+                    </x-button>
                 </div>
             </div>
 
@@ -182,15 +181,12 @@
 
                 <!-- Submit Button -->
                 <div class="pt-4 border-t border-gray-100 dark:border-gray-800 flex items-center justify-end gap-3">
-                    <a href="{{ route('ticket.index') }}"
-                        class="px-5 py-2.5 rounded-2xl border border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-300 text-sm font-semibold hover:bg-gray-50 dark:hover:bg-gray-800 transition">
+                    <x-button :href="route('ticket.index')" variant="secondary" size="lg">
                         Batal
-                    </a>
-                    <button type="submit"
-                        class="inline-flex items-center gap-2 px-6 py-2.5 rounded-2xl bg-telkom-600 hover:bg-telkom-700 text-white text-sm font-semibold shadow-lg shadow-telkom-600/25 transition">
-                        <i data-lucide="send" class="w-4 h-4"></i>
-                        <span>Kirim Tiket Bantuan</span>
-                    </button>
+                    </x-button>
+                    <x-button type="submit" variant="primary" size="lg" icon="send">
+                        Kirim Tiket Bantuan
+                    </x-button>
                 </div>
 
             </form>

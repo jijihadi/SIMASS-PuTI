@@ -61,11 +61,11 @@ class LunaAiService
         $needsLocation = ($authority === 'local' && (empty($location) || strlen(trim($location)) < 3));
 
         if ($isGeneric && $needsLocation) {
-            return "Halo! Saya **Luna AI** dari Helpdesk PuTI. Terima kasih telah melapor. 😊\n\nAgar teknisi PuTI kami dapat segera meluncur dan menangani kendala Anda, mohon bantu melengkapi:\n1. **Lokasi spesifik:** Nama Gedung, Lantai, dan Nomor Ruangan.\n2. **Detail kendala:** Gejala kerusakan atau pesan error yang muncul.\n\nAnda dapat langsung membalas pesan ini di bawah. Terima kasih!";
+            return "Halo! Saya **Luna AI** dari Helpdesk PuTI. Terima kasih telah melapor.\n\nAgar teknisi PuTI kami dapat segera meluncur dan menangani kendala Anda, mohon bantu melengkapi:\n1. **Lokasi spesifik:** Nama Gedung, Lantai, dan Nomor Ruangan.\n2. **Detail kendala:** Gejala kerusakan atau pesan error yang muncul.\n\nAnda dapat langsung membalas pesan ini di bawah. Terima kasih!";
         }
 
         if ($needsLocation) {
-            return 'Halo! Saya **Luna AI**. Untuk mempercepat penanganan langsung di lokasi, mohon sebutkan nama gedung dan nomor ruangan tempat Anda berada saat ini. Terima kasih! 😊';
+            return 'Halo! Saya **Luna AI**. Untuk mempercepat penanganan langsung di lokasi, mohon sebutkan nama gedung dan nomor ruangan tempat Anda berada saat ini. Terima kasih!';
         }
 
         if ($isGeneric) {
@@ -84,7 +84,7 @@ class LunaAiService
 
         // Privacy Guardrail
         if (preg_match('/(password|kata sandi|pin saya|rahasia|credential)/i', $clean) && preg_match('/\b[a-zA-Z0-9!@#$%^&*]{6,}\b/', $message)) {
-            return '⚠️ **Peringatan Privasi:** Harap tidak menuliskan kata sandi, PIN, atau kredensial rahasia Anda dalam percakapan ini demi keamanan akun Anda. PuTI tidak pernah meminta kata sandi Anda.';
+            return '**Peringatan Privasi:** Harap tidak menuliskan kata sandi, PIN, atau kredensial rahasia Anda dalam percakapan ini demi keamanan akun Anda. PuTI tidak pernah meminta kata sandi Anda.';
         }
 
         // Wi-Fi Guidance
@@ -103,6 +103,6 @@ class LunaAiService
         }
 
         // Default supportive guidance
-        return "Halo! Saya **Luna AI**, asisten digital PuTI Telkom University Surabaya. 😊\n\nSaya dapat membantu memberikan panduan terkait Wi-Fi kampus, akun iGracias, email M365, serta membantu mengarahkan pelaporan kendala Anda.\n\nApakah ada kendala teknis tertentu yang sedang Anda alami hari ini?";
+        return "Halo! Saya **Luna AI**, asisten digital PuTI Telkom University Surabaya.\n\nSaya dapat membantu memberikan panduan terkait Wi-Fi kampus, akun iGracias, email M365, serta membantu mengarahkan pelaporan kendala Anda.\n\nApakah ada kendala teknis tertentu yang sedang Anda alami hari ini?";
     }
 }

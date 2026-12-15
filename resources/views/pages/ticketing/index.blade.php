@@ -34,7 +34,7 @@
                 <div
                     class="flex items-center justify-between text-gray-500 dark:text-gray-400 text-xs font-semibold uppercase">
                     <span>Total Tiket</span>
-                    <i data-lucide="ticket" class="w-4 h-4 text-gray-400"></i>
+                    <iconify-icon icon="lucide:ticket" class="text-base text-gray-400" aria-hidden="true"></iconify-icon>
                 </div>
                 <p class="text-2xl font-extrabold text-gray-900 dark:text-white mt-2">{{ $stats['total'] }}</p>
             </div>
@@ -44,7 +44,7 @@
                 <div
                     class="flex items-center justify-between text-blue-600 dark:text-blue-400 text-xs font-semibold uppercase">
                     <span>Diterima</span>
-                    <i data-lucide="inbox" class="w-4 h-4"></i>
+                    <iconify-icon icon="lucide:inbox" class="text-base" aria-hidden="true"></iconify-icon>
                 </div>
                 <p class="text-2xl font-extrabold text-gray-900 dark:text-white mt-2">{{ $stats['open'] }}</p>
             </div>
@@ -54,7 +54,7 @@
                 <div
                     class="flex items-center justify-between text-purple-600 dark:text-purple-400 text-xs font-semibold uppercase">
                     <span>Dikerjakan</span>
-                    <i data-lucide="clock" class="w-4 h-4"></i>
+                    <iconify-icon icon="lucide:clock" class="text-base" aria-hidden="true"></iconify-icon>
                 </div>
                 <p class="text-2xl font-extrabold text-gray-900 dark:text-white mt-2">{{ $stats['in_progress'] }}</p>
             </div>
@@ -64,7 +64,7 @@
                 <div
                     class="flex items-center justify-between text-orange-600 dark:text-orange-400 text-xs font-semibold uppercase">
                     <span>Ke Pusat</span>
-                    <i data-lucide="network" class="w-4 h-4"></i>
+                    <iconify-icon icon="lucide:network" class="text-base" aria-hidden="true"></iconify-icon>
                 </div>
                 <p class="text-2xl font-extrabold text-gray-900 dark:text-white mt-2">{{ $stats['redirected'] }}</p>
             </div>
@@ -74,7 +74,7 @@
                 <div
                     class="flex items-center justify-between text-emerald-600 dark:text-emerald-400 text-xs font-semibold uppercase">
                     <span>Selesai</span>
-                    <i data-lucide="check-circle-2" class="w-4 h-4"></i>
+                    <iconify-icon icon="lucide:check-circle-2" class="text-base" aria-hidden="true"></iconify-icon>
                 </div>
                 <p class="text-2xl font-extrabold text-gray-900 dark:text-white mt-2">{{ $stats['finished'] }}</p>
             </div>
@@ -84,7 +84,7 @@
                 <div
                     class="flex items-center justify-between text-rose-600 dark:text-rose-400 text-xs font-semibold uppercase">
                     <span>Gagal / Batal</span>
-                    <i data-lucide="x-circle" class="w-4 h-4"></i>
+                    <iconify-icon icon="lucide:x-circle" class="text-base" aria-hidden="true"></iconify-icon>
                 </div>
                 <p class="text-2xl font-extrabold text-gray-900 dark:text-white mt-2">
                     {{ $stats['failed'] + $stats['canceled'] }}</p>
@@ -98,7 +98,7 @@
                 <div class="flex items-center gap-4">
                     <div
                         class="w-12 h-12 rounded-xl bg-telkom-50 dark:bg-telkom-950/50 text-telkom-600 dark:text-telkom-400 flex items-center justify-center">
-                        <i data-lucide="user-check" class="w-6 h-6"></i>
+                        <iconify-icon icon="lucide:user-check" class="text-2xl" aria-hidden="true"></iconify-icon>
                     </div>
                     <div>
                         <h3 class="font-bold text-gray-900 dark:text-white group-hover:text-telkom-600 transition">Tiket
@@ -107,8 +107,7 @@
                             pada tiket yang Anda ajukan.</p>
                     </div>
                 </div>
-                <i data-lucide="chevron-right"
-                    class="w-5 h-5 text-gray-400 group-hover:translate-x-1 transition-transform"></i>
+                <iconify-icon icon="lucide:chevron-right" class="text-xl text-gray-400 group-hover:translate-x-1 transition-transform" aria-hidden="true"></iconify-icon>
             </a>
 
             @if ($isStaff)
@@ -117,7 +116,7 @@
                     <div class="flex items-center gap-4">
                         <div
                             class="w-12 h-12 rounded-xl bg-purple-50 dark:bg-purple-950/50 text-purple-600 dark:text-purple-400 flex items-center justify-center">
-                            <i data-lucide="clipboard-list" class="w-6 h-6"></i>
+                            <iconify-icon icon="lucide:clipboard-list" class="text-2xl" aria-hidden="true"></iconify-icon>
                         </div>
                         <div>
                             <h3 class="font-bold text-gray-900 dark:text-white group-hover:text-purple-600 transition">
@@ -126,8 +125,7 @@
                                 penanganan, dan aktifkan audio alert.</p>
                         </div>
                     </div>
-                    <i data-lucide="chevron-right"
-                        class="w-5 h-5 text-gray-400 group-hover:translate-x-1 transition-transform"></i>
+                    <iconify-icon icon="lucide:chevron-right" class="text-xl text-gray-400 group-hover:translate-x-1 transition-transform" aria-hidden="true"></iconify-icon>
                 </a>
             @else
                 <a href="{{ route('ticket.history') }}"
@@ -135,7 +133,7 @@
                     <div class="flex items-center gap-4">
                         <div
                             class="w-12 h-12 rounded-xl bg-blue-50 dark:bg-blue-950/50 text-blue-600 dark:text-blue-400 flex items-center justify-center">
-                            <i data-lucide="history" class="w-6 h-6"></i>
+                            <iconify-icon icon="lucide:history" class="text-2xl" aria-hidden="true"></iconify-icon>
                         </div>
                         <div>
                             <h3 class="font-bold text-gray-900 dark:text-white group-hover:text-blue-600 transition">Riwayat
@@ -144,8 +142,7 @@
                                 kendala IT yang pernah diselesaikan.</p>
                         </div>
                     </div>
-                    <i data-lucide="chevron-right"
-                        class="w-5 h-5 text-gray-400 group-hover:translate-x-1 transition-transform"></i>
+                    <iconify-icon icon="lucide:chevron-right" class="text-xl text-gray-400 group-hover:translate-x-1 transition-transform" aria-hidden="true"></iconify-icon>
                 </a>
             @endif
         </div>
@@ -164,7 +161,7 @@
                 <div class="p-12 text-center">
                     <div
                         class="w-12 h-12 rounded-2xl bg-gray-100 dark:bg-gray-800 flex items-center justify-center text-gray-400 mx-auto mb-3">
-                        <i data-lucide="inbox" class="w-6 h-6"></i>
+                        <iconify-icon icon="lucide:inbox" class="text-2xl" aria-hidden="true"></iconify-icon>
                     </div>
                     <p class="text-sm font-semibold text-gray-700 dark:text-gray-300">Belum ada tiket bantuan yang tercatat.
                     </p>
@@ -198,7 +195,7 @@
                                         @if ($ticket->location)
                                             <p
                                                 class="text-xs text-gray-500 dark:text-gray-400 mt-0.5 flex items-center gap-1">
-                                                <i data-lucide="map-pin" class="w-3 h-3"></i> {{ $ticket->location }}
+                                                <iconify-icon icon="lucide:map-pin" class="text-xs" aria-hidden="true"></iconify-icon> {{ $ticket->location }}
                                             </p>
                                         @endif
                                     </td>
