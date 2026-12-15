@@ -4,6 +4,13 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
+    @if(config('broadcasting.default') === 'reverb' && config('broadcasting.connections.reverb.key'))
+        <meta name="reverb-key" content="{{ config('broadcasting.connections.reverb.key') }}">
+        <meta name="reverb-host" content="{{ config('broadcasting.connections.reverb.options.host') }}">
+        <meta name="reverb-port" content="{{ config('broadcasting.connections.reverb.options.port') }}">
+        <meta name="reverb-scheme" content="{{ config('broadcasting.connections.reverb.options.scheme') }}">
+    @endif
     <title>Portal PuTI — Direktorat Pusat Teknologi Informasi Telkom University Surabaya</title>
     <link rel="icon" type="image/webp" href="{{ asset('logo-puti.webp') }}">
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -11,6 +18,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
         rel="stylesheet">
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script src="https://code.iconify.design/iconify-icon/2.3.0/iconify-icon.min.js"></script>
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
 
@@ -29,18 +37,15 @@
 
         <!-- Right Controls -->
         <div class="flex items-center gap-3 sm:gap-4">
-            @if (($staffTotalNotifyCount ?? 0) > 0)
-                <a href="{{ route('ticket.tasks', ['tab' => $staffNotifyTargetTab ?? 'my_tasks']) }}"
-                    title="Tiket aktif yang perlu ditangani ({{ $staffTotalNotifyCount }})"
-                    aria-label="Tiket aktif yang perlu ditangani ({{ $staffTotalNotifyCount }})"
-                    class="relative p-2 rounded-xl bg-gray-100 dark:bg-gray-800 hover:bg-gray-200 dark:hover:bg-gray-700 text-telkom-600 dark:text-telkom-400 transition active:scale-[0.98] flex items-center justify-center">
-                    <i data-lucide="bell-ring" class="w-4 h-4" aria-hidden="true"></i>
-                    <span
-                        class="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full {{ ($staffHasUrgentAssigned ?? false) ? 'bg-rose-600' : 'bg-telkom-600' }} text-white text-[10px] font-bold flex items-center justify-center ring-2 ring-white dark:ring-gray-900">
-                        {{ $staffTotalNotifyCount > 99 ? '99+' : $staffTotalNotifyCount }}
-                    </span>
-                </a>
-            @endif
+            <x-notification-bell
+                variant="portal"
+                :assigned-count="$staffAssignedTicketsCount ?? 0"
+                :assigned-items="$staffAssignedTickets ?? collect()"
+                :unassigned-count="$staffUnassignedTicketsCount ?? 0"
+                :unassigned-items="$staffUnassignedTickets ?? collect()"
+                :ticket-total-count="$staffTotalNotifyCount ?? 0"
+                :has-urgent-assigned="$staffHasUrgentAssigned ?? false"
+            />
 
             <a href="{{ route('landing') }}" target="_blank"
                 class="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-gray-100 dark:bg-gray-800 hover:bg-gray-200 dark:hover:bg-gray-700 text-xs sm:text-sm font-semibold text-gray-700 dark:text-gray-200 transition active:scale-[0.98]"

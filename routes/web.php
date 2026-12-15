@@ -34,6 +34,9 @@ Route::post('/logout', [LoginController::class, 'logout'])
 Route::middleware('auth')->group(function () {
     Route::get('/portal', [PortalController::class, 'index'])->name('portal');
 
+    // Standardized Notifications Routes
+    require __DIR__.'/notifications.php';
+
     // Presence Routes
     require __DIR__.'/presence.php';
 
