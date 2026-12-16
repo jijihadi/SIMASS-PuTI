@@ -16,6 +16,156 @@
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
   <script src="https://code.iconify.design/iconify-icon/2.3.0/iconify-icon.min.js"></script>
+  <script>
+    window.createAsyncListLoader = function (config = {}) {
+      const baseUrl = config.baseUrl || window.location.pathname;
+      const swapSelectors = Array.isArray(config.swapSelectors) ? config.swapSelectors : [];
+      const partialHeader = config.partialHeader || 'X-Partial-Fragment';
+      const onAfterSwap = typeof config.onAfterSwap === 'function' ? config.onAfterSwap : null;
+      const select2FormRef = config.select2FormRef || 'filterForm';
+
+      return {
+        isLoading: false,
+        showSkeleton: false,
+        abortController: null,
+        graceTimer: null,
+        skeletonShownAt: 0,
+
+        init() {
+          this.$nextTick(() => {
+            const form = this.$refs?.[select2FormRef];
+            if (form && window.jQuery) {
+              window.jQuery(form).on('change.select2', () => {
+                this.submitFilters(form);
+              });
+            }
+            if (typeof config.onInit === 'function') {
+              config.onInit.call(this);
+            }
+          });
+        },
+
+        submitFilters(form) {
+          const targetForm = form || this.$refs?.[select2FormRef];
+          if (!targetForm) return;
+          const formData = new FormData(targetForm);
+          const params = new URLSearchParams();
+          for (const [key, val] of formData.entries()) {
+            const trimmed = typeof val === 'string' ? val.trim() : val;
+            if (trimmed !== '') {
+              params.append(key, trimmed);
+            }
+          }
+          const actionBase = targetForm.getAttribute('action') || baseUrl;
+          const query = params.toString();
+          const url = query ? `${actionBase}${actionBase.includes('?') ? '&' : '?'}${query}` : actionBase;
+          this.load(url, { showSkeleton: true, pushHistory: true });
+        },
+
+        resetFilters(form) {
+          const targetForm = form || this.$refs?.[select2FormRef];
+          if (targetForm) {
+            targetForm.reset();
+            targetForm.querySelectorAll('select').forEach((s) => {
+              s.value = '';
+            });
+            if (window.jQuery) {
+              window.jQuery(targetForm).find('select.select2-hidden-accessible').val('').trigger('change.select2');
+            }
+          }
+          window.dispatchEvent(new CustomEvent('expand-search:reset'));
+          this.load(baseUrl, { showSkeleton: true, pushHistory: true });
+        },
+
+        handlePaginationClick(event) {
+          const link = event.target?.closest?.('[data-pagination] a[href], nav[role="navigation"] a[href]');
+          if (!link || !link.href) return;
+          event.preventDefault();
+          this.load(link.href, { showSkeleton: true, pushHistory: true });
+        },
+
+        async load(rawUrl, { showSkeleton = true, pushHistory = true } = {}) {
+          if (this.abortController) {
+            this.abortController.abort();
+          }
+          clearTimeout(this.graceTimer);
+
+          this.abortController = new AbortController();
+          const signal = this.abortController.signal;
+          const cleanUrl = new URL(rawUrl, window.location.origin);
+          cleanUrl.searchParams.delete('partial');
+
+          const fetchUrl = new URL(cleanUrl.toString());
+          fetchUrl.searchParams.set('partial', '1');
+
+          window.dispatchEvent(new CustomEvent('action-menu:close-all'));
+          this.isLoading = true;
+          this.skeletonShownAt = 0;
+
+          if (showSkeleton) {
+            this.graceTimer = setTimeout(() => {
+              this.showSkeleton = true;
+              this.skeletonShownAt = performance.now();
+            }, 120);
+          }
+
+          try {
+            const res = await fetch(fetchUrl.toString(), {
+              headers: {
+                'X-Requested-With': 'XMLHttpRequest',
+                [partialHeader]: '1',
+              },
+              signal,
+            });
+            if (!res.ok) {
+              throw new Error('HTTP ' + res.status);
+            }
+
+            const html = await res.text();
+            clearTimeout(this.graceTimer);
+
+            if (this.showSkeleton && this.skeletonShownAt > 0) {
+              const elapsed = performance.now() - this.skeletonShownAt;
+              if (elapsed < 220) {
+                await new Promise((resolve) => setTimeout(resolve, 220 - elapsed));
+              }
+            }
+            if (signal.aborted) return;
+
+            const doc = new DOMParser().parseFromString(html, 'text/html');
+            for (const selector of swapSelectors) {
+              const nextEl = doc.querySelector(selector);
+              const currEl = document.querySelector(selector);
+              if (nextEl && currEl) {
+                currEl.innerHTML = nextEl.innerHTML;
+                Array.from(nextEl.attributes).forEach((attr) => {
+                  if (attr.name.startsWith('data-')) {
+                    currEl.setAttribute(attr.name, attr.value);
+                  }
+                });
+              }
+            }
+
+            if (onAfterSwap) {
+              onAfterSwap.call(this, doc);
+            }
+            if (pushHistory) {
+              window.history.replaceState({}, '', cleanUrl.toString());
+            }
+          } catch (err) {
+            clearTimeout(this.graceTimer);
+            if (err && err.name === 'AbortError') return;
+            window.location.href = cleanUrl.toString();
+          } finally {
+            if (!signal.aborted) {
+              this.showSkeleton = false;
+              this.isLoading = false;
+            }
+          }
+        },
+      };
+    };
+  </script>
   <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
   <style>
     [x-cloak] { display: none !important; }

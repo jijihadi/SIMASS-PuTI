@@ -50,17 +50,13 @@
                 <span x-text="selectedIds.length"></span> hari libur dipilih
             </span>
             <div class="flex items-center gap-2">
-                <form method="POST" action="{{ route('holiday.bulk-delete') }}"
-                    data-confirm-title="Hari libur terpilih akan dihapus"
-                    data-confirm="Semua hari libur yang dipilih akan dihapus permanen dari kalender presensi dan tidak akan bisa dikembalikan."
-                    data-confirm-button="Ya, Hapus">
+                <form method="POST" action="{{ route('holiday.bulk-delete') }}">
                     @csrf
                     <template x-for="id in selectedIds" :key="'hdel-' + id">
                         <input type="hidden" name="ids[]" :value="id">
                     </template>
-                    <x-button type="submit" variant="danger" size="sm">
-                        Hapus Terpilih
-                    </x-button>
+                    <x-hold-delete-button label="Tahan Hapus Terpilih" holding-label="Menghapus..." done-label="Menghapus..."
+                        size="sm" variant="danger" />
                 </form>
                 <x-button type="button" variant="ghost" size="sm" @click="selectedIds = []"
                     class="!bg-white/10 hover:!bg-white/20 !text-white">

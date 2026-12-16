@@ -390,3 +390,29 @@ test('procurement item reference link and image flow safely to vendor RFQ portal
         ->get(route('inventory.procurements.documents.xlsx', [$otherProc, $rabDoc]))
         ->assertNotFound();
 });
+
+test('procurement index returns compact partial fragment without layout shell', function () {
+    $staff = User::factory()->create(['is_active' => true]);
+    $staff->givePermissionTo('view-inventory');
+
+    InventoryProcurement::create([
+        'procurement_code' => 'PRC-PARTIAL-001',
+        'title' => 'Pengadaan Uji Fragment',
+        'type' => 'new_procurement',
+        'status' => ProcurementStatus::Draft->value,
+        'created_by' => $staff->id,
+    ]);
+
+    $this->actingAs($staff)
+        ->get(route('inventory.procurements.index'))
+        ->assertOk()
+        ->assertSee('Cari Pengadaan')
+        ->assertDontSee('Cari Aset');
+
+    $this->actingAs($staff)
+        ->get(route('inventory.procurements.index', ['partial' => 1]))
+        ->assertOk()
+        ->assertSee('data-procurement-table-card', false)
+        ->assertSee('PRC-PARTIAL-001')
+        ->assertDontSee('<!DOCTYPE html>', false);
+});

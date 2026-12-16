@@ -115,32 +115,46 @@
             </div>
         </div>
 
-        <!-- Filter Tabs Bar -->
-        <div data-noc-tabs class="flex items-center gap-2 overflow-x-auto pb-2 text-xs font-semibold">
-            @php
-                $tabList = [
-                    'all' => ['label' => 'Semua Antrean Aktif', 'count' => $counts['all']],
-                    'my_tasks' => ['label' => 'Tugas Saya', 'count' => $counts['my_tasks']],
-                    'unassigned' => ['label' => 'Belum Ditugaskan', 'count' => $counts['unassigned']],
-                    'open' => ['label' => 'Diterima', 'count' => $counts['open']],
-                    'in_progress' => ['label' => 'Sedang Dikerjakan', 'count' => $counts['in_progress']],
-                    'redirected' => ['label' => 'Dialihkan ke Pusat', 'count' => $counts['redirected']],
-                    'failed' => ['label' => 'Gagal Ditangani', 'count' => $counts['failed']],
-                    'finished' => ['label' => 'Selesai', 'count' => $counts['finished']],
-                    'canceled' => ['label' => 'Dibatalkan', 'count' => $counts['canceled']],
-                ];
-            @endphp
+        <!-- Filter Tabs & Expand Search Bar -->
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+            <div data-noc-tabs class="flex items-center gap-2 overflow-x-auto pb-1 text-xs font-semibold">
+                @php
+                    $tabList = [
+                        'all' => ['label' => 'Semua Antrean Aktif', 'count' => $counts['all']],
+                        'my_tasks' => ['label' => 'Tugas Saya', 'count' => $counts['my_tasks']],
+                        'unassigned' => ['label' => 'Belum Ditugaskan', 'count' => $counts['unassigned']],
+                        'open' => ['label' => 'Diterima', 'count' => $counts['open']],
+                        'in_progress' => ['label' => 'Sedang Dikerjakan', 'count' => $counts['in_progress']],
+                        'redirected' => ['label' => 'Dialihkan ke Pusat', 'count' => $counts['redirected']],
+                        'failed' => ['label' => 'Gagal Ditangani', 'count' => $counts['failed']],
+                        'finished' => ['label' => 'Selesai', 'count' => $counts['finished']],
+                        'canceled' => ['label' => 'Dibatalkan', 'count' => $counts['canceled']],
+                    ];
+                @endphp
 
-            @foreach ($tabList as $key => $meta)
-                <a href="{{ route('ticket.tasks', ['tab' => $key]) }}"
-                    class="inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl whitespace-nowrap transition {{ $tab === $key ? 'bg-telkom-600 text-white shadow-sm' : 'bg-white dark:bg-gray-900 text-gray-600 dark:text-gray-400 border border-gray-200 dark:border-gray-800 hover:bg-gray-50' }}">
-                    <span>{{ $meta['label'] }}</span>
-                    <span
-                        class="px-2 py-0.5 rounded-full text-[10px] {{ $tab === $key ? 'bg-white/20 text-white' : 'bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400' }}">
-                        {{ $meta['count'] }}
-                    </span>
-                </a>
-            @endforeach
+                @foreach ($tabList as $key => $meta)
+                    <a href="{{ route('ticket.tasks', array_filter(['tab' => $key, 'search' => request('search')])) }}"
+                        class="inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl whitespace-nowrap transition {{ $tab === $key ? 'bg-telkom-600 text-white shadow-sm' : 'bg-white dark:bg-gray-900 text-gray-600 dark:text-gray-400 border border-gray-200 dark:border-gray-800 hover:bg-gray-50' }}">
+                        <span>{{ $meta['label'] }}</span>
+                        <span
+                            class="px-2 py-0.5 rounded-full text-[10px] {{ $tab === $key ? 'bg-white/20 text-white' : 'bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400' }}">
+                            {{ $meta['count'] }}
+                        </span>
+                    </a>
+                @endforeach
+            </div>
+
+            <form method="GET" action="{{ route('ticket.tasks') }}"
+                @expand-search:change="$el.submit()"
+                class="flex flex-wrap items-center gap-2 shrink-0">
+                <input type="hidden" name="tab" value="{{ $tab }}">
+                <x-expand-search name="search" :value="request('search', '')" trigger-label="Cari Antrean" align="right" placeholder="No. tiket, judul, lokasi, pelapor..." />
+                @if (request()->filled('search'))
+                    <x-button variant="ghost" size="sm" href="{{ route('ticket.tasks', ['tab' => $tab]) }}">
+                        Reset
+                    </x-button>
+                @endif
+            </form>
         </div>
 
         @can('assign-ticket')

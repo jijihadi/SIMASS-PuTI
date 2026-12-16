@@ -312,7 +312,21 @@ class TicketingController extends Controller
             $query->where('status', $request->status);
         }
 
+        if ($request->filled('search')) {
+            $term = '%'.trim((string) $request->input('search')).'%';
+            $query->where(static function ($q) use ($term): void {
+                $q->where('ticket_number', 'like', $term)
+                    ->orWhere('title', 'like', $term)
+                    ->orWhere('location', 'like', $term)
+                    ->orWhere('service_item', 'like', $term);
+            });
+        }
+
         $tickets = $query->paginate(10)->withQueryString();
+
+        if ($request->boolean('partial') || $request->header('X-Partial-Fragment') === '1') {
+            return view('pages.ticketing.partials.my-tickets-table', compact('tickets'));
+        }
 
         return view('pages.ticketing.my-tickets', compact('tickets'));
     }
@@ -1079,6 +1093,19 @@ class TicketingController extends Controller
             default => $query->whereNotIn('status', $finalStatuses),
         };
 
+        if ($request->filled('search')) {
+            $term = '%'.trim((string) $request->input('search')).'%';
+            $query->where(static function ($q) use ($term): void {
+                $q->where('ticket_number', 'like', $term)
+                    ->orWhere('title', 'like', $term)
+                    ->orWhere('location', 'like', $term)
+                    ->orWhere('service_item', 'like', $term)
+                    ->orWhereHas('user', static function ($uq) use ($term): void {
+                        $uq->where('name', 'like', $term);
+                    });
+            });
+        }
+
         $tickets = $query->paginate(15)->withQueryString();
 
         $counts = [
@@ -1222,6 +1249,10 @@ class TicketingController extends Controller
 
         $tickets = $query->paginate(15)->withQueryString();
         $categories = array_keys(Ticket::SERVICES);
+
+        if ($request->boolean('partial') || $request->header('X-Partial-Fragment') === '1') {
+            return view('pages.ticketing.partials.history-table', compact('tickets'));
+        }
 
         return view('pages.ticketing.history', compact('tickets', 'categories', 'isStaff'));
     }

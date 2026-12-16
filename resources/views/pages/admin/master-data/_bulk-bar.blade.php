@@ -39,18 +39,14 @@
                 </x-button>
             </form>
         @endif
-        <form action="{{ route('admin.master-data.bulk-action', $resource) }}" method="POST"
-            data-confirm-title="{{ ucfirst($label) }} terpilih akan dihapus permanen"
-            data-confirm="Seluruh {{ $label }} yang dipilih akan dihapus dan tidak akan bisa dikembalikan."
-            data-confirm-button="Ya, Hapus">
+        <form action="{{ route('admin.master-data.bulk-action', $resource) }}" method="POST">
             @csrf
             <input type="hidden" name="action" value="delete">
             <template x-for="id in selected['{{ $resource }}']" :key="'del-{{ $resource }}-' + id">
                 <input type="hidden" name="ids[]" :value="id">
             </template>
-            <x-button type="submit" variant="danger" size="sm">
-                Hapus Terpilih
-            </x-button>
+            <x-hold-delete-button label="Tahan Hapus Terpilih" holding-label="Menghapus..." done-label="Menghapus..."
+                size="sm" variant="danger" />
         </form>
         <x-button type="button" variant="ghost" size="sm" @click="selected['{{ $resource }}'] = []"
             class="!bg-white/10 hover:!bg-white/20 !text-white">

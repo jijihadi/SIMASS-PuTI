@@ -17,12 +17,24 @@ class RolePermissionController extends Controller
     /**
      * Display a listing of users and their roles/permissions.
      */
-    public function index(): View
+    public function index(Request $request): View
     {
-        $users = User::with(['roles', 'permissions'])
-            ->orderBy('name')
-            ->paginate(20)
-            ->withQueryString();
+        $query = User::with(['roles', 'permissions'])->orderBy('name');
+
+        if ($request->filled('search')) {
+            $term = '%'.trim((string) $request->input('search')).'%';
+            $query->where(static function ($q) use ($term): void {
+                $q->where('name', 'like', $term)
+                    ->orWhere('username', 'like', $term)
+                    ->orWhere('email', 'like', $term);
+            });
+        }
+
+        $users = $query->paginate(20)->withQueryString();
+
+        if ($request->boolean('partial') || $request->header('X-Partial-Fragment') === '1') {
+            return view('pages.partials.role-permission-table', compact('users'));
+        }
 
         return view('pages.role-permission', compact('users'));
     }

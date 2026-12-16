@@ -8,6 +8,7 @@ use App\Events\UserNotificationBroadcasted;
 use App\Models\BulkMaintenanceBatch;
 use App\Models\CampusLocation;
 use App\Models\InventoryItem;
+use App\Models\InventoryMaintenance;
 use App\Models\MaintenanceSchedule;
 use App\Models\Unit;
 use App\Models\User;
@@ -249,4 +250,36 @@ test('overdue banner renders only for assigned PIC and unit-head, and clears aft
         ->get(route('portal'))
         ->assertOk()
         ->assertDontSee('data-maintenance-overdue-banner', false);
+});
+
+test('maintenance index supports search filtering and partial fragment responses', function () {
+    $staff = User::factory()->create(['is_active' => true]);
+    $staff->assignRole('staff');
+    $staff->givePermissionTo(['view-inventory', 'manage-maintenance']);
+
+    $item = InventoryItem::create([
+        'asset_code' => 'INV-MNT-SEARCH-01',
+        'name' => 'Switch Core Rack A',
+        'asset_type' => 'physical',
+        'category' => 'Jaringan & Switch',
+        'status' => 'active',
+        'condition' => InventoryCondition::Good->value,
+        'created_by' => $staff->id,
+    ]);
+
+    InventoryMaintenance::create([
+        'maintenance_code' => 'MNT-FRAG-900',
+        'inventory_item_id' => $item->id,
+        'performed_by' => $staff->id,
+        'type' => 'preventive',
+        'status' => MaintenanceStatus::Completed->value,
+        'title' => 'Kalibrasi SFP Fiber Rack A',
+    ]);
+
+    $this->actingAs($staff)
+        ->get(route('inventory.maintenances.index', ['partial' => 1, 'search' => 'Kalibrasi SFP']))
+        ->assertOk()
+        ->assertSee('data-maintenance-single-list', false)
+        ->assertSee('MNT-FRAG-900')
+        ->assertDontSee('<!DOCTYPE html>', false);
 });

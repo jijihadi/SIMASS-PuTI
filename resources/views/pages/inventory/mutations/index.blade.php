@@ -4,15 +4,33 @@
 @section('subtitle', 'Pindahkan lokasi gedung, lantai, serta perbarui status dan kondisi fisik aset inventaris dengan riwayat audit')
 
 @section('content')
+@php
+  $mutationSkeletonColumns = [
+      ['label' => 'Kode Aset', 'type' => 'code'],
+      ['label' => 'Nama & Model', 'type' => 'title'],
+      ['label' => 'Lokasi Saat Ini', 'type' => 'text'],
+      ['label' => 'Status', 'type' => 'status'],
+      ['label' => 'Kondisi', 'type' => 'pill'],
+  ];
+@endphp
 <div x-data="{
+    ...createAsyncListLoader({
+        baseUrl: @js(route('inventory.mutations.index')),
+        swapSelectors: ['[data-mutations-table-card]'],
+        onAfterSwap() {
+            this.selectAll = false;
+        },
+    }),
     selectedItems: [],
     selectAll: false,
     toggleAll() {
         this.selectAll = !this.selectAll;
         if (this.selectAll) {
-            this.selectedItems = Array.from(document.querySelectorAll('.item-checkbox')).map(el => el.value);
+            const pageIds = Array.from(document.querySelectorAll('.item-checkbox')).map(el => el.value);
+            this.selectedItems = Array.from(new Set([...this.selectedItems, ...pageIds]));
         } else {
-            this.selectedItems = [];
+            const pageIds = new Set(Array.from(document.querySelectorAll('.item-checkbox')).map(el => el.value));
+            this.selectedItems = this.selectedItems.filter(id => !pageIds.has(id));
         }
     }
 }" class="space-y-6">
@@ -61,113 +79,69 @@
 
       <!-- Filter Bar -->
       <div class="bg-white dark:bg-gray-900 rounded-3xl border border-gray-200 dark:border-gray-800 p-4 shadow-sm text-xs">
-        <form action="{{ route('inventory.mutations.index') }}" method="GET" class="grid grid-cols-1 sm:grid-cols-4 gap-3">
-          <div>
-            <label class="block font-bold text-gray-700 dark:text-gray-300 mb-1">Filter Gedung</label>
-            <select name="building_id" class="w-full px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800">
-              <option value="">-- Semua Gedung --</option>
-              @foreach($buildings as $bld)
-                <option value="{{ $bld->id }}" {{ request('building_id') == $bld->id ? 'selected' : '' }}>{{ $bld->name }}</option>
-              @endforeach
-            </select>
+        <form x-ref="filterForm" action="{{ route('inventory.mutations.index') }}" method="GET"
+          @submit.prevent="submitFilters($el)"
+          @expand-search:change="submitFilters($el)"
+          @change="if ($event.target.matches('select')) submitFilters($el)"
+          class="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2.5">
+          <x-expand-search name="search" :value="request('search', '')" trigger-label="Cari Aset Mutasi" placeholder="Kode aset, nama, merk, SN, ruang..." />
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 flex-1 min-w-0">
+            <div class="min-w-0">
+              <select name="building_id" aria-label="Filter Gedung" class="w-full h-10 px-3 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800">
+                <option value="">-- Semua Gedung --</option>
+                @foreach($buildings as $bld)
+                  <option value="{{ $bld->id }}" {{ request('building_id') == $bld->id ? 'selected' : '' }}>{{ $bld->name }}</option>
+                @endforeach
+              </select>
+            </div>
+
+            <div class="min-w-0">
+              <select name="floor_id" aria-label="Filter Lantai" class="w-full h-10 px-3 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800">
+                <option value="">-- Semua Lantai --</option>
+                @foreach($floors as $flr)
+                  <option value="{{ $flr->id }}" {{ request('floor_id') == $flr->id ? 'selected' : '' }}>{{ $flr->name }}</option>
+                @endforeach
+              </select>
+            </div>
+
+            <div class="min-w-0">
+              <select name="category" aria-label="Filter Kategori" class="w-full h-10 px-3 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800">
+                <option value="">-- Semua Kategori --</option>
+                @foreach($categories as $cat)
+                  <option value="{{ $cat }}" {{ request('category') === $cat ? 'selected' : '' }}>{{ $cat }}</option>
+                @endforeach
+              </select>
+            </div>
           </div>
 
-          <div>
-            <label class="block font-bold text-gray-700 dark:text-gray-300 mb-1">Filter Lantai</label>
-            <select name="floor_id" class="w-full px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800">
-              <option value="">-- Semua Lantai --</option>
-              @foreach($floors as $flr)
-                <option value="{{ $flr->id }}" {{ request('floor_id') == $flr->id ? 'selected' : '' }}>{{ $flr->name }}</option>
-              @endforeach
-            </select>
-          </div>
-
-          <div>
-            <label class="block font-bold text-gray-700 dark:text-gray-300 mb-1">Kategori</label>
-            <select name="category" class="w-full px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800">
-              <option value="">-- Semua Kategori --</option>
-              @foreach($categories as $cat)
-                <option value="{{ $cat }}" {{ request('category') === $cat ? 'selected' : '' }}>{{ $cat }}</option>
-              @endforeach
-            </select>
-          </div>
-
-          <div class="flex items-end gap-2">
-            <x-button type="submit" variant="primary" size="sm" class="flex-1">
-              Terapkan Filter
+          <div class="flex items-center gap-2 shrink-0">
+            <x-button type="submit" variant="primary" size="sm" icon="search">
+              Filter
             </x-button>
-            <x-button variant="ghost" size="sm" href="{{ route('inventory.mutations.index') }}">
+            <x-button variant="ghost" size="sm" href="{{ route('inventory.mutations.index') }}"
+              @click.prevent="resetFilters()">
               Reset
             </x-button>
           </div>
         </form>
       </div>
 
-      <!-- Assets Selection Table -->
-      <div class="bg-white dark:bg-gray-900 rounded-3xl border border-gray-200 dark:border-gray-800 shadow-sm overflow-hidden">
-        <div class="p-4 border-b border-gray-100 dark:border-gray-800 flex items-center justify-between">
-          <div>
-            <h3 class="font-bold text-sm text-gray-900 dark:text-white">Pilih Aset untuk Dimutasi</h3>
-            <p class="text-xs text-gray-500">Centang satu atau banyak barang yang akan dipindahkan posisinya</p>
-          </div>
-          <div class="text-xs text-gray-500">
-            Terpilih: <strong class="text-blue-600 font-bold" x-text="selectedItems.length">0</strong> aset
-          </div>
+      <!-- Assets Selection Table with Smart Skeleton Handoff -->
+      <div class="relative" @click="handlePaginationClick($event)">
+        <div x-show="showSkeleton" x-cloak
+          x-transition:enter="transition duration-150 ease-out"
+          x-transition:enter-start="opacity-0"
+          x-transition:enter-end="opacity-100"
+          class="bg-white dark:bg-gray-900 rounded-3xl border border-gray-200 dark:border-gray-800 shadow-sm overflow-hidden">
+          <x-table-skeleton :rows="6" :show-checkbox="true" :columns="$mutationSkeletonColumns" />
         </div>
 
-        @if($items->isEmpty())
-          <div class="p-12 text-center text-xs text-gray-500">
-            <iconify-icon icon="lucide:package-search" class="text-[32px] mx-auto mb-2 text-gray-400" aria-hidden="true"></iconify-icon>
-            <p class="font-semibold text-gray-700 dark:text-gray-300">Tidak ada aset fisik ditemukan pada filter ini.</p>
-          </div>
-        @else
-          <div class="overflow-x-auto max-h-[500px]">
-            <table class="w-full text-left text-xs">
-              <thead class="bg-gray-50 dark:bg-gray-800/60 sticky top-0 font-semibold text-gray-600 dark:text-gray-400">
-                <tr>
-                  <th class="px-4 py-3 w-10 text-center">
-                    <input type="checkbox" @click="toggleAll()" :checked="selectAll" class="rounded border-gray-300 text-telkom-600">
-                  </th>
-                  <th class="px-4 py-3">Kode Aset</th>
-                  <th class="px-4 py-3">Nama & Model</th>
-                  <th class="px-4 py-3">Lokasi Saat Ini</th>
-                  <th class="px-4 py-3">Status</th>
-                  <th class="px-4 py-3">Kondisi</th>
-                </tr>
-              </thead>
-              <tbody class="divide-y divide-gray-100 dark:divide-gray-800 text-gray-700 dark:text-gray-300">
-                @foreach($items as $item)
-                  <tr class="hover:bg-gray-50 dark:hover:bg-gray-850/50 transition">
-                    <td class="px-4 py-3.5 text-center">
-                      <input type="checkbox" value="{{ $item->id }}" x-model="selectedItems" class="item-checkbox rounded border-gray-300 text-telkom-600">
-                    </td>
-                    <td class="px-4 py-3.5 font-mono font-bold text-purple-600">{{ $item->asset_code }}</td>
-                    <td class="px-4 py-3.5">
-                      <p class="font-semibold text-gray-900 dark:text-white">{{ $item->name }}</p>
-                      @if($item->brand_model)
-                        <p class="text-[11px] text-gray-400">{{ $item->brand_model }}</p>
-                      @endif
-                    </td>
-                    <td class="px-4 py-3.5 font-medium">{{ $item->display_location }}</td>
-                    <td class="px-4 py-3.5">
-                      <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-gray-100 dark:bg-gray-800">
-                        {{ $item->status_label }}
-                      </span>
-                    </td>
-                    <td class="px-4 py-3.5">
-                      <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-gray-100 dark:bg-gray-800">
-                        {{ $item->condition_label }}
-                      </span>
-                    </td>
-                  </tr>
-                @endforeach
-              </tbody>
-            </table>
-          </div>
-          <div class="p-3 border-t border-gray-100 dark:border-gray-800 text-xs">
-            {{ $items->links() }}
-          </div>
-        @endif
+        <div x-show="!showSkeleton"
+          class="transition-opacity duration-150 ease-out"
+          :class="isLoading ? 'opacity-60' : 'opacity-100'">
+          @include('pages.inventory.mutations.partials.items-table')
+        </div>
       </div>
 
     </div>
@@ -230,7 +204,7 @@
 
           <div class="space-y-3 border-t border-dashed border-gray-200 dark:border-gray-800 pt-3">
             <p class="font-bold text-gray-800 dark:text-gray-200">2. Status & Kondisi Baru</p>
-            <div class="grid grid-cols-2 gap-2">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
               <div>
                 <label class="block font-bold text-gray-700 dark:text-gray-300 mb-1">Status Baru</label>
                 <select name="new_status" class="w-full px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800">
@@ -296,6 +270,11 @@
               </div>
             @endforeach
           </div>
+          @if($recentMutations->hasPages())
+            <div class="pt-3 border-t border-gray-100 dark:border-gray-800 text-xs">
+              {{ $recentMutations->links() }}
+            </div>
+          @endif
         @endif
       </div>
 

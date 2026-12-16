@@ -85,6 +85,10 @@ class InventoryController extends Controller
         $statuses = InventoryItem::getStatusLookups();
         $conditions = InventoryItem::getConditionLookups();
 
+        if ($request->boolean('partial') || $request->header('X-Inventory-Partial') === '1') {
+            return view('pages.inventory.partials.list-fragment', compact('items', 'stats'));
+        }
+
         return view('pages.inventory.index', compact(
             'items',
             'stats',
@@ -391,11 +395,15 @@ class InventoryController extends Controller
 
         $items = $query->paginate(20, ['*'], 'items_page')->withQueryString();
 
+        if ($request->boolean('partial') || $request->header('X-Partial-Fragment') === '1') {
+            return view('pages.inventory.mutations.partials.items-table', compact('items'));
+        }
+
         $recentMutations = InventoryHistory::with(['inventoryItem', 'user'])
             ->where('change_type', 'mutation')
             ->latest()
-            ->take(15)
-            ->get();
+            ->paginate(10, ['*'], 'history_page')
+            ->withQueryString();
 
         $buildings = CampusLocation::where('type', 'building')->orderBy('name')->get();
         $floors = CampusLocation::where('type', 'floor')->orderBy('name')->get();

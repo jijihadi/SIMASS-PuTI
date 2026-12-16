@@ -3,7 +3,32 @@
 @section('title', 'Manajemen Pengguna — Admin Console')
 
 @section('content')
+    @php
+        $usersSkeletonColumns = [
+            ['label' => 'Pengguna', 'type' => 'avatar'],
+            ['label' => 'Kontak', 'type' => 'text'],
+            ['label' => 'Role', 'type' => 'pill'],
+            ['label' => 'Unit / Jabatan', 'type' => 'text'],
+            ['label' => 'Status', 'type' => 'status'],
+            ['label' => 'AKSI', 'align' => 'center', 'type' => 'actions'],
+        ];
+    @endphp
     <div class="space-y-6" x-data="{
+        ...createAsyncListLoader({
+            baseUrl: @js(route('admin.users.index')),
+            swapSelectors: ['[data-users-table-card]'],
+            onAfterSwap(doc) {
+                const tableCard = doc.querySelector('[data-users-table-card]');
+                const raw = tableCard?.getAttribute('data-user-ids');
+                if (raw) {
+                    try {
+                        this.allIds = JSON.parse(raw);
+                    } catch (_) {}
+                }
+                this.selectedIds = [];
+            },
+        }),
+        activeStatus: @js($status ?? 'all'),
         createModal: false,
         editModal: false,
         importModal: false,
@@ -104,18 +129,14 @@
                     </x-button>
                 </form>
 
-                <form method="POST" action="{{ route('admin.users.bulk-action') }}"
-                    data-confirm-title="Akun terpilih akan dihapus"
-                    data-confirm="Akun yang dipilih akan dinonaktifkan sementara (soft delete), dan username serta emailnya akan dibebaskan kembali."
-                    data-confirm-button="Ya, Hapus">
+                <form method="POST" action="{{ route('admin.users.bulk-action') }}">
                     @csrf
                     <input type="hidden" name="action" value="delete">
                     <template x-for="id in selectedIds" :key="'udel-' + id">
                         <input type="hidden" name="ids[]" :value="id">
                     </template>
-                    <x-button type="submit" variant="danger" size="sm">
-                        Hapus Terpilih
-                    </x-button>
+                    <x-hold-delete-button label="Tahan Hapus Terpilih" holding-label="Menghapus..." done-label="Menghapus..."
+                        size="sm" variant="danger" />
                 </form>
 
                 <x-button type="button" variant="ghost" size="sm" @click="selectedIds = []"
@@ -130,198 +151,56 @@
             class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 bg-white dark:bg-gray-900 p-4 rounded-2xl border border-gray-200 dark:border-gray-800 shadow-sm">
             <div class="flex items-center gap-1.5 overflow-x-auto text-xs font-semibold">
                 <a href="{{ route('admin.users.index', array_merge(request()->query(), ['status' => 'all'])) }}"
-                    class="px-3 py-1.5 rounded-lg transition {{ $status === 'all' ? 'bg-gray-900 text-white dark:bg-white dark:text-gray-900' : 'text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800' }}">
+                    @click.prevent="activeStatus = 'all'; load($el.href, { showSkeleton: true, pushHistory: true })"
+                    :class="activeStatus === 'all' ? 'bg-gray-900 text-white dark:bg-white dark:text-gray-900' : 'text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800'"
+                    class="px-3 py-1.5 rounded-lg transition">
                     Semua
                 </a>
                 <a href="{{ route('admin.users.index', array_merge(request()->query(), ['status' => 'active'])) }}"
-                    class="px-3 py-1.5 rounded-lg transition {{ $status === 'active' ? 'bg-emerald-600 text-white' : 'text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800' }}">
+                    @click.prevent="activeStatus = 'active'; load($el.href, { showSkeleton: true, pushHistory: true })"
+                    :class="activeStatus === 'active' ? 'bg-emerald-600 text-white' : 'text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800'"
+                    class="px-3 py-1.5 rounded-lg transition">
                     Aktif
                 </a>
                 <a href="{{ route('admin.users.index', array_merge(request()->query(), ['status' => 'inactive'])) }}"
-                    class="px-3 py-1.5 rounded-lg transition {{ $status === 'inactive' ? 'bg-red-600 text-white' : 'text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800' }}">
+                    @click.prevent="activeStatus = 'inactive'; load($el.href, { showSkeleton: true, pushHistory: true })"
+                    :class="activeStatus === 'inactive' ? 'bg-red-600 text-white' : 'text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800'"
+                    class="px-3 py-1.5 rounded-lg transition">
                     Nonaktif
                 </a>
             </div>
 
-            <form method="GET" action="{{ route('admin.users.index') }}" class="flex items-center gap-2">
-                <input type="hidden" name="status" value="{{ $status }}">
-                <div class="relative">
-                    <iconify-icon icon="lucide:search" class="text-base absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" aria-hidden="true"></iconify-icon>
-                    <input type="text" name="search" value="{{ $search }}" placeholder="Cari nama, NIM, email..."
-                        class="pl-9 pr-3 py-1.5 text-xs rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-950 text-gray-900 dark:text-gray-100 focus:outline-none focus:border-gray-900 dark:focus:border-white w-48 sm:w-64">
-                </div>
+            <form x-ref="filterForm" method="GET" action="{{ route('admin.users.index') }}"
+                @submit.prevent="submitFilters($el)"
+                @expand-search:change="submitFilters($el)"
+                class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+                <input type="hidden" name="status" :value="activeStatus">
+                <x-expand-search name="search" :value="$search ?? ''" trigger-label="Cari Pengguna" align="right" placeholder="Cari nama, NIM, email..." />
                 <x-button type="submit" variant="secondary" size="sm" icon="search">
                     Filter
+                </x-button>
+                <x-button :href="route('admin.users.index')" variant="ghost" size="sm"
+                    @click.prevent="activeStatus = 'all'; resetFilters()">
+                    Reset
                 </x-button>
             </form>
         </div>
 
-        {{-- Users Table --}}
-        <div
-            class="bg-white dark:bg-gray-900 rounded-2xl border border-gray-200 dark:border-gray-800 shadow-sm overflow-hidden">
-            <div class="overflow-x-auto">
-                <table class="w-full text-left text-xs text-gray-600 dark:text-gray-400">
-                    <thead
-                        class="bg-gray-50 dark:bg-gray-800/50 text-gray-700 dark:text-gray-300 font-bold uppercase tracking-wider border-b border-gray-200 dark:border-gray-800">
-                        <tr>
-                            <th class="px-4 py-3.5 w-10">
-                                <input type="checkbox" aria-label="Pilih semua pengguna"
-                                    :checked="allIds.length > 0 && selectedIds.length === allIds.length"
-                                    @change="selectedIds = $event.target.checked ? [...allIds] : []"
-                                    class="rounded border-gray-300 text-telkom-600 focus:ring-telkom-500">
-                            </th>
-                            <th class="px-5 py-3.5">Pengguna</th>
-                            <th class="px-5 py-3.5">Kontak</th>
-                            <th class="px-5 py-3.5">Role</th>
-                            <th class="px-5 py-3.5">Unit / Jabatan</th>
-                            <th class="px-5 py-3.5">Status</th>
-                            <th class="px-5 py-3.5 text-center">AKSI</th>
-                        </tr>
-                    </thead>
-                    <tbody class="divide-y divide-gray-100 dark:divide-gray-800">
-                        @forelse ($users as $user)
-                            <tr class="hover:bg-gray-50/50 dark:hover:bg-gray-800/30 transition-colors">
-                                <td class="px-4 py-3.5">
-                                    <input type="checkbox" value="{{ $user->id }}" x-model.number="selectedIds"
-                                        aria-label="Pilih pengguna {{ $user->name }}"
-                                        class="rounded border-gray-300 text-telkom-600 focus:ring-telkom-500">
-                                </td>
-                                <td class="px-5 py-3.5">
-                                    <div class="flex items-center gap-3">
-                                        <div
-                                            class="w-9 h-9 rounded-xl bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 font-bold flex items-center justify-center shrink-0 text-xs">
-                                            {{ strtoupper(substr($user->name, 0, 2)) }}
-                                        </div>
-                                        <div>
-                                            <p class="font-bold text-gray-900 dark:text-white text-sm">{{ $user->name }}
-                                            </p>
-                                            <p class="text-[11px] text-gray-400">@<span>{{ $user->username }}</span>
-                                                {{ $user->nim ? '· NIM: ' . $user->nim : '' }}</p>
-                                        </div>
-                                    </div>
-                                </td>
-                                <td class="px-5 py-3.5">
-                                    <p class="text-gray-700 dark:text-gray-300">{{ $user->email ?? '-' }}</p>
-                                    <p class="text-[11px] text-gray-400">{{ $user->phone ?? '-' }}</p>
-                                </td>
-                                <td class="px-5 py-3.5 whitespace-nowrap">
-                                    @php
-                                        $roleName = $user->roles->first()?->name ?? 'user';
-                                    @endphp
-                                    <span
-                                        class="inline-flex items-center whitespace-nowrap px-2.5 py-0.5 rounded-md text-[11px] font-semibold
-                                    {{ $roleName === 'super-admin'
-                                        ? 'bg-purple-50 text-purple-700 dark:bg-purple-950/60 dark:text-purple-300 border border-purple-200 dark:border-purple-800'
-                                        : ($roleName === 'unit-head' || $roleName === 'unit_head'
-                                            ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800'
-                                            : ($roleName === 'staff'
-                                                ? 'bg-blue-50 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300 border border-blue-200 dark:border-blue-800'
-                                                : ($roleName === 'student-staff'
-                                                    ? 'bg-amber-50 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300 border border-amber-200 dark:border-amber-800'
-                                                    : 'bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300 border border-gray-200 dark:border-gray-700'))) }}">
-                                        {{ $roleName }}
-                                    </span>
-                                </td>
-                                <td class="px-5 py-3.5">
-                                    <p class="text-gray-700 dark:text-gray-300 font-medium">
-                                        {{ $user->unit?->name ?? ($user->type ?? '-') }}</p>
-                                    <p class="text-[11px] text-gray-400">
-                                        {{ $user->position ?? '-' }}
-                                        @if (! ($user->can_be_pic ?? true))
-                                            <span class="ml-1 inline-flex items-center px-1.5 py-0.5 rounded bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300 font-semibold">Non-PIC</span>
-                                        @endif
-                                    </p>
-                                </td>
-                                <td class="px-5 py-3.5 whitespace-nowrap">
-                                    <form method="POST" action="{{ route('admin.users.toggle-status', $user) }}" class="inline-flex items-center">
-                                        @csrf
-                                        @method('PATCH')
-                                        <x-status-toggle mode="submit" name="status"
-                                            :value="$user->is_active ? 'inactive' : 'active'"
-                                            :checked="(bool) $user->is_active"
-                                            title="Ubah status akun (Aktif / Nonaktif)" />
-                                    </form>
-                                </td>
-                                <td class="px-5 py-3.5 text-center">
-                                    <div class="inline-flex items-center gap-1.5">
-                                        @php
-                                            $isLockedOut = \App\Http\Controllers\Auth\LoginController::isUserLockedOut($user);
-                                            $hasFailedAttempts = $isLockedOut || \App\Http\Controllers\Auth\LoginController::hasFailedAttempts($user);
-                                        @endphp
-                                        @if ($hasFailedAttempts)
-                                            <form method="POST" action="{{ route('admin.users.reset-lockout', $user) }}" class="inline">
-                                                @csrf
-                                                @if ($isLockedOut)
-                                                    <x-button type="submit" variant="table-amber" icon="unlock"
-                                                        class="!bg-amber-500 !text-white hover:!bg-amber-600 ring-2 ring-amber-300/60 dark:ring-amber-700/60 whitespace-nowrap"
-                                                        title="Akun sedang terkunci — klik untuk buka kunci login">
-                                                        Buka Kunci
-                                                    </x-button>
-                                                @else
-                                                    <x-button type="submit" variant="table" icon="rotate-ccw"
-                                                        class="whitespace-nowrap"
-                                                        title="Terdapat percobaan login gagal — klik untuk reset">
-                                                        Reset Lock
-                                                    </x-button>
-                                                @endif
-                                            </form>
-                                        @else
-                                            <x-button type="button" variant="table" icon="rotate-ccw" disabled
-                                                class="!opacity-40 !cursor-not-allowed whitespace-nowrap"
-                                                title="Tidak ada percobaan login gagal">
-                                                Reset Lock
-                                            </x-button>
-                                        @endif
-
-                                        <x-button variant="table" icon="edit-3"
-                                            @click="openEdit({{ Js::from([
-                                                'id' => $user->id,
-                                                'name' => $user->name,
-                                                'username' => $user->username,
-                                                'email' => $user->email ?? '',
-                                                'nim' => $user->nim ?? '',
-                                                'phone' => $user->phone ?? '',
-                                                'type' => $user->type ?? 'Staff',
-                                                'position' => $user->position ?? '',
-                                                'unit_id' => $user->unit_id ?? '',
-                                                'role' => $user->roles->first()?->name ?? 'staff',
-                                                'can_be_pic' => (bool) ($user->can_be_pic ?? true),
-                                                'preferred_service_ids' => $user->preferredServices->pluck('id')->all(),
-                                            ]) }})" title="Edit Pengguna">
-                                            Edit
-                                        </x-button>
-
-                                        <form method="POST" action="{{ route('admin.users.destroy', $user) }}"
-                                            data-confirm-title="Pengguna {{ $user->name }} akan dihapus"
-                                            data-confirm="Akun ini akan kehilangan akses login dan data tidak lagi tampil di daftar aktif."
-                                            data-confirm-button="Ya, Hapus"
-                                            class="inline">
-                                            @csrf
-                                            @method('DELETE')
-                                            <x-button type="submit" variant="table-danger" icon="trash-2" title="Hapus Pengguna">
-                                                Hapus
-                                            </x-button>
-                                        </form>
-                                    </div>
-                                </td>
-                            </tr>
-                        @empty
-                            <tr>
-                                <td colspan="6" class="px-5 py-12 text-center text-gray-400">
-                                    <iconify-icon icon="lucide:users" class="text-[32px] mx-auto mb-2 opacity-50" aria-hidden="true"></iconify-icon>
-                                    <p>Tidak ada pengguna yang sesuai kriteria.</p>
-                                </td>
-                            </tr>
-                        @endforelse
-                    </tbody>
-                </table>
+        {{-- Users Table with Smart Skeleton Handoff --}}
+        <div class="relative" @click="handlePaginationClick($event)">
+            <div x-show="showSkeleton" x-cloak
+                x-transition:enter="transition duration-150 ease-out"
+                x-transition:enter-start="opacity-0"
+                x-transition:enter-end="opacity-100"
+                class="bg-white dark:bg-gray-900 rounded-2xl border border-gray-200 dark:border-gray-800 shadow-sm overflow-hidden">
+                <x-table-skeleton :rows="6" :show-checkbox="true" :columns="$usersSkeletonColumns" />
             </div>
 
-            @if ($users->hasPages())
-                <div class="px-5 py-4 border-t border-gray-100 dark:border-gray-800">
-                    {{ $users->links() }}
-                </div>
-            @endif
+            <div x-show="!showSkeleton"
+                class="transition-opacity duration-150 ease-out"
+                :class="isLoading ? 'opacity-60' : 'opacity-100'">
+                @include('pages.admin.users.partials.table')
+            </div>
         </div>
 
         {{-- Create User Modal --}}

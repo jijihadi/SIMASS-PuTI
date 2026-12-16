@@ -78,15 +78,18 @@
       <div
         class="p-4 lg:p-5 border-b border-gray-100 dark:border-gray-800 flex flex-wrap items-center justify-between gap-3">
         <div class="flex flex-wrap items-center gap-3 flex-1 min-w-0">
-          <form method="GET" action="{{ route('presence.student-staff') }}" class="flex items-center gap-2 px-3 py-2 bg-gray-100 dark:bg-gray-800 rounded-xl flex-1 max-w-xs">
-            <iconify-icon icon="lucide:search" class="text-base text-gray-400 shrink-0" aria-hidden="true"></iconify-icon>
-            <input type="text" name="search" value="{{ $search }}" placeholder="Cari nama, NIM, atau email..."
-              class="bg-transparent text-sm outline-none flex-1 min-w-0">
+          <form method="GET" action="{{ route('presence.student-staff') }}"
+            x-data
+            @expand-search:change="$el.submit()"
+            class="flex items-center gap-2">
             @if($statusFilter !== 'all')
               <input type="hidden" name="status" value="{{ $statusFilter }}">
             @endif
+            <x-expand-search name="search" :value="$search" trigger-label="Cari Staf" placeholder="Cari nama, NIM, atau email..." />
             @if($search)
-              <a href="{{ route('presence.student-staff', ['status' => $statusFilter]) }}" class="text-xs text-gray-400 hover:text-gray-600 dark:hover:text-gray-200">Reset</a>
+              <x-button variant="ghost" size="sm" href="{{ route('presence.student-staff', ['status' => $statusFilter]) }}">
+                Reset
+              </x-button>
             @endif
           </form>
 
@@ -202,17 +205,20 @@
 
                 <!-- Aksi -->
                 <td class="px-5 py-4 text-center">
-                  <div class="flex items-center justify-center gap-1.5">
+                  <div class="inline-flex items-center justify-center gap-1.5">
                     <x-button variant="table" icon="pencil"
                       onclick="openEditStaffModal({{ Js::from($staff['id']) }}, {{ Js::from($staff['name']) }}, {{ Js::from($staff['username']) }}, {{ Js::from($staff['nim']) }}, {{ Js::from($staff['phone']) }}, {{ Js::from($staff['role']) }}, {{ Js::from($staff['email']) }}, {{ Js::from($staff['type']) }}, {{ Js::from((bool) $staff['is_active']) }})"
                       title="Edit Staff">
                       Edit
                     </x-button>
-                    <x-button variant="table-danger" icon="trash-2"
-                      onclick="confirmDelete({{ Js::from(route('presence.student-staff.destroy', $staff['id'])) }}, {{ Js::from($staff['name']) }})"
-                      title="Hapus Staff">
-                      Hapus
-                    </x-button>
+                    <x-action-menu label="Aksi staf {{ $staff['name'] }}" width="w-44">
+                      <button type="button" role="menuitem"
+                        onclick="confirmDelete({{ Js::from(route('presence.student-staff.destroy', $staff['id'])) }}, {{ Js::from($staff['name']) }})"
+                        class="w-full flex items-center gap-2.5 px-3.5 py-2 text-left text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition font-semibold">
+                        <iconify-icon icon="lucide:trash-2" class="text-sm shrink-0" aria-hidden="true"></iconify-icon>
+                        <span>Hapus Staff</span>
+                      </button>
+                    </x-action-menu>
                   </div>
                 </td>
               </tr>

@@ -81,6 +81,10 @@ class ProcurementController extends Controller
         $types = ProcurementType::cases();
         $statuses = ProcurementStatus::cases();
 
+        if ($request->boolean('partial') || $request->header('X-Partial-Fragment') === '1') {
+            return view('pages.inventory.procurements.partials.table', compact('procurements'));
+        }
+
         return view('pages.inventory.procurements.index', compact(
             'procurements',
             'statusCounts',

@@ -1085,9 +1085,8 @@
                             onclick="document.getElementById('modalSelfCancel').classList.add('hidden')">
                             Kembali
                         </x-button>
-                        <x-button type="submit" variant="danger" size="md">
-                            Ya, Batalkan Tiket
-                        </x-button>
+                        <x-hold-delete-button label="Tahan untuk Batalkan Tiket" holding-label="Membatalkan..." done-label="Membatalkan..."
+                            icon="x-circle" size="md" variant="danger" />
                     </div>
                 </form>
             </div>

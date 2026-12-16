@@ -339,3 +339,32 @@ test('presence update rejects invalid foto_base64 payload without storing raw by
 
     expect(Storage::disk('public')->allFiles('presence'))->toBe([]);
 });
+
+test('presence list returns compact partial fragment without layout shell', function () {
+    $user = User::factory()->create(['is_active' => true]);
+    $user->assignRole('student-staff');
+
+    $today = now()->toDateString();
+    Presence::create([
+        'user_id' => $user->id,
+        'tanggal' => $today,
+        'jam_masuk' => '08:15:00',
+        'jam_pulang' => '16:00:00',
+        'hari' => 'Senin',
+        'pekerjaan' => 'Monitoring Lab Jaringan',
+    ]);
+
+    $this->actingAs($user)
+        ->get(route('presence.list', ['partial' => 1, 'start_date' => $today, 'end_date' => $today, 'search' => 'Monitoring Lab']))
+        ->assertOk()
+        ->assertSee('data-presence-date-banner', false)
+        ->assertSee('data-presence-list-card', false)
+        ->assertSee($user->name)
+        ->assertDontSee('<!DOCTYPE html>', false);
+
+    $this->actingAs($user)
+        ->get(route('presence.overtime', ['partial' => 1]))
+        ->assertOk()
+        ->assertSee('data-overtime-tables', false)
+        ->assertDontSee('<!DOCTYPE html>', false);
+});

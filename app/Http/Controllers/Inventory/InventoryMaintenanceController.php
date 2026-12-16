@@ -41,7 +41,23 @@ class InventoryMaintenanceController extends Controller
             $query->where('type', $request->type);
         }
 
+        if ($request->filled('search')) {
+            $term = '%'.trim((string) $request->input('search')).'%';
+            $query->where(static function ($q) use ($term): void {
+                $q->where('maintenance_code', 'like', $term)
+                    ->orWhere('title', 'like', $term)
+                    ->orWhereHas('inventoryItem', static function ($itemQuery) use ($term): void {
+                        $itemQuery->where('name', 'like', $term)
+                            ->orWhere('asset_code', 'like', $term);
+                    });
+            });
+        }
+
         $maintenances = $query->paginate(15, ['*'], 'maintenance_page')->withQueryString();
+
+        if ($request->boolean('partial') || $request->header('X-Partial-Fragment') === '1') {
+            return view('pages.inventory.maintenances.partials.single-list', compact('maintenances'));
+        }
 
         // 2. Bulk Maintenance Batches Query
         $batches = BulkMaintenanceBatch::with(['campusLocation', 'performer'])

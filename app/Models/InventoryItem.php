@@ -282,14 +282,32 @@ class InventoryItem extends Model
 
     public function getDisplayLocationAttribute(): string
     {
-        $parts = array_filter([
+        $rawParts = [
             $this->building?->name,
             $this->floor?->name,
             $this->campusLocation?->name,
             $this->location_detail,
-        ]);
+        ];
 
-        if (empty($parts)) {
+        $parts = [];
+        $seen = [];
+
+        foreach ($rawParts as $rawPart) {
+            $trimmed = trim((string) $rawPart);
+            if ($trimmed === '') {
+                continue;
+            }
+
+            $key = mb_strtolower($trimmed);
+            if (isset($seen[$key])) {
+                continue;
+            }
+
+            $seen[$key] = true;
+            $parts[] = $trimmed;
+        }
+
+        if ($parts === []) {
             return $this->asset_type === 'digital' ? 'Cloud / Digital' : '-';
         }
 

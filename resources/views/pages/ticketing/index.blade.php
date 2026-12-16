@@ -152,7 +152,7 @@
         <!-- Recent Tickets Table -->
         <div
             class="bg-white dark:bg-gray-900 rounded-3xl border border-gray-200 dark:border-gray-800 overflow-hidden shadow-sm">
-            <div class="p-6 border-b border-gray-100 dark:border-gray-800 flex items-center justify-between">
+            <div class="p-6 border-b border-gray-100 dark:border-gray-800 flex flex-wrap items-center justify-between gap-2">
                 <h3 class="font-bold text-lg text-gray-900 dark:text-white">Laporan Tiket Terbaru</h3>
                 <a href="{{ route('ticket.my-tickets') }}"
                     class="text-xs font-semibold text-telkom-600 dark:text-telkom-400 hover:underline">Lihat Semua
@@ -239,11 +239,26 @@
                                     <td class="px-6 py-4 text-xs text-gray-500">
                                         {{ $ticket->created_at->diffForHumans() }}
                                     </td>
-                                    <td class="px-6 py-4 text-center">
-                                        <x-button variant="table" icon="arrow-right"
-                                            href="{{ route('ticket.show', $ticket) }}">
-                                            Buka Detail
-                                        </x-button>
+                                    <td class="px-6 py-4 text-center whitespace-nowrap">
+                                        <div class="inline-flex items-center justify-center gap-1.5">
+                                            <x-button variant="table" icon="arrow-right"
+                                                href="{{ route('ticket.show', $ticket) }}">
+                                                Buka Detail
+                                            </x-button>
+                                            <x-action-menu label="Aksi tiket {{ $ticket->ticket_number }}" width="w-48">
+                                                <a href="{{ route('ticket.show', $ticket) }}" role="menuitem"
+                                                    class="flex items-center gap-2.5 px-3.5 py-2 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-800 transition">
+                                                    <iconify-icon icon="lucide:eye" class="text-sm text-telkom-600 shrink-0" aria-hidden="true"></iconify-icon>
+                                                    <span>Buka Detail Tiket</span>
+                                                </a>
+                                                <button type="button" role="menuitem"
+                                                    onclick="navigator.clipboard?.writeText({{ Js::from($ticket->ticket_number) }}); if (window.showToast) window.showToast('No. tiket {{ $ticket->ticket_number }} disalin.', 'success');"
+                                                    class="w-full flex items-center gap-2.5 px-3.5 py-2 text-left text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-800 transition">
+                                                    <iconify-icon icon="lucide:copy" class="text-sm text-gray-400 shrink-0" aria-hidden="true"></iconify-icon>
+                                                    <span>Salin No. Tiket</span>
+                                                </button>
+                                            </x-action-menu>
+                                        </div>
                                     </td>
                                 </tr>
                             @endforeach

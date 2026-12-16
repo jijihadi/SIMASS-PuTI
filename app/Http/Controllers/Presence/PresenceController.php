@@ -234,18 +234,34 @@ class PresenceController extends Controller
             $query->where('user_id', $request->user_id);
         }
 
+        if ($request->filled('search')) {
+            $term = '%'.trim((string) $request->input('search')).'%';
+            $query->where(static function ($q) use ($term): void {
+                $q->where('pekerjaan', 'like', $term)
+                    ->orWhereHas('user', static function ($uq) use ($term): void {
+                        $uq->where('name', 'like', $term)
+                            ->orWhere('username', 'like', $term)
+                            ->orWhere('nim', 'like', $term);
+                    });
+            });
+        }
+
         [$startDate, $endDate] = $this->resolveActiveCycleDates($request);
 
         $query->whereBetween('tanggal', [$startDate, $endDate]);
 
-        $presences = $query->get();
+        $presences = $query->paginate(15)->withQueryString();
 
-        $presensiData = $presences->map(fn ($p) => $this->formatPresenceRow($p))->toArray();
+        $presensiData = $presences->getCollection()->map(fn ($p) => $this->formatPresenceRow($p))->toArray();
 
         $statusMap = $this->getStatusMap();
         $users = User::role('student-staff')->get();
 
-        return view('pages.presence.presence-list', compact('presensiData', 'statusMap', 'users', 'startDate', 'endDate'));
+        if ($request->boolean('partial') || $request->header('X-Partial-Fragment') === '1') {
+            return view('pages.presence.partials.list-fragment', compact('presences', 'presensiData', 'statusMap', 'startDate', 'endDate'));
+        }
+
+        return view('pages.presence.presence-list', compact('presences', 'presensiData', 'statusMap', 'users', 'startDate', 'endDate'));
     }
 
     public function presenceHistory(Request $request): View

@@ -33,7 +33,7 @@
                     class="w-full px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800">
             </div>
 
-            <div class="grid grid-cols-2 gap-2">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 <div>
                     <label class="block font-bold text-gray-700 dark:text-gray-300 mb-1">Jenis Kegiatan</label>
                     <select name="maintenance_type" x-model="form.maintenance_type" data-no-select2 required
@@ -54,7 +54,7 @@
                 </div>
             </div>
 
-            <div class="grid grid-cols-2 gap-2">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 <div x-show="isWeekly()">
                     <label class="block font-bold text-gray-700 dark:text-gray-300 mb-1">Hari Pelaksanaan</label>
                     <select name="day_of_week" x-model="form.day_of_week" :disabled="!isWeekly()" data-no-select2
@@ -91,7 +91,7 @@
                 <p class="text-[10px] text-gray-400 mt-1">Kosongkan untuk menghitung otomatis sesuai hari/tanggal pilihan.</p>
             </div>
 
-            <div class="grid grid-cols-2 gap-2">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 <div>
                     <label class="block font-bold text-gray-700 dark:text-gray-300 mb-1">Reminder (Hari Sebelum)</label>
                     <input type="number" name="remind_days_before" x-model="form.remind_days_before" min="0" max="14" required
@@ -104,7 +104,7 @@
                 </div>
             </div>
 
-            <div class="grid grid-cols-2 gap-2">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 <div>
                     <label class="block font-bold text-gray-700 dark:text-gray-300 mb-1">Filter Gedung</label>
                     <select name="building_id" x-model="form.building_id" data-no-select2
@@ -128,7 +128,7 @@
                 </div>
             </div>
 
-            <div class="grid grid-cols-2 gap-2">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 <div>
                     <label class="block font-bold text-gray-700 dark:text-gray-300 mb-1">Filter Kategori</label>
                     <select name="category_filter" x-model="form.category_filter" data-no-select2
@@ -268,10 +268,21 @@
                                     </form>
                                 @endif
 
-                                <x-button type="button" variant="table" size="table"
-                                    @click="loadForEdit({{ Js::from($editPayload) }})">
-                                    Edit
-                                </x-button>
+                                <x-action-menu label="Aksi jadwal {{ $sched->schedule_code }}" width="w-48">
+                                    <button type="button" role="menuitem"
+                                        @click="loadForEdit({{ Js::from($editPayload) }})"
+                                        class="w-full flex items-center gap-2.5 px-3.5 py-2 text-left text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-800 transition">
+                                        <iconify-icon icon="lucide:pencil" class="text-sm text-telkom-600 shrink-0" aria-hidden="true"></iconify-icon>
+                                        <span>Edit Jadwal</span>
+                                    </button>
+                                    @if ($activeBatch)
+                                        <a href="{{ route('inventory.bulk.show', $activeBatch) }}" role="menuitem"
+                                            class="flex items-center gap-2.5 px-3.5 py-2 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-800 transition">
+                                            <iconify-icon icon="lucide:layers" class="text-sm text-blue-500 shrink-0" aria-hidden="true"></iconify-icon>
+                                            <span>Buka Batch Berjalan</span>
+                                        </a>
+                                    @endif
+                                </x-action-menu>
 
                                 <form action="{{ route('inventory.schedules.toggle', $sched) }}" method="POST" class="inline-flex items-center px-1">
                                     @csrf
@@ -280,15 +291,11 @@
                                         title="Aktifkan / Nonaktifkan jadwal rutin" />
                                 </form>
 
-                                <form action="{{ route('inventory.schedules.destroy', $sched) }}" method="POST"
-                                    data-confirm-title="Jadwal rutin ini akan dihapus"
-                                    data-confirm="Pengingat maintenance berkala untuk jadwal ini tidak akan dikirimkan lagi dan data tidak akan bisa dikembalikan."
-                                    data-confirm-button="Ya, Hapus">
+                                <form action="{{ route('inventory.schedules.destroy', $sched) }}" method="POST">
                                     @csrf
                                     @method('DELETE')
-                                    <x-button type="submit" variant="table-danger" size="table">
-                                        Hapus
-                                    </x-button>
+                                    <x-hold-delete-button label="Tahan Hapus" holding-label="Menghapus..." done-label="Menghapus..."
+                                        size="sm" variant="table-danger" />
                                 </form>
                             </div>
                         </div>

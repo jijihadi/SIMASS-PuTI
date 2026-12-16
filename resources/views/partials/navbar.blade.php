@@ -18,6 +18,24 @@
 
         <!-- Right -->
         <div class="flex items-center gap-2">
+            <!-- Notif -->
+            <x-notification-bell
+                variant="navbar"
+                :assigned-count="$staffAssignedTicketsCount ?? 0"
+                :assigned-items="$staffAssignedTickets ?? collect()"
+                :unassigned-count="$staffUnassignedTicketsCount ?? 0"
+                :unassigned-items="$staffUnassignedTickets ?? collect()"
+                :ticket-total-count="$staffTotalNotifyCount ?? 0"
+                :has-urgent-assigned="$staffHasUrgentAssigned ?? false"
+            />
+
+            <!-- Dark mode -->
+            <button type="button" onclick="toggleDark()"
+                class="p-2.5 rounded-xl bg-gray-100 dark:bg-gray-800 hover:bg-gray-200 dark:hover:bg-gray-700 transition flex items-center justify-center">
+                <iconify-icon icon="lucide:sun" class="text-xl theme-toggle-sun text-amber-500" aria-hidden="true"></iconify-icon>
+                <iconify-icon icon="lucide:moon" class="text-xl theme-toggle-moon text-indigo-400" aria-hidden="true"></iconify-icon>
+            </button>
+
             <!-- Language Selector Dropdown -->
             <div class="relative" id="langDropdownContainer">
                 <button type="button" onclick="toggleLangDropdown(event)"
@@ -49,24 +67,6 @@
                     </button>
                 </div>
             </div>
-
-            <!-- Dark mode -->
-            <button type="button" onclick="toggleDark()"
-                class="p-2.5 rounded-xl bg-gray-100 dark:bg-gray-800 hover:bg-gray-200 dark:hover:bg-gray-700 transition flex items-center justify-center">
-                <iconify-icon icon="lucide:sun" class="text-xl theme-toggle-sun text-amber-500" aria-hidden="true"></iconify-icon>
-                <iconify-icon icon="lucide:moon" class="text-xl theme-toggle-moon text-indigo-400" aria-hidden="true"></iconify-icon>
-            </button>
-
-            <!-- Notif -->
-            <x-notification-bell
-                variant="navbar"
-                :assigned-count="$staffAssignedTicketsCount ?? 0"
-                :assigned-items="$staffAssignedTickets ?? collect()"
-                :unassigned-count="$staffUnassignedTicketsCount ?? 0"
-                :unassigned-items="$staffUnassignedTickets ?? collect()"
-                :ticket-total-count="$staffTotalNotifyCount ?? 0"
-                :has-urgent-assigned="$staffHasUrgentAssigned ?? false"
-            />
 
             <!-- Avatar (mobile) -->
             <a href="{{ route('profile') }}" class="lg:hidden">

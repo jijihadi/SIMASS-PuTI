@@ -70,7 +70,7 @@
           <input type="hidden" name="period" value="{{ request('period') }}">
         @endif
         <div class="p-4 lg:p-5 flex flex-col sm:flex-row items-end gap-4">
-          <div class="w-full sm:w-64">
+          <div class="w-full sm:w-64 min-w-0">
             <label class="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-2">Filter Nama</label>
             <select name="user_id"
               class="w-full px-4 py-2.5 bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl text-sm outline-none focus:ring-2 focus:ring-telkom-500 transition">
@@ -80,7 +80,7 @@
               @endforeach
             </select>
           </div>
-          <div class="flex gap-2 w-full sm:w-auto">
+          <div class="flex flex-wrap gap-2 w-full sm:w-auto">
             <x-button type="submit" variant="primary" size="filter">Filter</x-button>
             <x-button variant="ghost" size="filter" href="{{ request('period') ? route('presence.history', ['period' => request('period')]) : route('presence.history') }}">Reset</x-button>
             <x-button type="button" variant="secondary" icon="download" onclick="exportHistoryPdf()" title="Export PDF" />
@@ -196,7 +196,7 @@
   </div>
 
   <!-- Modal Alert / Warning -->
-  <x-modal id="alertModal" size="sm" title="Perhatian" showCloseButton="true">
+  <x-modal id="alertModal" size="sm" title="Perhatian" show-close-button="true">
     <div class="flex flex-col items-center text-center p-4">
       <div class="w-12 h-12 bg-amber-50 dark:bg-amber-950/30 text-amber-500 rounded-full flex items-center justify-center mb-4">
         <iconify-icon icon="lucide:alert-triangle" class="text-2xl" aria-hidden="true"></iconify-icon>

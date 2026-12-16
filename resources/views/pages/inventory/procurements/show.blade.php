@@ -13,9 +13,14 @@
     $rabSummaryRules = $latestRabDoc?->summary_rules_json ?? ($rabSchema['summary_rules'] ?? []);
     $techSchema = $latestTechDoc?->schema_json ?? \App\Models\InventoryDocumentTemplate::defaultTechSpecSchema();
     $techRows = $latestTechDoc?->rows_json ?? [];
+    $initialTab = session('generated_rfq_url')
+        ? 'rfq'
+        : (in_array(request()->query('tab'), ['overview', 'documents', 'rfq', 'bast'], true)
+            ? request()->query('tab')
+            : 'overview');
 @endphp
 
-<div class="space-y-6" x-data="{ tab: @js(session('generated_rfq_url') ? 'rfq' : 'overview') }">
+<div class="space-y-6" x-data="{ tab: @js($initialTab) }">
     <!-- Top Navigation & Workflow Actions Strip -->
     <div class="flex flex-wrap items-center justify-between gap-3">
         <a href="{{ route('inventory.procurements.index') }}"
@@ -45,13 +50,11 @@
             @endif
 
             @if (! $isTerminal && $canManage)
-                <form method="POST" action="{{ route('inventory.procurements.cancel', $procurement) }}"
-                    data-confirm-title="Batalkan {{ $procurement->procurement_code }}?"
-                    data-confirm="Semua tautan penawaran vendor akan ditutup dan aset terkait akan dilepas."
-                    data-confirm-button="Ya, Batalkan">
+                <form method="POST" action="{{ route('inventory.procurements.cancel', $procurement) }}">
                     @csrf
                     @method('PATCH')
-                    <x-button type="submit" variant="table-danger" size="sm" icon="x-circle">Batalkan</x-button>
+                    <x-hold-delete-button label="Tahan untuk Batalkan" holding-label="Membatalkan..." done-label="Membatalkan..."
+                        icon="x-circle" size="sm" variant="table-danger" />
                 </form>
             @endif
         </div>

@@ -50,54 +50,129 @@
         conditionModal: false,
         editConditionModal: false,
         editConditionData: { id: null, name: '', code: '', color: 'gray', is_active: true },
-    }" id="masterDataTabs">
+        masterQuery: '',
+        tabKeys: ['units', 'locations', 'services', 'inventory-categories', 'inventory-types', 'inventory-statuses', 'inventory-conditions'],
+        tabMatches: {
+            'units': null,
+            'locations': null,
+            'services': null,
+            'inventory-categories': null,
+            'inventory-types': null,
+            'inventory-statuses': null,
+            'inventory-conditions': null,
+        },
+        totalSearchMatches: null,
+        activateTab(name) {
+            this.tab = name;
+            if (typeof switchTab === 'function') {
+                switchTab(name);
+            }
+        },
+        filterMasterRows(rawTerm = null, allowAutoJump = false) {
+            if (rawTerm !== null) {
+                this.masterQuery = String(rawTerm);
+            }
+            const q = this.masterQuery.trim().toLowerCase();
+            let total = 0;
+            let firstMatchingTab = null;
 
-        <div class="flex items-center justify-between">
+            this.tabKeys.forEach((key) => {
+                const pane = document.getElementById('pane-tab-' + key);
+                if (!pane) return;
+                let matched = 0;
+                pane.querySelectorAll('tbody tr').forEach((row) => {
+                    if (row.querySelector('td[colspan]')) return;
+                    const isMatch = !q || (row.textContent || '').toLowerCase().includes(q);
+                    row.style.display = isMatch ? '' : 'none';
+                    if (isMatch) matched++;
+                });
+                this.tabMatches[key] = q ? matched : null;
+                if (q) {
+                    total += matched;
+                    if (matched > 0 && !firstMatchingTab) {
+                        firstMatchingTab = key;
+                    }
+                }
+            });
+
+            this.totalSearchMatches = q ? total : null;
+
+            if (allowAutoJump && q && (this.tabMatches[this.tab] ?? 0) === 0 && firstMatchingTab) {
+                this.activateTab(firstMatchingTab);
+            }
+        },
+        clearMasterSearch() {
+            this.masterQuery = '';
+            window.dispatchEvent(new CustomEvent('expand-search:reset'));
+            this.filterMasterRows('', false);
+        },
+    }"
+    @expand-search:change="filterMasterRows($event.detail?.value ?? '', true)"
+    id="masterDataTabs">
+
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
                 <h1 class="text-2xl font-bold tracking-tight text-gray-900 dark:text-white">{{ request()->routeIs('inventory.*') ? 'Kategori & Data Master Aset' : 'Data Master & SLA' }}</h1>
                 <p class="text-sm text-gray-500 dark:text-gray-400 mt-0.5">{{ request()->routeIs('inventory.*') ? 'Kelola kategori inventaris, tipe, status, kondisi, serta data lokasi kampus untuk modul Inventaris PuTI.' : 'Kelola data unit kerja, lokasi kampus, target SLA layanan PuTI, serta kategori, tipe, status, dan kondisi inventaris.' }}</p>
             </div>
-            <x-button variant="secondary" size="sm" icon="arrow-left" href="{{ request()->routeIs('inventory.*') ? route('inventory.index') : route('admin.dashboard') }}">
-                {{ request()->routeIs('inventory.*') ? 'Kembali ke Inventaris' : 'Kembali ke Dashboard' }}
-            </x-button>
+            <div class="flex flex-wrap items-center gap-2">
+                <x-expand-search name="master_search" value="" trigger-label="Cari Data Master" align="right" placeholder="Cari di semua tab Data Master..." />
+                <x-button variant="secondary" size="sm" icon="arrow-left" href="{{ request()->routeIs('inventory.*') ? route('inventory.index') : route('admin.dashboard') }}">
+                    {{ request()->routeIs('inventory.*') ? 'Kembali ke Inventaris' : 'Kembali ke Dashboard' }}
+                </x-button>
+            </div>
         </div>
 
         {{-- Tabs --}}
-        <div class="flex items-center gap-2 border-b border-gray-200 dark:border-gray-800 text-xs font-bold overflow-x-auto no-scrollbar">
-            <button type="button" @click="tab = 'units'; switchTab('units')" id="btn-tab-units"
-                :class="tab === 'units' ? 'border-telkom-600 text-telkom-700 dark:border-telkom-500 dark:text-telkom-400' : 'border-transparent text-gray-500 hover:text-gray-700 dark:hover:text-gray-300'"
-                class="pb-3 border-b-2 transition shrink-0">
-                Unit & Divisi ({{ $units->count() }})
-            </button>
-            <button type="button" @click="tab = 'locations'; switchTab('locations')" id="btn-tab-locations"
-                :class="tab === 'locations' ? 'border-telkom-600 text-telkom-700 dark:border-telkom-500 dark:text-telkom-400' : 'border-transparent text-gray-500 hover:text-gray-700 dark:hover:text-gray-300'"
-                class="pb-3 border-b-2 transition ml-4 shrink-0">
-                Lokasi Kampus ({{ $locations->count() }})
-            </button>
-            <button type="button" @click="tab = 'services'; switchTab('services')" id="btn-tab-services"
-                :class="tab === 'services' ? 'border-telkom-600 text-telkom-700 dark:border-telkom-500 dark:text-telkom-400' : 'border-transparent text-gray-500 hover:text-gray-700 dark:hover:text-gray-300'"
-                class="pb-3 border-b-2 transition ml-4 shrink-0">
-                Katalog Layanan & SLA ({{ $services->count() }})
-            </button>
-            <button type="button" @click="tab = 'inventory-categories'; switchTab('inventory-categories')" id="btn-tab-inventory-categories"
-                :class="tab === 'inventory-categories' ? 'border-telkom-600 text-telkom-700 dark:border-telkom-500 dark:text-telkom-400' : 'border-transparent text-gray-500 hover:text-gray-700 dark:hover:text-gray-300'"
-                class="pb-3 border-b-2 transition ml-4 shrink-0">
-                Kategori Inventaris ({{ $inventoryCategories->count() }})
-            </button>
-            <button type="button" @click="tab = 'inventory-types'; switchTab('inventory-types')" id="btn-tab-inventory-types"
-                :class="tab === 'inventory-types' ? 'border-telkom-600 text-telkom-700 dark:border-telkom-500 dark:text-telkom-400' : 'border-transparent text-gray-500 hover:text-gray-700 dark:hover:text-gray-300'"
-                class="pb-3 border-b-2 transition ml-4 shrink-0">
-                Tipe Aset ({{ $inventoryTypes->count() }})
-            </button>
-            <button type="button" @click="tab = 'inventory-statuses'; switchTab('inventory-statuses')" id="btn-tab-inventory-statuses"
-                :class="tab === 'inventory-statuses' ? 'border-telkom-600 text-telkom-700 dark:border-telkom-500 dark:text-telkom-400' : 'border-transparent text-gray-500 hover:text-gray-700 dark:hover:text-gray-300'"
-                class="pb-3 border-b-2 transition ml-4 shrink-0">
-                Status Aset ({{ $inventoryStatuses->count() }})
-            </button>
-            <button type="button" @click="tab = 'inventory-conditions'; switchTab('inventory-conditions')" id="btn-tab-inventory-conditions"
-                :class="tab === 'inventory-conditions' ? 'border-telkom-600 text-telkom-700 dark:border-telkom-500 dark:text-telkom-400' : 'border-transparent text-gray-500 hover:text-gray-700 dark:hover:text-gray-300'"
-                class="pb-3 border-b-2 transition ml-4 shrink-0">
-                Kondisi Aset ({{ $inventoryConditions->count() }})
+        @php
+            $masterTabItems = [
+                ['key' => 'units', 'label' => 'Unit & Divisi', 'count' => $units->count()],
+                ['key' => 'locations', 'label' => 'Lokasi Kampus', 'count' => $locations->count()],
+                ['key' => 'services', 'label' => 'Katalog Layanan & SLA', 'count' => $services->count()],
+                ['key' => 'inventory-categories', 'label' => 'Kategori Inventaris', 'count' => $inventoryCategories->count()],
+                ['key' => 'inventory-types', 'label' => 'Tipe Aset', 'count' => $inventoryTypes->count()],
+                ['key' => 'inventory-statuses', 'label' => 'Status Aset', 'count' => $inventoryStatuses->count()],
+                ['key' => 'inventory-conditions', 'label' => 'Kondisi Aset', 'count' => $inventoryConditions->count()],
+            ];
+        @endphp
+        <div class="flex items-center gap-4 border-b border-gray-200 dark:border-gray-800 text-xs font-bold overflow-x-auto no-scrollbar">
+            @foreach ($masterTabItems as $mt)
+                <button type="button" @click="activateTab(@js($mt['key']))" id="btn-tab-{{ $mt['key'] }}"
+                    :class="[
+                        tab === @js($mt['key']) ? 'border-telkom-600 text-telkom-700 dark:border-telkom-500 dark:text-telkom-400' : 'border-transparent text-gray-500 hover:text-gray-700 dark:hover:text-gray-300',
+                        masterQuery.trim() !== '' && (tabMatches[@js($mt['key'])] ?? 0) === 0 ? 'opacity-45' : ''
+                    ]"
+                    class="pb-3 border-b-2 transition shrink-0 inline-flex items-center gap-1.5">
+                    <span>{{ $mt['label'] }}</span>
+                    <template x-if="masterQuery.trim() !== '' && tabMatches[@js($mt['key'])] !== null">
+                        <span :class="tabMatches[@js($mt['key'])] > 0 ? 'bg-telkom-100 text-telkom-700 dark:bg-telkom-950/60 dark:text-telkom-300' : 'bg-gray-100 text-gray-400 dark:bg-gray-800'"
+                            class="px-1.5 py-0.5 rounded-md text-[10px] font-bold"
+                            x-text="tabMatches[@js($mt['key'])] + '/{{ $mt['count'] }}'"></span>
+                    </template>
+                    <template x-if="masterQuery.trim() === ''">
+                        <span class="text-gray-400 dark:text-gray-500">({{ $mt['count'] }})</span>
+                    </template>
+                </button>
+            @endforeach
+        </div>
+
+        {{-- Cross-Tab Search Status Banner --}}
+        <div x-show="masterQuery.trim() !== ''" x-cloak
+            class="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 rounded-2xl border text-xs"
+            :class="totalSearchMatches > 0 ? 'bg-blue-50/70 dark:bg-blue-950/30 border-blue-200 dark:border-blue-900 text-blue-800 dark:text-blue-200' : 'bg-amber-50/80 dark:bg-amber-950/30 border-amber-200 dark:border-amber-900 text-amber-800 dark:text-amber-200'">
+            <div class="flex items-center gap-2">
+                <iconify-icon icon="lucide:search" class="text-sm shrink-0" aria-hidden="true"></iconify-icon>
+                <span x-show="totalSearchMatches > 0">
+                    Ditemukan <strong x-text="totalSearchMatches"></strong> data cocok untuk "<strong x-text="masterQuery.trim()"></strong>" di seluruh tab Data Master
+                    <span x-show="(tabMatches[tab] ?? 0) === 0"> — tab ini tidak memiliki hasil, pilih tab yang disorot di atas.</span>
+                </span>
+                <span x-show="totalSearchMatches === 0">
+                    Tidak ada data cocok untuk "<strong x-text="masterQuery.trim()"></strong>" di seluruh tab Data Master.
+                </span>
+            </div>
+            <button type="button" @click="clearMasterSearch()"
+                class="font-semibold underline hover:opacity-80 transition">
+                Reset Pencarian
             </button>
         </div>
 

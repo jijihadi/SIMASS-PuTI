@@ -18,7 +18,7 @@
 
 <div x-data="{
     assetType: @js($item->asset_type),
-    editing: {{ $errors->any() ? 'true' : 'false' }},
+    editing: {{ ($errors->any() || request()->boolean('edit')) ? 'true' : 'false' }},
   }" class="space-y-6">
 
   {{-- Top Navigation & Sync Feedback --}}
@@ -627,7 +627,7 @@
       </div>
 
       {{-- Maintenance History --}}
-      <div class="bg-white dark:bg-gray-900 rounded-3xl border border-gray-200 dark:border-gray-800 p-6 shadow-xs space-y-4">
+      <div id="maintenance-history" class="bg-white dark:bg-gray-900 rounded-3xl border border-gray-200 dark:border-gray-800 p-6 shadow-xs space-y-4">
         <div class="flex items-center justify-between border-b border-gray-100 dark:border-gray-800 pb-3 gap-2">
           <div class="flex items-center gap-2 min-w-0">
             <iconify-icon icon="lucide:wrench" class="text-base text-telkom-600 dark:text-telkom-400 shrink-0" aria-hidden="true"></iconify-icon>
@@ -669,15 +669,10 @@
               Menghapus aset ini secara permanen tidak dapat dibatalkan.
             </p>
           </div>
-          <form action="{{ route('inventory.destroy', $item) }}" method="POST"
-            data-confirm-title="Aset {{ $item->name }} akan dihapus permanen"
-            data-confirm="Seluruh data aset dan riwayat terkait akan hilang dan tidak akan bisa dikembalikan."
-            data-confirm-button="Ya, Hapus">
+          <form action="{{ route('inventory.destroy', $item) }}" method="POST">
             @csrf
             @method('DELETE')
-            <x-button type="submit" variant="table-danger" size="md" icon="trash-2" class="shrink-0">
-              Hapus Aset
-            </x-button>
+            <x-hold-delete-button variant="table-danger" size="md" label="Tahan untuk Hapus Aset" holding-label="Menahan..." class="shrink-0" />
           </form>
         </div>
       @endcan

@@ -156,13 +156,10 @@
                 class="bg-white dark:bg-gray-900 rounded-2xl border border-gray-100 dark:border-gray-800 shadow-xs overflow-hidden">
                 <!-- Standardized Filter Toolbar -->
                 <div
-                    class="p-4 border-b border-gray-100 dark:border-gray-800 flex flex-col sm:flex-row sm:items-center gap-3">
-                    <div class="relative flex-1">
-                        <iconify-icon icon="lucide:search" class="text-base text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true"></iconify-icon>
-                        <input type="text" x-model="serviceSearch" placeholder="Cari nama layanan atau kategori..."
-                            class="{{ $controlClass }} pl-10">
-                    </div>
-                    <div class="sm:w-64">
+                    @expand-search:change="serviceSearch = $event.detail?.value ?? ''"
+                    class="p-4 border-b border-gray-100 dark:border-gray-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <x-expand-search name="service_search" value="" trigger-label="Cari Layanan" placeholder="Cari nama layanan atau kategori..." />
+                    <div class="sm:w-64 min-w-0">
                         <select x-model="categoryFilter" data-no-select2 aria-label="Filter kategori layanan"
                             class="{{ $controlClass }}">
                             <option value="">Semua Kategori</option>
@@ -285,12 +282,9 @@
             <div
                 class="bg-white dark:bg-gray-900 rounded-2xl border border-gray-100 dark:border-gray-800 shadow-xs overflow-hidden">
                 <!-- Standardized Filter Toolbar -->
-                <div class="p-4 border-b border-gray-100 dark:border-gray-800">
-                    <div class="relative max-w-md">
-                        <iconify-icon icon="lucide:search" class="text-base text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true"></iconify-icon>
-                        <input type="text" x-model="staffSearch" placeholder="Cari nama pegawai, username, atau unit..."
-                            class="{{ $controlClass }} pl-10">
-                    </div>
+                <div @expand-search:change="staffSearch = $event.detail?.value ?? ''"
+                    class="p-4 border-b border-gray-100 dark:border-gray-800 flex items-center">
+                    <x-expand-search name="staff_search" value="" trigger-label="Cari Pegawai" placeholder="Cari nama pegawai, username, atau unit..." />
                 </div>
 
                 <div class="overflow-x-auto">

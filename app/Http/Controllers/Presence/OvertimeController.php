@@ -53,17 +53,43 @@ class OvertimeController extends Controller
             }
         }
 
-        $allOvertimes = $overtimeQuery->get();
-        $allTransfers = $transferQuery->get();
+        if ($request->filled('search')) {
+            $term = '%'.trim((string) $request->input('search')).'%';
+            $overtimeQuery->whereHas('user', static function ($uq) use ($term): void {
+                $uq->where('name', 'like', $term)
+                    ->orWhere('username', 'like', $term)
+                    ->orWhere('nim', 'like', $term);
+            });
+            $transferQuery->whereHas('user', static function ($uq) use ($term): void {
+                $uq->where('name', 'like', $term)
+                    ->orWhere('username', 'like', $term)
+                    ->orWhere('nim', 'like', $term);
+            });
+        }
 
-        $totalAkumulasiMenit = $allOvertimes->sum('durasi_menit');
-        $totalSaldoMenit = $allOvertimes->sum('sisa_menit');
-        $totalAlokasiMenit = $allTransfers->sum('durasi_menit');
+        $totalAkumulasiMenit = (int) (clone $overtimeQuery)->sum('durasi_menit');
+        $totalSaldoMenit = (int) (clone $overtimeQuery)->sum('sisa_menit');
+        $totalAlokasiMenit = (int) (clone $transferQuery)->sum('durasi_menit');
 
-        $saldoLembur = $allOvertimes->map(fn ($o) => $this->formatOvertimeRow($o))->toArray();
-        $riwayatAlokasi = $allTransfers->map(fn ($t) => $this->formatTransferRow($t))->toArray();
+        $overtimePaginator = $overtimeQuery->paginate(15, ['*'], 'overtime_page')->withQueryString();
+        $transferPaginator = $transferQuery->paginate(15, ['*'], 'transfer_page')->withQueryString();
+
+        $saldoLembur = $overtimePaginator->getCollection()->map(fn ($o) => $this->formatOvertimeRow($o))->toArray();
+        $riwayatAlokasi = $transferPaginator->getCollection()->map(fn ($t) => $this->formatTransferRow($t))->toArray();
 
         $statusMap = $this->getStatusMap();
+
+        if ($request->boolean('partial') || $request->header('X-Partial-Fragment') === '1') {
+            return view('pages.presence.partials.overtime-tables', compact(
+                'saldoLembur',
+                'riwayatAlokasi',
+                'overtimePaginator',
+                'transferPaginator',
+                'statusMap',
+                'startDate',
+                'endDate'
+            ));
+        }
         $users = User::whereNotNull('position')->get();
         $monthNames = $this->getMonthNames();
         $periods = $this->buildPeriodOptions($now, $monthNames);
@@ -138,6 +164,8 @@ class OvertimeController extends Controller
             'totalAlokasiMenit',
             'saldoLembur',
             'riwayatAlokasi',
+            'overtimePaginator',
+            'transferPaginator',
             'statusMap',
             'users',
             'startDate',

@@ -345,3 +345,83 @@ test('ticket assignment assigns present technician on duty today', function () {
     expect($assigned)->not->toBeNull();
     expect($assigned->id)->toBe($technician->id);
 });
+
+test('ticketing history returns compact partial fragment without layout shell', function () {
+    $user = User::factory()->create(['is_active' => true]);
+
+    Ticket::create([
+        'ticket_number' => 'TIC-HIST-FRAG-01',
+        'user_id' => $user->id,
+        'category' => 'Jaringan & Internet',
+        'service_item' => 'Wi-Fi Kampus (Eduroam / TelU-Guest)',
+        'title' => 'Gangguan AP Ruang Seminar',
+        'description' => 'Testing partial fragment on ticket history',
+        'status' => TicketStatus::Finished->value,
+        'scope' => 'internal_surabaya',
+        'authority' => 'local',
+    ]);
+
+    $this->actingAs($user)
+        ->get(route('ticket.history'))
+        ->assertOk()
+        ->assertSee('Cari Tiket')
+        ->assertDontSee('Cari Aset');
+
+    $this->actingAs($user)
+        ->get(route('ticket.history', ['partial' => 1]))
+        ->assertOk()
+        ->assertSee('data-ticket-history-table-card', false)
+        ->assertSee('TIC-HIST-FRAG-01')
+        ->assertDontSee('<!DOCTYPE html>', false);
+});
+
+test('ticketing my-tickets and tasks support search filtering and render module search labels', function () {
+    $staff = User::factory()->create(['is_active' => true]);
+    $staff->assignRole('staff');
+
+    Ticket::create([
+        'ticket_number' => 'TIC-SRCH-ALPHA',
+        'user_id' => $staff->id,
+        'category' => 'Jaringan & Internet',
+        'service_item' => 'Wi-Fi Kampus (Eduroam / TelU-Guest)',
+        'title' => 'Gangguan Switch Gedung A',
+        'description' => 'Alpha test description',
+        'status' => TicketStatus::Open->value,
+        'scope' => 'internal_surabaya',
+        'authority' => 'local',
+    ]);
+
+    Ticket::create([
+        'ticket_number' => 'TIC-SRCH-BETA',
+        'user_id' => $staff->id,
+        'category' => 'Jaringan & Internet',
+        'service_item' => 'Wi-Fi Kampus (Eduroam / TelU-Guest)',
+        'title' => 'Printer Ruang Dosen Macet',
+        'description' => 'Beta test description',
+        'status' => TicketStatus::Open->value,
+        'scope' => 'internal_surabaya',
+        'authority' => 'local',
+    ]);
+
+    $this->actingAs($staff)
+        ->get(route('ticket.my-tickets', ['search' => 'ALPHA']))
+        ->assertOk()
+        ->assertSee('Cari Tiket Saya')
+        ->assertDontSee('Cari Aset')
+        ->assertSee('TIC-SRCH-ALPHA');
+
+    $this->actingAs($staff)
+        ->get(route('ticket.my-tickets', ['partial' => 1, 'search' => 'ALPHA']))
+        ->assertOk()
+        ->assertSee('data-my-tickets-table-card', false)
+        ->assertSee('TIC-SRCH-ALPHA')
+        ->assertDontSee('TIC-SRCH-BETA')
+        ->assertDontSee('<!DOCTYPE html>', false);
+
+    $this->actingAs($staff)
+        ->get(route('ticket.tasks', ['search' => 'BETA']))
+        ->assertOk()
+        ->assertSee('Cari Antrean')
+        ->assertDontSee('Cari Aset')
+        ->assertViewHas('tickets', static fn ($paginator): bool => $paginator->pluck('ticket_number')->all() === ['TIC-SRCH-BETA']);
+});

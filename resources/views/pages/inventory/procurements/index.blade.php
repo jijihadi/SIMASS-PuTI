@@ -4,7 +4,44 @@
 @section('subtitle', 'Daftar pengadaan barang, penawaran vendor, dan serah terima')
 
 @section('content')
-<div class="space-y-6">
+@php
+    $skeletonColumns = [
+        ['label' => 'Kode', 'type' => 'code'],
+        ['label' => 'Judul & Sumber', 'type' => 'title'],
+        ['label' => 'Jenis', 'type' => 'pill'],
+        ['label' => 'PIC & Lokasi', 'type' => 'text'],
+        ['label' => 'Barang & Vendor', 'align' => 'center', 'type' => 'number'],
+        ['label' => 'Status', 'type' => 'status'],
+        ['label' => 'Aksi', 'align' => 'right', 'type' => 'actions'],
+    ];
+@endphp
+
+<div x-data="{
+        ...createAsyncListLoader({
+            baseUrl: @js(route('inventory.procurements.index')),
+            swapSelectors: ['[data-procurement-table-card]'],
+        }),
+        activeStatus: @js(request('status', '')),
+        selectStatusKpi(statusKey) {
+            this.activeStatus = statusKey;
+            const form = this.$refs.filterForm;
+            if (form) {
+                const statusSelect = form.querySelector('select[name=status]');
+                if (statusSelect) {
+                    statusSelect.value = statusKey;
+                    if (window.jQuery && window.jQuery(statusSelect).hasClass('select2-hidden-accessible')) {
+                        window.jQuery(statusSelect).val(statusKey).trigger('change.select2');
+                    }
+                }
+                this.submitFilters(form);
+            }
+        },
+        resetProcurementFilters() {
+            this.activeStatus = '';
+            this.resetFilters();
+        }
+    }"
+    class="space-y-6">
     <!-- Top Header Banner & CTA -->
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
@@ -24,7 +61,9 @@
     <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-3">
         @foreach (['draft' => 'Draf', 'spec_review' => 'Tinjau', 'approved' => 'Disetujui', 'rfq_open' => 'Penawaran Dibuka', 'executing' => 'Diproses', 'completed' => 'Selesai'] as $key => $label)
             <a href="{{ route('inventory.procurements.index', ['status' => $key]) }}"
-                class="p-4 rounded-2xl bg-white dark:bg-gray-900 border {{ request('status') === $key ? 'border-telkom-500 ring-1 ring-telkom-500/30' : 'border-gray-200 dark:border-gray-800' }} hover:border-telkom-300 transition">
+                @click.prevent="selectStatusKpi(@js($key))"
+                :class="activeStatus === @js($key) ? 'border-telkom-500 ring-1 ring-telkom-500/30' : 'border-gray-200 dark:border-gray-800'"
+                class="p-4 rounded-2xl bg-white dark:bg-gray-900 border hover:border-telkom-300 transition">
                 <p class="text-[11px] font-semibold text-gray-500 dark:text-gray-400">{{ $label }}</p>
                 <p class="text-2xl font-extrabold text-gray-900 dark:text-white mt-1">{{ (int) ($statusCounts[$key] ?? 0) }}</p>
             </a>
@@ -32,108 +71,60 @@
     </div>
 
     <!-- Filter Bar -->
-    <form method="GET" action="{{ route('inventory.procurements.index') }}"
-        class="p-4 rounded-2xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-3">
-        <div class="flex-1 min-w-[200px]">
-            <input type="text" name="search" value="{{ request('search') }}" placeholder="Cari kode atau judul pengadaan..."
-                class="w-full h-10 px-3.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-950 text-xs text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-telkom-500/20 focus:border-telkom-500">
-        </div>
+    <div class="p-4 rounded-2xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800">
+        <form x-ref="filterForm" method="GET" action="{{ route('inventory.procurements.index') }}"
+            @submit.prevent="activeStatus = $el.querySelector('select[name=status]')?.value || ''; submitFilters($el)"
+            @expand-search:change="submitFilters($el)"
+            @change="if ($event.target.matches('select')) { if ($event.target.name === 'status') activeStatus = $event.target.value; submitFilters($el); }"
+            class="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-3 text-xs">
 
-        <select name="type" data-no-select2
-            class="h-10 px-3 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-950 text-xs font-medium text-gray-900 dark:text-gray-100">
-            <option value="">Semua Jenis</option>
-            @foreach ($types as $t)
-                <option value="{{ $t->value }}" {{ request('type') === $t->value ? 'selected' : '' }}>{{ $t->label() }}</option>
-            @endforeach
-        </select>
+            <x-expand-search name="search" :value="request('search', '')" trigger-label="Cari Pengadaan" placeholder="Cari kode atau judul pengadaan..." />
 
-        <select name="status" data-no-select2
-            class="h-10 px-3 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-950 text-xs font-medium text-gray-900 dark:text-gray-100">
-            <option value="">Semua Status</option>
-            @foreach ($statuses as $st)
-                <option value="{{ $st->value }}" {{ request('status') === $st->value ? 'selected' : '' }}>{{ $st->label() }}</option>
-            @endforeach
-        </select>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 flex-1 min-w-0">
+                <div class="min-w-0">
+                    <select name="type" aria-label="Filter Jenis Pengadaan"
+                        class="w-full h-10 px-3 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-950 text-xs font-medium text-gray-900 dark:text-gray-100">
+                        <option value="">Semua Jenis</option>
+                        @foreach ($types as $t)
+                            <option value="{{ $t->value }}" {{ request('type') === $t->value ? 'selected' : '' }}>{{ $t->label() }}</option>
+                        @endforeach
+                    </select>
+                </div>
 
-        <div class="flex items-center gap-2">
-            <x-button type="submit" variant="primary" size="sm" icon="search">Filter</x-button>
-            @if (request()->hasAny(['search', 'type', 'status']))
-                <x-button :href="route('inventory.procurements.index')" variant="secondary" size="sm">Reset</x-button>
-            @endif
-        </div>
-    </form>
-
-    <!-- Procurements Table -->
-    <div class="bg-white dark:bg-gray-900 rounded-3xl border border-gray-200 dark:border-gray-800 shadow-xs overflow-hidden">
-        <div class="overflow-x-auto">
-            <table class="w-full min-w-[820px] text-left text-xs">
-                <thead class="bg-gray-50 dark:bg-gray-800/60 text-gray-600 dark:text-gray-400 uppercase font-semibold border-b border-gray-100 dark:border-gray-800">
-                    <tr>
-                        <th class="px-5 py-3.5">Kode</th>
-                        <th class="px-5 py-3.5">Judul &amp; Sumber</th>
-                        <th class="px-5 py-3.5">Jenis</th>
-                        <th class="px-5 py-3.5">PIC &amp; Lokasi</th>
-                        <th class="px-5 py-3.5 text-center">Barang &amp; Vendor</th>
-                        <th class="px-5 py-3.5">Status</th>
-                        <th class="px-5 py-3.5 text-right">Aksi</th>
-                    </tr>
-                </thead>
-                <tbody class="divide-y divide-gray-100 dark:divide-gray-800">
-                    @forelse ($procurements as $proc)
-                        <tr class="hover:bg-gray-50/60 dark:hover:bg-gray-800/30 transition">
-                            <td class="px-5 py-3.5 font-mono font-bold text-telkom-600 dark:text-telkom-400 whitespace-nowrap">
-                                <a href="{{ route('inventory.procurements.show', $proc) }}" class="hover:underline">
-                                    {{ $proc->procurement_code }}
-                                </a>
-                            </td>
-                            <td class="px-5 py-3.5 max-w-xs">
-                                <p class="font-bold text-gray-900 dark:text-white truncate">{{ $proc->title }}</p>
-                                @if ($proc->sourceTicket)
-                                    <p class="text-[11px] text-gray-500 mt-0.5">Tiket #{{ $proc->sourceTicket->ticket_number }}</p>
-                                @elseif ($proc->sourceBulkBatch)
-                                    <p class="text-[11px] text-gray-500 mt-0.5">Batch {{ $proc->sourceBulkBatch->batch_code }}</p>
-                                @endif
-                            </td>
-                            <td class="px-5 py-3.5 whitespace-nowrap">
-                                <span class="px-2.5 py-1 rounded-full text-[11px] font-semibold border {{ $proc->type_badge_class }}">
-                                    {{ $proc->typeEnum()?->shortLabel() ?? $proc->type_label }}
-                                </span>
-                            </td>
-                            <td class="px-5 py-3.5">
-                                <p class="font-semibold text-gray-800 dark:text-gray-200">{{ $proc->pic?->name ?? '-' }}</p>
-                                <p class="text-[11px] text-gray-500">{{ $proc->campusLocation?->name ?? 'Lintas Lokasi' }}</p>
-                            </td>
-                            <td class="px-5 py-3.5 text-center whitespace-nowrap">
-                                <span class="font-bold text-gray-900 dark:text-white">{{ $proc->items_count }}</span> barang ·
-                                <span class="font-bold text-indigo-600 dark:text-indigo-400">{{ $proc->rfq_invites_count }}</span> vendor
-                            </td>
-                            <td class="px-5 py-3.5 whitespace-nowrap">
-                                <span class="px-2.5 py-1 rounded-full text-[11px] font-semibold border {{ $proc->status_badge_class }}">
-                                    {{ $proc->status_label }}
-                                </span>
-                            </td>
-                            <td class="px-5 py-3.5 text-right whitespace-nowrap">
-                                <x-button :href="route('inventory.procurements.show', $proc)" variant="table-blue" size="table" icon="eye">
-                                    Detail
-                                </x-button>
-                            </td>
-                        </tr>
-                    @empty
-                        <tr>
-                            <td colspan="7" class="px-5 py-12 text-center text-gray-500 dark:text-gray-400">
-                                Belum ada pengadaan. Klik "Buat Pengadaan" atau ajukan penggantian dari Tiket.
-                            </td>
-                        </tr>
-                    @endforelse
-                </tbody>
-            </table>
-        </div>
-
-        @if ($procurements->hasPages())
-            <div class="p-4 border-t border-gray-100 dark:border-gray-800">
-                {{ $procurements->links() }}
+                <div class="min-w-0">
+                    <select name="status" aria-label="Filter Status Pengadaan"
+                        class="w-full h-10 px-3 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-950 text-xs font-medium text-gray-900 dark:text-gray-100">
+                        <option value="">Semua Status</option>
+                        @foreach ($statuses as $st)
+                            <option value="{{ $st->value }}" {{ request('status') === $st->value ? 'selected' : '' }}>{{ $st->label() }}</option>
+                        @endforeach
+                    </select>
+                </div>
             </div>
-        @endif
+
+            <div class="flex items-center gap-2 shrink-0">
+                <x-button type="submit" variant="primary" size="sm" icon="search">Filter</x-button>
+                <x-button :href="route('inventory.procurements.index')" variant="secondary" size="sm"
+                    @click.prevent="resetProcurementFilters()">Reset</x-button>
+            </div>
+        </form>
+    </div>
+
+    <!-- Procurements Table with Smart Skeleton Handoff -->
+    <div class="relative" @click="handlePaginationClick($event)">
+        <div x-show="showSkeleton" x-cloak
+            x-transition:enter="transition duration-150 ease-out"
+            x-transition:enter-start="opacity-0"
+            x-transition:enter-end="opacity-100"
+            class="bg-white dark:bg-gray-900 rounded-3xl border border-gray-200 dark:border-gray-800 shadow-xs overflow-hidden">
+            <x-table-skeleton :rows="6" :show-checkbox="false" :columns="$skeletonColumns" />
+        </div>
+
+        <div x-show="!showSkeleton"
+            class="transition-opacity duration-150 ease-out"
+            :class="isLoading ? 'opacity-60' : 'opacity-100'">
+            @include('pages.inventory.procurements.partials.table')
+        </div>
     </div>
 </div>
 @endsection

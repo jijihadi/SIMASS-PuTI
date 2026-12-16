@@ -4,13 +4,7 @@
 @section('subtitle', 'Pencatatan aset fisik & lisensi digital, import massal, dan sinkronisasi tiket')
 
 @section('content')
-    <div x-data="{
-        openAddModal: false,
-        openExcelModal: false,
-        newAssetType: 'physical',
-        selectedAssetIds: [],
-        allAssetIds: {{ Js::from($items->pluck('id')->all()) }}
-    }" class="space-y-6">
+    <div x-data="inventoryPage({{ Js::from($items->pluck('id')->all()) }})" class="space-y-6">
 
         @if (session('success'))
             <div
@@ -70,125 +64,65 @@
         </div>
 
         <!-- KPI Stats -->
-        <div data-inventory-stats class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
-            <div class="bg-white dark:bg-gray-900 rounded-2xl p-4 border border-gray-200 dark:border-gray-800 shadow-sm">
-                <div class="flex items-center justify-between text-gray-500 text-xs font-semibold uppercase">
-                    <span>Total Aset</span>
-                    <iconify-icon icon="lucide:package" class="text-base" aria-hidden="true"></iconify-icon>
-                </div>
-                <p class="text-2xl font-extrabold text-gray-900 dark:text-white mt-1">{{ $stats['total'] }}</p>
-            </div>
+        @include('pages.inventory.partials.stats')
 
-            <div class="bg-white dark:bg-gray-900 rounded-2xl p-4 border border-gray-200 dark:border-gray-800 shadow-sm">
-                <div
-                    class="flex items-center justify-between text-blue-600 dark:text-blue-400 text-xs font-semibold uppercase">
-                    <span>Aset Fisik</span>
-                    <iconify-icon icon="lucide:cpu" class="text-base" aria-hidden="true"></iconify-icon>
-                </div>
-                <p class="text-2xl font-extrabold text-gray-900 dark:text-white mt-1">{{ $stats['physical'] }}</p>
-            </div>
+        <!-- Streamlined Filter Toolbar (Expand Search + Compact Filters + Skeleton Handoff) -->
+        <div class="bg-white dark:bg-gray-900 rounded-3xl border border-gray-200 dark:border-gray-800 p-4 sm:p-5 shadow-sm">
+            <form x-ref="filterForm" action="{{ route('inventory.index') }}" method="GET"
+                @submit.prevent="submitFilters($el)"
+                @expand-search:change="submitFilters($el)"
+                @change="if ($event.target.matches('select')) submitFilters($el)"
+                class="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2.5 text-xs">
 
-            <div class="bg-white dark:bg-gray-900 rounded-2xl p-4 border border-gray-200 dark:border-gray-800 shadow-sm">
-                <div
-                    class="flex items-center justify-between text-purple-600 dark:text-purple-400 text-xs font-semibold uppercase">
-                    <span>Lisensi Digital</span>
-                    <iconify-icon icon="lucide:cloud" class="text-base" aria-hidden="true"></iconify-icon>
-                </div>
-                <p class="text-2xl font-extrabold text-gray-900 dark:text-white mt-1">{{ $stats['digital'] }}</p>
-            </div>
+                <x-expand-search name="search" :value="request('search', '')" placeholder="Cari kode, nama, SN, lisensi..." />
 
-            <div class="bg-white dark:bg-gray-900 rounded-2xl p-4 border border-gray-200 dark:border-gray-800 shadow-sm">
-                <div
-                    class="flex items-center justify-between text-emerald-600 dark:text-emerald-400 text-xs font-semibold uppercase">
-                    <span>Baik / Normal</span>
-                    <iconify-icon icon="lucide:check-circle-2" class="text-base" aria-hidden="true"></iconify-icon>
-                </div>
-                <p class="text-2xl font-extrabold text-gray-900 dark:text-white mt-1">{{ $stats['good'] }}</p>
-            </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 flex-1 min-w-0">
+                    <div class="min-w-0">
+                        <select name="asset_type" aria-label="Filter Tipe Aset"
+                            class="w-full h-10 px-3 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 text-xs font-medium">
+                            <option value="">Semua Tipe</option>
+                            <option value="physical" {{ request('asset_type') === 'physical' ? 'selected' : '' }}>Fisik</option>
+                            <option value="digital" {{ request('asset_type') === 'digital' ? 'selected' : '' }}>Digital / Lisensi</option>
+                        </select>
+                    </div>
 
-            <div class="bg-white dark:bg-gray-900 rounded-2xl p-4 border border-gray-200 dark:border-gray-800 shadow-sm">
-                <div
-                    class="flex items-center justify-between text-amber-600 dark:text-amber-400 text-xs font-semibold uppercase">
-                    <span>Dalam Perbaikan</span>
-                    <iconify-icon icon="lucide:wrench" class="text-base" aria-hidden="true"></iconify-icon>
-                </div>
-                <p class="text-2xl font-extrabold text-gray-900 dark:text-white mt-1">{{ $stats['maintenance'] }}</p>
-            </div>
+                    <div class="min-w-0">
+                        <select name="category" aria-label="Filter Kategori"
+                            class="w-full h-10 px-3 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 text-xs font-medium">
+                            <option value="">Semua Kategori</option>
+                            @foreach ($categories as $cat)
+                                <option value="{{ $cat }}" {{ request('category') === $cat ? 'selected' : '' }}>{{ $cat }}</option>
+                            @endforeach
+                        </select>
+                    </div>
 
-            <div class="bg-white dark:bg-gray-900 rounded-2xl p-4 border border-gray-200 dark:border-gray-800 shadow-sm">
-                <div
-                    class="flex items-center justify-between text-rose-600 dark:text-rose-400 text-xs font-semibold uppercase">
-                    <span>Rusak / Kendala</span>
-                    <iconify-icon icon="lucide:alert-octagon" class="text-base" aria-hidden="true"></iconify-icon>
-                </div>
-                <p class="text-2xl font-extrabold text-gray-900 dark:text-white mt-1">{{ $stats['damaged'] }}</p>
-            </div>
-        </div>
+                    <div class="min-w-0">
+                        <select name="building_id" aria-label="Filter Gedung"
+                            class="w-full h-10 px-3 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 text-xs font-medium">
+                            <option value="">Semua Gedung</option>
+                            @foreach ($buildings as $bld)
+                                <option value="{{ $bld->id }}" {{ request('building_id') == $bld->id ? 'selected' : '' }}>{{ $bld->name }}</option>
+                            @endforeach
+                        </select>
+                    </div>
 
-        <!-- Filter Bar -->
-        <div class="bg-white dark:bg-gray-900 rounded-3xl border border-gray-200 dark:border-gray-800 p-5 shadow-sm">
-            <form action="{{ route('inventory.index') }}" method="GET"
-                class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3 text-xs">
-                <div>
-                    <label class="block font-bold text-gray-700 dark:text-gray-300 mb-1">Pencarian</label>
-                    <input type="text" name="search" value="{{ request('search') }}"
-                        placeholder="Kode, nama, SN, lisensi..."
-                        class="w-full px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800">
+                    <div class="min-w-0">
+                        <select name="floor_id" aria-label="Filter Lantai"
+                            class="w-full h-10 px-3 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 text-xs font-medium">
+                            <option value="">Semua Lantai</option>
+                            @foreach ($floors as $flr)
+                                <option value="{{ $flr->id }}" {{ request('floor_id') == $flr->id ? 'selected' : '' }}>{{ $flr->name }}</option>
+                            @endforeach
+                        </select>
+                    </div>
                 </div>
 
-                <div>
-                    <label class="block font-bold text-gray-700 dark:text-gray-300 mb-1">Tipe Aset</label>
-                    <select name="asset_type"
-                        class="w-full px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800">
-                        <option value="">-- Semua Tipe --</option>
-                        <option value="physical" {{ request('asset_type') === 'physical' ? 'selected' : '' }}>Fisik
-                            (Hardware)</option>
-                        <option value="digital" {{ request('asset_type') === 'digital' ? 'selected' : '' }}>Digital
-                            (Lisensi / Cloud)</option>
-                    </select>
-                </div>
-
-                <div>
-                    <label class="block font-bold text-gray-700 dark:text-gray-300 mb-1">Kategori</label>
-                    <select name="category"
-                        class="w-full px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800">
-                        <option value="">-- Semua Kategori --</option>
-                        @foreach ($categories as $cat)
-                            <option value="{{ $cat }}" {{ request('category') === $cat ? 'selected' : '' }}>
-                                {{ $cat }}</option>
-                        @endforeach
-                    </select>
-                </div>
-
-                <div>
-                    <label class="block font-bold text-gray-700 dark:text-gray-300 mb-1">Gedung</label>
-                    <select name="building_id"
-                        class="w-full px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800">
-                        <option value="">-- Semua Gedung --</option>
-                        @foreach ($buildings as $bld)
-                            <option value="{{ $bld->id }}"
-                                {{ request('building_id') == $bld->id ? 'selected' : '' }}>{{ $bld->name }}</option>
-                        @endforeach
-                    </select>
-                </div>
-
-                <div>
-                    <label class="block font-bold text-gray-700 dark:text-gray-300 mb-1">Lantai</label>
-                    <select name="floor_id"
-                        class="w-full px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800">
-                        <option value="">-- Semua Lantai --</option>
-                        @foreach ($floors as $flr)
-                            <option value="{{ $flr->id }}" {{ request('floor_id') == $flr->id ? 'selected' : '' }}>
-                                {{ $flr->name }}</option>
-                        @endforeach
-                    </select>
-                </div>
-
-                <div class="flex items-end gap-2">
-                    <x-button type="submit" variant="primary" size="sm" icon="search" class="flex-1">
+                <div class="flex items-center gap-2 shrink-0">
+                    <x-button type="submit" variant="primary" size="sm" icon="search">
                         Filter
                     </x-button>
-                    <x-button variant="ghost" size="sm" href="{{ route('inventory.index') }}">
+                    <x-button variant="ghost" size="sm" href="{{ route('inventory.index') }}"
+                        @click.prevent="resetFilters()">
                         Reset
                     </x-button>
                 </div>
@@ -216,18 +150,13 @@
                             Afkirkan Terpilih
                         </x-button>
                     </form>
-                    <form method="POST" action="{{ route('inventory.bulk-action') }}"
-                        data-confirm-title="Aset terpilih akan dihapus permanen"
-                        data-confirm="Data aset yang dipilih akan hilang dan tidak akan bisa dikembalikan. Aset yang terikat tiket atau pemeliharaan aktif akan dilewati."
-                        data-confirm-button="Ya, Hapus">
+                    <form method="POST" action="{{ route('inventory.bulk-action') }}">
                         @csrf
                         <input type="hidden" name="action" value="delete">
                         <template x-for="id in selectedAssetIds" :key="'idel-' + id">
                             <input type="hidden" name="ids[]" :value="id">
                         </template>
-                        <x-button type="submit" variant="danger" size="sm">
-                            Hapus Terpilih
-                        </x-button>
+                        <x-hold-delete-button variant="danger" size="sm" label="Tahan untuk Hapus Terpilih" holding-label="Menahan..." />
                     </form>
                     <x-button type="button" variant="ghost" size="sm" @click="selectedAssetIds = []"
                         class="!bg-white/10 hover:!bg-white/20 !text-white">
@@ -237,217 +166,24 @@
             </div>
         @endcan
 
-        <div data-inventory-table-card
-            class="bg-white dark:bg-gray-900 rounded-3xl border border-gray-200 dark:border-gray-800 overflow-hidden shadow-sm">
-            @if ($items->isEmpty())
-                <div class="p-12 text-center">
-                    <div
-                        class="w-12 h-12 rounded-2xl bg-gray-100 dark:bg-gray-800 flex items-center justify-center mx-auto mb-3 text-gray-400">
-                        <iconify-icon icon="lucide:inbox" class="text-2xl" aria-hidden="true"></iconify-icon>
-                    </div>
-                    <p class="text-sm font-semibold text-gray-700 dark:text-gray-300">Belum ada aset inventaris yang sesuai
-                        dengan filter.</p>
-                    <p class="text-xs text-gray-500 mt-1">Tambahkan aset baru melalui tombol di atas.</p>
-                </div>
-            @else
-                <div class="overflow-x-auto">
-                    <table class="w-full text-left text-sm">
-                        <thead
-                            class="bg-gray-50 dark:bg-gray-800/60 text-gray-600 dark:text-gray-400 text-xs font-semibold uppercase">
-                            <tr>
-                                @can('manage-inventory')
-                                    <th class="px-4 py-3.5 w-10">
-                                        <input type="checkbox" aria-label="Pilih semua aset"
-                                            :checked="allAssetIds.length > 0 && selectedAssetIds.length === allAssetIds.length"
-                                            @change="selectedAssetIds = $event.target.checked ? [...allAssetIds] : []"
-                                            class="rounded border-gray-300 text-purple-600 focus:ring-purple-500">
-                                    </th>
-                                @endcan
-                                <th class="px-5 py-3.5 whitespace-nowrap">Kode</th>
-                                <th class="px-5 py-3.5">Nama & Info Aset</th>
-                                <th class="px-4 py-3.5">Kategori</th>
-                                <th class="px-4 py-3.5">Lokasi / Detail Akses</th>
-                                <th class="px-4 py-3.5 whitespace-nowrap">Status & Kondisi</th>
-                                <th class="px-4 py-3.5 text-center">Aksi</th>
-                            </tr>
-                        </thead>
-                        <tbody class="divide-y divide-gray-100 dark:divide-gray-800 text-gray-700 dark:text-gray-300">
-                            @foreach ($items as $item)
-                                <tr class="hover:bg-gray-50/70 dark:hover:bg-gray-850/50 transition-colors">
-                                    @can('manage-inventory')
-                                        <td class="px-4 py-4 align-top">
-                                            <input type="checkbox" value="{{ $item->id }}" x-model.number="selectedAssetIds"
-                                                aria-label="Pilih aset {{ $item->asset_code }}"
-                                                class="rounded border-gray-300 text-purple-600 focus:ring-purple-500">
-                                        </td>
-                                    @endcan
-                                    <!-- 1. Kode -->
-                                    <td class="px-5 py-4 whitespace-nowrap align-top">
-                                        <div
-                                            class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-purple-50 dark:bg-purple-950/50 border border-purple-200/80 dark:border-purple-800/60 font-mono font-bold text-xs text-purple-700 dark:text-purple-300 shadow-xs">
-                                            <span>{{ $item->asset_code }}</span>
-                                        </div>
-                                    </td>
+        <!-- Unified Table + Matched-Geometry Skeleton Handoff -->
+        <div class="relative"
+            data-inventory-table-wrap
+            @click="const a = $event.target.closest('[data-inventory-pagination] a'); if (a && a.href) { $event.preventDefault(); loadInventory(a.href, { showSkeleton: true, pushHistory: true }); }">
 
-                                    <!-- 2. Nama & Info Aset (Jenis di bawah nama, siklus & pembaruan/maintenance hanya jika ada + reminder) -->
-                                    <td class="px-5 py-4 align-top">
-                                        <a href="{{ route('inventory.show', $item) }}"
-                                            class="font-bold text-sm text-gray-900 dark:text-white hover:text-purple-600 dark:hover:text-purple-400 transition leading-snug">
-                                            {{ $item->name }}
-                                        </a>
+            <div x-show="showSkeleton" x-cloak
+                x-transition:enter="transition duration-150 ease-out"
+                x-transition:enter-start="opacity-0"
+                x-transition:enter-end="opacity-100"
+                class="bg-white dark:bg-gray-900 rounded-3xl border border-gray-200 dark:border-gray-800 overflow-hidden shadow-sm">
+                <x-table-skeleton :rows="6" :show-checkbox="auth()->user()?->can('manage-inventory') ?? false" />
+            </div>
 
-                                        <!-- Jenis below nama + Short Info -->
-                                        <div class="flex flex-wrap items-center gap-2 mt-1.5 text-xs">
-                                            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-semibold {{ $item->asset_type_badge_class }}">
-                                                <iconify-icon icon="{{ str_contains((string) ($item->asset_type_icon), ':') ? $item->asset_type_icon : 'lucide:' . ($item->asset_type_icon) }}" class="text-xs" aria-hidden="true"></iconify-icon>
-                                                {{ $item->asset_type_label }}
-                                            </span>
-
-                                            @if ($item->brand_model || $item->serial_number)
-                                                <span class="text-xs text-gray-600 dark:text-gray-400">
-                                                    {{ $item->brand_model }}
-                                                    @if ($item->serial_number)
-                                                        <span class="text-gray-400 dark:text-gray-500">• SN: <span
-                                                                class="font-mono text-gray-700 dark:text-gray-300">{{ $item->serial_number }}</span></span>
-                                                    @endif
-                                                </span>
-                                            @endif
-                                        </div>
-
-                                        <!-- Info Aset: Siklus & Pembaruan / Maintenance (hanya tampil jika diset) + Reminder Jatuh Tempo -->
-                                        @if ($item->asset_type === 'digital' && ($item->billing_cycle || $item->renewal_date))
-                                            <div class="mt-2 flex flex-wrap items-center gap-1.5 text-xs">
-                                                @if ($item->billing_cycle)
-                                                    <span
-                                                        class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-gray-100 dark:bg-gray-800 text-[11px] text-gray-600 dark:text-gray-300 border border-gray-200 dark:border-gray-700">
-                                                        <iconify-icon icon="lucide:refresh-cw" class="text-xs text-gray-400" aria-hidden="true"></iconify-icon>
-                                                        Siklus: {{ $item->billing_cycle_label }}
-                                                    </span>
-                                                @endif
-
-                                                @if ($item->renewal_date)
-                                                    @if ($item->isRenewalOverdue())
-                                                        <span
-                                                            class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-rose-100 text-rose-700 dark:bg-rose-950/70 dark:text-rose-300 border border-rose-300 dark:border-rose-800">
-                                                            <iconify-icon icon="lucide:alert-circle" class="text-xs" aria-hidden="true"></iconify-icon>
-                                                            Lewat Tempo ({{ $item->renewal_date->translatedFormat('j F Y') }})
-                                                        </span>
-                                                    @elseif($item->isRenewalComingSoon())
-                                                        <span
-                                                            class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300 border border-amber-300 dark:border-amber-700">
-                                                            <iconify-icon icon="lucide:clock" class="text-xs" aria-hidden="true"></iconify-icon>
-                                                            Segera Diperbarui (H-{{ $item->renewalDaysRemaining() }} •
-                                                            {{ $item->renewal_date->translatedFormat('j F Y') }})
-                                                        </span>
-                                                    @else
-                                                        <span
-                                                            class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 text-[11px]">
-                                                            <iconify-icon icon="lucide:calendar" class="text-xs text-emerald-500" aria-hidden="true"></iconify-icon>
-                                                            Perbarui: {{ $item->renewal_date->translatedFormat('j F Y') }}
-                                                        </span>
-                                                    @endif
-                                                @endif
-                                            </div>
-                                        @elseif($item->asset_type === 'physical' && ($item->maintenance_cycle || $item->next_maintenance_date))
-                                            <div class="mt-2 flex flex-wrap items-center gap-1.5 text-xs">
-                                                @if ($item->maintenance_cycle)
-                                                    <span
-                                                        class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-gray-100 dark:bg-gray-800 text-[11px] text-gray-600 dark:text-gray-300 border border-gray-200 dark:border-gray-700">
-                                                        <iconify-icon icon="lucide:wrench" class="text-xs text-gray-400" aria-hidden="true"></iconify-icon>
-                                                        Siklus Rawat: {{ $item->maintenance_cycle_label }}
-                                                    </span>
-                                                @endif
-
-                                                @if ($item->next_maintenance_date)
-                                                    @if ($item->isMaintenanceOverdue())
-                                                        <span
-                                                            class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-rose-100 text-rose-700 dark:bg-rose-950/70 dark:text-rose-300 border border-rose-300 dark:border-rose-800">
-                                                            <iconify-icon icon="lucide:alert-octagon" class="text-xs" aria-hidden="true"></iconify-icon>
-                                                            Maintenance Terlewat
-                                                            ({{ $item->next_maintenance_date->translatedFormat('j F Y') }})
-                                                        </span>
-                                                    @elseif($item->isMaintenanceComingSoon())
-                                                        <span
-                                                            class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300 border border-amber-300 dark:border-amber-700">
-                                                            <iconify-icon icon="lucide:wrench" class="text-xs" aria-hidden="true"></iconify-icon>
-                                                            Perlu Maintenance (H-{{ $item->maintenanceDaysRemaining() }} •
-                                                            {{ $item->next_maintenance_date->translatedFormat('j F Y') }})
-                                                        </span>
-                                                    @else
-                                                        <span
-                                                            class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-blue-50 text-blue-700 dark:bg-blue-950/50 dark:text-blue-300 border border-blue-200 dark:border-blue-800 text-[11px]">
-                                                            <iconify-icon icon="lucide:calendar" class="text-xs text-blue-500" aria-hidden="true"></iconify-icon>
-                                                            Jadwal Rawat:
-                                                            {{ $item->next_maintenance_date->translatedFormat('j F Y') }}
-                                                        </span>
-                                                    @endif
-                                                @endif
-                                            </div>
-                                        @endif
-                                    </td>
-
-                                    <!-- 3. Kategori -->
-                                    <td class="px-4 py-4 text-xs align-top">
-                                        <span
-                                            class="inline-block px-2.5 py-1 rounded-lg bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 font-medium">
-                                            {{ $item->category }}
-                                        </span>
-                                    </td>
-
-                                    <!-- 4. Lokasi / Detail Akses -->
-                                    <td class="px-4 py-4 text-xs align-top max-w-xs">
-                                        @if ($item->asset_type === 'digital')
-                                            @if ($item->access_url)
-                                                <a href="{{ $item->access_url }}" target="_blank"
-                                                    class="text-blue-600 hover:text-blue-700 dark:text-blue-400 hover:underline inline-flex items-center gap-1 font-semibold break-all">
-                                                    <iconify-icon icon="lucide:external-link" class="text-sm shrink-0" aria-hidden="true"></iconify-icon>
-                                                    <span class="truncate">{{ $item->access_url }}</span>
-                                                </a>
-                                            @else
-                                                <span class="text-gray-400 italic">Akses internal / cloud</span>
-                                            @endif
-                                            @if ($item->access_recipients)
-                                                <p class="text-[11px] text-gray-500 dark:text-gray-400 mt-1 line-clamp-2">
-                                                    <span
-                                                        class="font-semibold text-gray-600 dark:text-gray-300">Penerima:</span>
-                                                    {{ $item->access_recipients }}
-                                                </p>
-                                            @endif
-                                        @else
-                                            <p class="font-medium text-gray-800 dark:text-gray-200 leading-relaxed">
-                                                {{ $item->display_location }}</p>
-                                        @endif
-                                    </td>
-
-                                    <!-- 5. Status & Kondisi -->
-                                    <td class="px-4 py-4 align-top whitespace-nowrap">
-                                        <div class="flex flex-col gap-1.5 items-start">
-                                            <span
-                                                class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold border {{ $item->status_badge_class }}">
-                                                {{ $item->status_label }}
-                                            </span>
-                                            <span
-                                                class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold border {{ $item->condition_badge_class }}">
-                                                {{ $item->condition_label }}
-                                            </span>
-                                        </div>
-                                    </td>
-
-                                    <!-- 6. Aksi -->
-                                    <td class="px-4 py-4 text-center align-top whitespace-nowrap">
-                                        <x-button variant="table" icon="eye" href="{{ route('inventory.show', $item) }}">
-                                            Detail & Riwayat
-                                        </x-button>
-                                    </td>
-                                </tr>
-                            @endforeach
-                        </tbody>
-                    </table>
-                </div>
-                <div class="p-4 border-t border-gray-100 dark:border-gray-800">
-                    {{ $items->links() }}
-                </div>
-            @endif
+            <div x-show="!showSkeleton"
+                class="transition-opacity duration-150 ease-out"
+                :class="isLoading ? 'opacity-60' : 'opacity-100'">
+                @include('pages.inventory.partials.table')
+            </div>
         </div>
 
         <!-- MODAL 1: Tambah Aset Baru (Fisik / Digital) -->
@@ -750,6 +486,136 @@
 
     @push('scripts')
     <script>
+        function inventoryPage(initialAssetIds) {
+            return {
+                openAddModal: false,
+                openExcelModal: false,
+                newAssetType: 'physical',
+                selectedAssetIds: [],
+                allAssetIds: Array.isArray(initialAssetIds) ? initialAssetIds : [],
+                isLoading: false,
+                showSkeleton: false,
+                abortController: null,
+                graceTimer: null,
+                skeletonShownAt: 0,
+
+                init() {
+                    window.__refreshInventoryLive = () => {
+                        this.loadInventory(window.location.href, { showSkeleton: false, pushHistory: false });
+                    };
+                },
+
+                submitFilters(form) {
+                    const url = new URL(form.action, window.location.origin);
+                    const fd = new FormData(form);
+                    for (const [k, v] of fd.entries()) {
+                        const val = String(v ?? '').trim();
+                        if (val !== '') {
+                            url.searchParams.set(k, val);
+                        }
+                    }
+                    this.loadInventory(url.toString(), { showSkeleton: true, pushHistory: true });
+                },
+
+                resetFilters() {
+                    const form = this.$refs.filterForm;
+                    if (form) {
+                        form.reset();
+                        form.querySelectorAll('select').forEach((s) => { s.value = ''; });
+                        if (window.jQuery) {
+                            window.jQuery(form).find('select.select2-hidden-accessible').val('').trigger('change.select2');
+                        }
+                    }
+                    window.dispatchEvent(new CustomEvent('expand-search:reset'));
+                    this.loadInventory(@js(route('inventory.index')), { showSkeleton: true, pushHistory: true });
+                },
+
+                async loadInventory(rawUrl, { showSkeleton = true, pushHistory = true } = {}) {
+                    if (this.abortController) {
+                        this.abortController.abort();
+                    }
+                    clearTimeout(this.graceTimer);
+
+                    this.abortController = new AbortController();
+                    const signal = this.abortController.signal;
+                    const cleanUrl = new URL(rawUrl, window.location.origin);
+                    cleanUrl.searchParams.delete('partial');
+
+                    const fetchUrl = new URL(cleanUrl.toString());
+                    fetchUrl.searchParams.set('partial', '1');
+
+                    window.dispatchEvent(new CustomEvent('action-menu:close-all'));
+                    this.isLoading = true;
+                    this.skeletonShownAt = 0;
+
+                    if (showSkeleton) {
+                        this.graceTimer = setTimeout(() => {
+                            this.showSkeleton = true;
+                            this.skeletonShownAt = performance.now();
+                        }, 120);
+                    }
+
+                    try {
+                        const res = await fetch(fetchUrl.toString(), {
+                            headers: {
+                                'X-Requested-With': 'XMLHttpRequest',
+                                'X-Inventory-Partial': '1',
+                            },
+                            signal,
+                        });
+                        if (!res.ok) {
+                            throw new Error('HTTP ' + res.status);
+                        }
+
+                        const html = await res.text();
+                        clearTimeout(this.graceTimer);
+
+                        if (this.showSkeleton && this.skeletonShownAt > 0) {
+                            const elapsed = performance.now() - this.skeletonShownAt;
+                            if (elapsed < 220) {
+                                await new Promise((resolve) => setTimeout(resolve, 220 - elapsed));
+                            }
+                        }
+                        if (signal.aborted) return;
+
+                        const doc = new DOMParser().parseFromString(html, 'text/html');
+                        const nextStats = doc.querySelector('[data-inventory-stats]');
+                        const currStats = document.querySelector('[data-inventory-stats]');
+                        if (nextStats && currStats) {
+                            currStats.innerHTML = nextStats.innerHTML;
+                        }
+
+                        const nextTable = doc.querySelector('[data-inventory-table-card]');
+                        const currTable = document.querySelector('[data-inventory-table-card]');
+                        if (nextTable && currTable) {
+                            currTable.innerHTML = nextTable.innerHTML;
+                            const nextIdsRaw = nextTable.getAttribute('data-asset-ids');
+                            if (nextIdsRaw) {
+                                currTable.setAttribute('data-asset-ids', nextIdsRaw);
+                                try {
+                                    this.allAssetIds = JSON.parse(nextIdsRaw);
+                                } catch (_) {}
+                            }
+                        }
+
+                        this.selectedAssetIds = [];
+                        if (pushHistory) {
+                            window.history.replaceState({}, '', cleanUrl.toString());
+                        }
+                    } catch (err) {
+                        clearTimeout(this.graceTimer);
+                        if (err && err.name === 'AbortError') return;
+                        window.location.href = cleanUrl.toString();
+                    } finally {
+                        if (!signal.aborted) {
+                            this.showSkeleton = false;
+                            this.isLoading = false;
+                        }
+                    }
+                },
+            };
+        }
+
         document.addEventListener('DOMContentLoaded', () => {
             if (!window.SimassRealtime) return;
 
@@ -759,21 +625,9 @@
             function refreshInventoryList() {
                 clearTimeout(inventoryRefreshTimer);
                 inventoryRefreshTimer = setTimeout(() => {
-                    fetch(window.location.href, { headers: { 'X-Requested-With': 'XMLHttpRequest' } })
-                        .then(res => res.ok ? res.text() : null)
-                        .then(html => {
-                            if (!html) return;
-                            const doc = new DOMParser().parseFromString(html, 'text/html');
-                            ['[data-inventory-stats]', '[data-inventory-table-card]'].forEach((selector) => {
-                                const nextEl = doc.querySelector(selector);
-                                const currEl = document.querySelector(selector);
-                                if (nextEl && currEl) {
-                                    currEl.innerHTML = nextEl.innerHTML;
-                                }
-                            });
-                            if (window.createIcons) window.createIcons();
-                        })
-                        .catch(() => {});
+                    if (typeof window.__refreshInventoryLive === 'function') {
+                        window.__refreshInventoryLive();
+                    }
                 }, 300);
             }
 
