@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Services\ProcurementRfqService;
+use App\Services\VendorRabXlsxExporter;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -13,6 +14,7 @@ class PublicRfqController extends Controller
 {
     public function __construct(
         public ProcurementRfqService $rfqService,
+        public VendorRabXlsxExporter $xlsxExporter,
     ) {}
 
     public function show(string $token): Response
@@ -41,6 +43,42 @@ class PublicRfqController extends Controller
             'publicPayload' => $publicPayload,
             'quotedByRow' => $quotedByRow,
             'isEditable' => $invite->isOpenForSubmission() && ! ($invite->procurement?->statusEnum()?->isTerminal() ?? true),
+        ]);
+    }
+
+    public function exportXlsx(string $token): Response
+    {
+        $invite = $this->rfqService->resolvePublicInvite($token);
+        if (! $invite) {
+            return $this->noindexView('pages.rfq.invalid', [
+                'reason' => 'Tautan unduh RAB RFQ tidak ditemukan.',
+            ], 404);
+        }
+
+        if ($invite->isExpired()) {
+            return $this->noindexView('pages.rfq.invalid', [
+                'reason' => 'Masa berlaku tautan RFQ telah berakhir.',
+            ], 410);
+        }
+
+        $publicPayload = $invite->rabSnapshot?->public_payload_json ?? [];
+        $quotedByRow = [];
+        foreach ($invite->quoted_rows_json ?? [] as $row) {
+            $quotedByRow[(int) ($row['row_index'] ?? 0)] = $row;
+        }
+
+        $code = preg_replace('/[^A-Za-z0-9_-]/', '_', (string) ($publicPayload['procurement_code'] ?? 'RFQ'));
+        $version = (int) ($publicPayload['snapshot_version'] ?? 1);
+        $filename = "RAB_Vendor_{$code}_v{$version}.xlsx";
+
+        $binary = $this->xlsxExporter->buildBinary($invite, $publicPayload, $quotedByRow);
+
+        return response($binary, 200, [
+            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            'Content-Disposition' => 'attachment; filename="'.$filename.'"',
+            'X-Robots-Tag' => 'noindex, nofollow',
+            'Cache-Control' => 'no-store, private',
+            'X-Content-Type-Options' => 'nosniff',
         ]);
     }
 

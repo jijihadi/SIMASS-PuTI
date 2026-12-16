@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="robots" content="noindex, nofollow">
-    <title>Portal Penawaran Vendor — {{ $publicPayload['procurement_code'] ?? 'RFQ PuTI' }}</title>
+    <title>Penawaran Harga — {{ $publicPayload['procurement_code'] ?? 'PuTI' }}</title>
     <link rel="icon" type="image/webp" href="{{ asset('logo-puti.webp') }}">
     <script src="https://code.iconify.design/iconify-icon/2.3.0/iconify-icon.min.js"></script>
     <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
@@ -26,7 +26,7 @@
             <div class="flex items-center gap-3.5">
                 <img src="{{ asset('logo-puti.webp') }}" alt="PuTI" class="w-10 h-10 object-contain shrink-0">
                 <div>
-                    <p class="text-[11px] font-bold uppercase tracking-wider text-telkom-600">Permintaan Penawaran Harga (RFQ) PuTI</p>
+                    <p class="text-[11px] font-bold uppercase tracking-wider text-telkom-600">Permintaan Penawaran — PuTI Telkom University Surabaya</p>
                     <h1 class="text-lg sm:text-xl font-extrabold text-gray-900">{{ $publicPayload['title'] ?? 'Pengadaan PuTI' }}</h1>
                     <p class="text-xs text-gray-500 mt-0.5">
                         Kode: <strong class="font-mono text-gray-800">{{ $publicPayload['procurement_code'] ?? '-' }}</strong>
@@ -36,10 +36,10 @@
             </div>
 
             <div class="flex flex-wrap items-center gap-2">
-                <a href="{{ route('rfq.csv', ['token' => $token]) }}"
-                    class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-gray-200 bg-gray-50 hover:bg-gray-100 text-xs font-semibold text-gray-700 transition active:scale-[0.98]">
-                    <iconify-icon icon="lucide:download" class="text-base" aria-hidden="true"></iconify-icon>
-                    <span>Unduh RAB Publik (CSV)</span>
+                <a href="{{ route('rfq.xlsx', ['token' => $token]) }}"
+                    class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-xs font-semibold text-emerald-800 transition active:scale-[0.98]">
+                    <iconify-icon icon="lucide:file-spreadsheet" class="text-base" aria-hidden="true"></iconify-icon>
+                    <span>Unduh RAB Publik (Excel .xlsx)</span>
                 </a>
                 <span class="px-3 py-1.5 rounded-full text-xs font-semibold border {{ $invite->status_badge_class }}">
                     {{ $invite->status_label }}
@@ -58,7 +58,13 @@
             <div role="alert" class="p-4 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900 text-xs font-semibold flex items-center gap-2">
                 <iconify-icon icon="lucide:lock" class="text-lg shrink-0" aria-hidden="true"></iconify-icon>
                 <span>
-                    Formulir penawaran ini terkunci ({{ $invite->isExpired() ? 'tautan kedaluwarsa' : $invite->status_label }}). Anda tetap dapat melihat penawaran terakhir di bawah.
+                    @if ($invite->isExpired())
+                        Batas waktu penawaran sudah berakhir. Data di bawah hanya dapat dilihat.
+                    @elseif ($invite->status === 'submitted')
+                        Penawaran sudah dikirim dan menunggu evaluasi tim PuTI.
+                    @else
+                        Pengisian penawaran sudah ditutup ({{ $invite->status_label }}).
+                    @endif
                 </span>
             </div>
         @endif
@@ -81,24 +87,31 @@
 
             <div class="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                    <h2 class="text-base font-bold text-gray-900">Daftar Kebutuhan &amp; Harga Penawaran</h2>
-                    <p class="text-gray-500 mt-0.5">Masukkan harga satuan (Rp) pada setiap baris. Subtotal dan grand total dihitung otomatis oleh sistem.</p>
+                    <h2 class="text-base font-bold text-gray-900">Daftar Barang &amp; Harga</h2>
                 </div>
                 @if ($invite->expires_at)
-                    <span class="text-gray-500">Batas Waktu: <strong>{{ $invite->expires_at->translatedFormat('j F Y, H:i') }}</strong></span>
+                    <span class="text-gray-500">Batas Kirim: <strong>{{ $invite->expires_at->translatedFormat('j F Y, H:i') }}</strong></span>
                 @endif
             </div>
+
+            @if ($isEditable)
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 p-3.5 rounded-2xl bg-gray-50 border border-gray-200 text-xs text-gray-600">
+                    <div><strong class="text-gray-900">1. Cek daftar barang</strong> — Tinjau spesifikasi, jumlah, dan referensi.</div>
+                    <div><strong class="text-gray-900">2. Isi harga satuan</strong> — Subtotal dan total terhitung otomatis.</div>
+                    <div><strong class="text-gray-900">3. Kirim penawaran</strong> — Lampirkan PDF bila perlu, lalu kirim.</div>
+                </div>
+            @endif
 
             <div class="overflow-x-auto border border-gray-200 rounded-2xl">
                 <table class="w-full min-w-[680px] text-left text-xs">
                     <thead class="bg-gray-50 text-gray-600 uppercase font-semibold border-b border-gray-200">
                         <tr>
-                            <th class="px-4 py-3">Uraian Barang / Jasa</th>
+                            <th class="px-4 py-3">Nama Barang</th>
                             <th class="px-4 py-3">Spesifikasi</th>
-                            <th class="px-4 py-3 text-center">Qty</th>
+                            <th class="px-4 py-3 text-center">Jumlah</th>
                             <th class="px-4 py-3">Satuan</th>
-                            <th class="px-4 py-3 w-44">Harga Satuan (Rp)</th>
-                            <th class="px-4 py-3 text-right">Subtotal (Rp)</th>
+                            <th class="px-4 py-3 w-44">Harga Satuan</th>
+                            <th class="px-4 py-3 text-right">Subtotal</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-gray-100">
@@ -172,25 +185,25 @@
 
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                    <label for="vendor_notes" class="block font-semibold text-gray-700 mb-1">Catatan Vendor (Garansi / Estimasi Pengiriman)</label>
+                    <label for="vendor_notes" class="block font-semibold text-gray-700 mb-1">Catatan Tambahan (Opsional)</label>
                     <textarea id="vendor_notes" name="vendor_notes" rows="3" {{ $isEditable ? '' : 'disabled' }}
-                        placeholder="Garansi resmi 3 tahun, estimasi tiba 14 hari kerja..."
+                        placeholder="Contoh: Garansi resmi 3 tahun, estimasi kirim 14 hari kerja"
                         class="w-full px-3 py-2 rounded-xl border border-gray-300 bg-white">{{ old('vendor_notes', $invite->vendor_notes) }}</textarea>
                 </div>
                 <div class="space-y-2">
-                    <label for="quote_pdf" class="block font-semibold text-gray-700">Lampiran Surat Penawaran Resmi (PDF, maks. 10 MB)</label>
+                    <label for="quote_pdf" class="block font-semibold text-gray-700">Surat Penawaran (PDF, maks. 10 MB, opsional)</label>
                     @if ($isEditable)
                         <input id="quote_pdf" type="file" name="quote_pdf" accept="application/pdf,.pdf"
                             class="block w-full text-xs text-gray-600 file:mr-3 file:py-2 file:px-3 file:rounded-xl file:border-0 file:bg-gray-100 file:font-semibold hover:file:bg-gray-200">
                     @elseif ($invite->attachment_path)
-                        <p class="text-emerald-700 font-semibold">Surat penawaran PDF sudah diterima oleh tim PuTI.</p>
+                        <p class="text-emerald-700 font-semibold">Surat penawaran (PDF) sudah diterima.</p>
                     @endif
                 </div>
             </div>
 
             <div class="pt-4 border-t border-gray-100 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div>
-                    <p class="text-[11px] text-gray-500">Total Penawaran Anda (Dihitung Server)</p>
+                    <p class="text-[11px] text-gray-500">Total Penawaran</p>
                     <p class="text-xl font-extrabold text-telkom-600" x-text="formatRp(grandTotal())"></p>
                 </div>
 
@@ -198,7 +211,7 @@
                     <button type="submit"
                         class="px-6 py-3 rounded-xl bg-telkom-600 hover:bg-telkom-700 text-white font-bold text-xs inline-flex items-center justify-center gap-2 active:scale-[0.98] transition duration-150 shadow-sm">
                         <iconify-icon icon="lucide:send" class="text-base" aria-hidden="true"></iconify-icon>
-                        <span>Kirim Penawaran Resmi</span>
+                        <span>Kirim Penawaran</span>
                     </button>
                 @endif
             </div>
@@ -234,7 +247,7 @@
                 previewTitle: '',
                 openPreview(url, title) {
                     this.previewImage = url;
-                    this.previewTitle = title || 'Foto Referensi Produk';
+                    this.previewTitle = title || 'Foto Referensi';
                 },
                 closePreview() {
                     this.previewImage = null;

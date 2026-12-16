@@ -1,7 +1,7 @@
 @extends('layouts.app-layout')
 
-@section('title', 'Buat Pengadaan Baru')
-@section('subtitle', 'Susun daftar barang atau lisensi pengadaan baru dan hasilkan draf Spesifikasi Teknis serta RAB secara otomatis')
+@section('title', 'Buat Pengadaan')
+@section('subtitle', 'Buat pengadaan baru beserta draf spesifikasi dan RAB')
 
 @section('content')
 @php
@@ -32,15 +32,12 @@
         <div>
             <div class="mb-2">
                 <x-button :href="route('inventory.procurements.index')" variant="secondary" size="sm" icon="arrow-left">
-                    Kembali ke Daftar Pengadaan
+                    Kembali
                 </x-button>
             </div>
             <h1 class="text-2xl font-extrabold text-gray-900 dark:text-white tracking-tight">
                 Buat Proyek Pengadaan Baru
             </h1>
-            <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">
-                Masukkan satu atau beberapa barang sekaligus. Draf Spesifikasi Teknis dan RAB otomatis dibuat untuk seluruh baris.
-            </p>
         </div>
     </div>
 
@@ -48,7 +45,7 @@
         <div role="alert" class="p-4 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 text-rose-800 dark:text-rose-200 text-xs font-semibold space-y-1">
             <p class="font-bold flex items-center gap-2">
                 <iconify-icon icon="lucide:alert-circle" class="text-base shrink-0" aria-hidden="true"></iconify-icon>
-                <span>Periksa kembali isian formulir pengadaan:</span>
+                <span>Periksa kembali isian berikut:</span>
             </p>
             <ul class="list-disc list-inside pl-1 space-y-0.5">
                 @foreach ($errors->all() as $err)
@@ -65,20 +62,19 @@
         <!-- Section 1: Informasi Proyek -->
         <div class="bg-white dark:bg-gray-900 rounded-3xl border border-gray-200 dark:border-gray-800 p-5 sm:p-6 shadow-xs space-y-4">
             <div class="border-b border-gray-100 dark:border-gray-800 pb-3">
-                <h2 class="text-base font-bold text-gray-900 dark:text-white">Informasi Proyek Pengadaan</h2>
-                <p class="text-xs text-gray-500 mt-0.5">Tentukan judul, jenis pengadaan, penanggung jawab, dan batas anggaran internal (opsional).</p>
+                <h2 class="text-base font-bold text-gray-900 dark:text-white">Informasi Pengadaan</h2>
             </div>
 
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                 <div class="sm:col-span-2">
-                    <label for="proc_title" class="block font-semibold text-gray-700 dark:text-gray-300 mb-1">Judul Pengadaan <span class="text-red-500">*</span></label>
+                    <label for="proc_title" class="block font-semibold text-gray-700 dark:text-gray-300 mb-1">Judul <span class="text-red-500">*</span></label>
                     <input id="proc_title" type="text" name="title" value="{{ old('title') }}" required
-                        placeholder="Contoh: Pengadaan Perangkat Lab & Jaringan Q4"
+                        placeholder="Contoh: Pengadaan PC Lab & Jaringan Q4"
                         class="w-full h-10 px-3 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-950">
                 </div>
 
                 <div>
-                    <label for="proc_type" class="block font-semibold text-gray-700 dark:text-gray-300 mb-1">Jenis Pengadaan <span class="text-red-500">*</span></label>
+                    <label for="proc_type" class="block font-semibold text-gray-700 dark:text-gray-300 mb-1">Jenis <span class="text-red-500">*</span></label>
                     <select id="proc_type" name="type" x-model="pType" data-no-select2
                         class="w-full h-10 px-3 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-950">
                         @foreach ($types as $t)
@@ -88,10 +84,10 @@
                 </div>
 
                 <div>
-                    <label for="proc_location" class="block font-semibold text-gray-700 dark:text-gray-300 mb-1">Lokasi Utama</label>
+                    <label for="proc_location" class="block font-semibold text-gray-700 dark:text-gray-300 mb-1">Lokasi</label>
                     <select id="proc_location" name="campus_location_id" data-no-select2
                         class="w-full h-10 px-3 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-950">
-                        <option value="">-- Lintas Lokasi --</option>
+                        <option value="">Lintas Lokasi</option>
                         @foreach ($locations as $loc)
                             <option value="{{ $loc->id }}" {{ (string) old('campus_location_id') === (string) $loc->id ? 'selected' : '' }}>
                                 {{ $loc->name }}
@@ -101,7 +97,7 @@
                 </div>
 
                 <div>
-                    <label for="proc_pic" class="block font-semibold text-gray-700 dark:text-gray-300 mb-1">PIC Pengadaan</label>
+                    <label for="proc_pic" class="block font-semibold text-gray-700 dark:text-gray-300 mb-1">PIC</label>
                     <select id="proc_pic" name="pic_user_id" data-no-select2
                         class="w-full h-10 px-3 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-950">
                         @foreach ($eligiblePics as $picUser)
@@ -113,7 +109,7 @@
                 </div>
 
                 <div>
-                    <label for="proc_ceiling" class="block font-semibold text-gray-700 dark:text-gray-300 mb-1">Pagu Anggaran Internal (HPS Opsional)</label>
+                    <label for="proc_ceiling" class="block font-semibold text-gray-700 dark:text-gray-300 mb-1">Batas Anggaran (Opsional)</label>
                     <input type="hidden" name="budget_ceiling" :value="budgetCeiling === null ? '' : budgetCeiling">
                     <div class="relative">
                         <span class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3 text-gray-500 font-semibold">Rp</span>
@@ -126,26 +122,25 @@
                 </div>
 
                 <div class="sm:col-span-2">
-                    <label for="proc_notes" class="block font-semibold text-gray-700 dark:text-gray-300 mb-1">Catatan Proyek (Opsional)</label>
+                    <label for="proc_notes" class="block font-semibold text-gray-700 dark:text-gray-300 mb-1">Catatan (Opsional)</label>
                     <input id="proc_notes" type="text" name="notes" value="{{ old('notes') }}"
-                        placeholder="Urgensi, referensi surat usulan, atau keterangan target instalasi..."
+                        placeholder="Contoh: Nomor surat usulan atau target pemasangan"
                         class="w-full h-10 px-3 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-950">
                 </div>
             </div>
         </div>
 
-        <!-- Section 2: Daftar Barang / Lisensi -->
+        <!-- Section 2: Daftar Barang -->
         <div class="bg-white dark:bg-gray-900 rounded-3xl border border-gray-200 dark:border-gray-800 p-5 sm:p-6 shadow-xs space-y-4">
             <div class="flex flex-wrap items-center justify-between gap-3 border-b border-gray-100 dark:border-gray-800 pb-4">
                 <div>
                     <h2 class="text-base font-bold text-gray-900 dark:text-white">
-                        Daftar Barang / Lisensi (<span x-text="items.length"></span> Baris)
+                        Daftar Barang (<span x-text="items.length"></span>)
                     </h2>
-                    <p class="text-xs text-gray-500 mt-0.5">Tambahkan beberapa perangkat atau lisensi berbeda dalam satu paket pengadaan.</p>
                 </div>
 
                 <x-button type="button" variant="table-blue" size="sm" icon="plus" @click="addRow()">
-                    Tambah Baris Barang
+                    Tambah Barang
                 </x-button>
             </div>
 
@@ -154,7 +149,7 @@
                     <div class="p-4 rounded-2xl border border-gray-200 dark:border-gray-800 bg-gray-50/70 dark:bg-gray-950/60 space-y-3">
                         <div class="flex flex-wrap items-center justify-between gap-2">
                             <span class="font-bold text-[11px] uppercase tracking-wider text-telkom-600 dark:text-telkom-400">
-                                Barang #<span x-text="idx + 1"></span>
+                                Barang <span x-text="idx + 1"></span>
                             </span>
                             <div class="flex items-center gap-3">
                                 <button type="button" @click="duplicateRow(idx)"
@@ -172,7 +167,7 @@
 
                         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
                             <div class="lg:col-span-2">
-                                <label :for="'proc_item_name_' + idx" class="block font-semibold text-gray-700 dark:text-gray-300 mb-1">Nama Perangkat / Software <span class="text-red-500">*</span></label>
+                                <label :for="'proc_item_name_' + idx" class="block font-semibold text-gray-700 dark:text-gray-300 mb-1">Nama Barang <span class="text-red-500">*</span></label>
                                 <input :id="'proc_item_name_' + idx" type="text" :name="`items[${idx}][item_name]`" x-model="row.item_name" required
                                     placeholder="Contoh: PC Workstation Core i7"
                                     class="w-full h-10 px-3 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900">
@@ -189,22 +184,22 @@
                             </div>
 
                             <div>
-                                <label :for="'proc_asset_type_' + idx" class="block font-semibold text-gray-700 dark:text-gray-300 mb-1">Tipe Aset <span class="text-red-500">*</span></label>
+                                <label :for="'proc_asset_type_' + idx" class="block font-semibold text-gray-700 dark:text-gray-300 mb-1">Tipe <span class="text-red-500">*</span></label>
                                 <select :id="'proc_asset_type_' + idx" :name="`items[${idx}][asset_type]`" x-model="row.asset_type" required data-no-select2
                                     class="w-full h-10 px-3 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900">
-                                    <option value="physical">Fisik / Perangkat</option>
+                                    <option value="physical">Fisik</option>
                                     <option value="digital">Digital / Lisensi</option>
                                 </select>
                             </div>
 
                             <div>
-                                <label :for="'proc_qty_' + idx" class="block font-semibold text-gray-700 dark:text-gray-300 mb-1">Qty <span class="text-red-500">*</span></label>
+                                <label :for="'proc_qty_' + idx" class="block font-semibold text-gray-700 dark:text-gray-300 mb-1">Jumlah <span class="text-red-500">*</span></label>
                                 <input :id="'proc_qty_' + idx" type="number" min="1" max="500" :name="`items[${idx}][quantity]`" x-model.number="row.quantity" required
                                     class="w-full h-10 px-3 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900">
                             </div>
 
                             <div>
-                                <label :for="'proc_est_' + idx" class="block font-semibold text-gray-700 dark:text-gray-300 mb-1">Est. Satuan (Rp)</label>
+                                <label :for="'proc_est_' + idx" class="block font-semibold text-gray-700 dark:text-gray-300 mb-1">Estimasi Satuan</label>
                                 <input type="hidden" :name="`items[${idx}][unit_estimate]`" :value="row.unit_estimate">
                                 <div class="relative">
                                     <span class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3 text-gray-500 font-semibold">Rp</span>
@@ -217,17 +212,17 @@
                             </div>
 
                             <div class="lg:col-span-2">
-                                <label :for="'proc_brand_' + idx" class="block font-semibold text-gray-700 dark:text-gray-300 mb-1">Referensi Merk / Model</label>
+                                <label :for="'proc_brand_' + idx" class="block font-semibold text-gray-700 dark:text-gray-300 mb-1">Merek / Model</label>
                                 <input :id="'proc_brand_' + idx" type="text" :name="`items[${idx}][brand_model]`" x-model="row.brand_model"
-                                    placeholder="Contoh: Dell OptiPlex / Mikrotik"
+                                    placeholder="Contoh: Dell OptiPlex / MikroTik"
                                     class="w-full h-10 px-3 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900">
                             </div>
 
                             <div class="lg:col-span-2">
-                                <label :for="'proc_item_loc_' + idx" class="block font-semibold text-gray-700 dark:text-gray-300 mb-1">Lokasi Target Baris (Opsional)</label>
+                                <label :for="'proc_item_loc_' + idx" class="block font-semibold text-gray-700 dark:text-gray-300 mb-1">Lokasi Penempatan (Opsional)</label>
                                 <select :id="'proc_item_loc_' + idx" :name="`items[${idx}][target_location_id]`" x-model="row.target_location_id" data-no-select2
                                     class="w-full h-10 px-3 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900">
-                                    <option value="">-- Ikut Lokasi Utama --</option>
+                                    <option value="">Ikut Lokasi Utama</option>
                                     @foreach ($locations as $loc)
                                         <option value="{{ $loc->id }}">{{ $loc->name }}</option>
                                     @endforeach
@@ -235,10 +230,10 @@
                             </div>
 
                             <div x-show="pType === 'replacement_full_change'" x-cloak class="lg:col-span-2">
-                                <label :for="'proc_src_' + idx" class="block font-semibold text-gray-700 dark:text-gray-300 mb-1">Aset Lama yang Digantikan</label>
+                                <label :for="'proc_src_' + idx" class="block font-semibold text-gray-700 dark:text-gray-300 mb-1">Aset yang Diganti</label>
                                 <select :id="'proc_src_' + idx" :name="`items[${idx}][source_item_id]`" x-model="row.source_item_id" data-no-select2
                                     class="w-full h-10 px-3 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900">
-                                    <option value="">-- Unit Baru (Tanpa Aset Lama) --</option>
+                                    <option value="">Tanpa Aset Lama</option>
                                     @foreach ($replaceableItems as $rep)
                                         <option value="{{ $rep->id }}">{{ $rep->asset_code }} — {{ $rep->name }}</option>
                                     @endforeach
@@ -247,16 +242,16 @@
 
                             <div class="lg:col-span-3">
                                 <label :for="'proc_ref_url_' + idx" class="block font-semibold text-gray-700 dark:text-gray-300 mb-1">
-                                    Link Referensi Produk untuk Vendor (Opsional)
+                                    Tautan Referensi (Opsional)
                                 </label>
                                 <input :id="'proc_ref_url_' + idx" type="url" :name="`items[${idx}][reference_url]`" x-model="row.reference_url"
-                                    placeholder="https://e-katalog.lkpp.go.id/... atau link datasheet / produk"
+                                    placeholder="https://e-katalog.lkpp.go.id/... atau tautan produk"
                                     class="w-full h-10 px-3 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900">
                             </div>
 
                             <div class="lg:col-span-3">
                                 <label :for="'proc_ref_img_' + idx" class="block font-semibold text-gray-700 dark:text-gray-300 mb-1">
-                                    Foto / Gambar Referensi untuk Vendor (Opsional, maks. 10 MB)
+                                    Foto Referensi (Opsional, maks. 10 MB)
                                 </label>
                                 <div class="flex items-center gap-3">
                                     <input :id="'proc_ref_img_' + idx" type="file" :name="`items[${idx}][reference_image]`"
@@ -277,7 +272,7 @@
             <!-- Summary & Footer Actions -->
             <div class="pt-4 border-t border-gray-100 dark:border-gray-800 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div>
-                    <p class="text-[11px] text-gray-500">Estimasi Awal (<span x-text="totalUnits()"></span> total unit)</p>
+                    <p class="text-[11px] text-gray-500">Estimasi Total (<span x-text="totalUnits()"></span> barang)</p>
                     <p class="text-lg font-extrabold text-telkom-600 dark:text-telkom-400" x-text="formatRp(estimatedTotal())"></p>
                 </div>
 
@@ -286,7 +281,7 @@
                         Batal
                     </x-button>
                     <x-button type="submit" variant="primary" size="md" icon="save">
-                        Simpan &amp; Buat Proyek Pengadaan
+                        Simpan Pengadaan
                     </x-button>
                 </div>
             </div>
@@ -347,9 +342,9 @@ function createProcurementPage(initialType, initialItems, defaultCategory, initi
             if (this.items.length > 1) {
                 this.items.splice(idx, 1);
             } else if (typeof window.appSwal === 'function') {
-                window.appSwal('Proyek pengadaan harus memiliki minimal satu baris barang.', {
+                window.appSwal('Minimal harus ada satu barang.', {
                     icon: 'warning',
-                    title: 'Minimal satu baris barang diperlukan'
+                    title: 'Tidak Dapat Dihapus'
                 });
             }
         },

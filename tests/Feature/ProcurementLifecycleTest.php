@@ -295,10 +295,32 @@ test('procurement item reference link and image flow safely to vendor RFQ portal
 
     $this->get(route('rfq.show', ['token' => $plainToken]))
         ->assertOk()
+        ->assertSee('Unduh RAB Publik (Excel .xlsx)')
         ->assertSee('https://e-katalog.lkpp.go.id/katalog/produk/detail/12345')
         ->assertSee('Lihat Referensi')
         ->assertSee('Perbesar Foto')
         ->assertSee($item->reference_image_path);
+
+    $xlsxResponse = $this->get(route('rfq.xlsx', ['token' => $plainToken]))
+        ->assertOk()
+        ->assertHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+
+    $xlsxBinary = $xlsxResponse->getContent();
+    $tmpZip = tempnam(sys_get_temp_dir(), 'test_xlsx_');
+    file_put_contents($tmpZip, $xlsxBinary);
+    $zip = new ZipArchive;
+    expect($zip->open($tmpZip))->toBeTrue();
+    $sheetXml = $zip->getFromName('xl/worksheets/sheet1.xml');
+    $stylesXml = $zip->getFromName('xl/styles.xml');
+    $zip->close();
+    @unlink($tmpZip);
+
+    expect($sheetXml)->toContain('Switch Core 24 Port PoE')
+        ->and($sheetXml)->toContain('https://e-katalog.lkpp.go.id/katalog/produk/detail/12345')
+        ->and($sheetXml)->toContain('<f>D8*F8</f>')
+        ->and($sheetXml)->toContain('<f>SUM(G8:G8)</f>')
+        ->and($sheetXml)->not->toContain('5500000')
+        ->and($stylesXml)->toContain('Rp ');
 
     $csvResponse = $this->get(route('rfq.csv', ['token' => $plainToken]))->assertOk();
     $csvContent = $csvResponse->streamedContent();
@@ -319,7 +341,37 @@ test('procurement item reference link and image flow safely to vendor RFQ portal
         ->and($item->reference_image_path)->toBeNull();
     Storage::disk('public')->assertMissing($oldPath);
 
-    // Anti-IDOR: cannot update item reference under a different procurement
+    // Verify procurement detail shows Cetak PDF + Excel (.xlsx) and archived document XLSX export works
+    $rabDoc = $proc->documents()->where('doc_type', 'rab')->latest('id')->first();
+    expect($rabDoc)->not->toBeNull();
+
+    $this->actingAs($staff)
+        ->get(route('inventory.procurements.show', $proc))
+        ->assertOk()
+        ->assertSee('Cetak PDF')
+        ->assertSee('Excel (.xlsx)');
+
+    $docXlsx = $this->actingAs($staff)
+        ->get(route('inventory.procurements.documents.xlsx', [$proc, $rabDoc]))
+        ->assertOk()
+        ->assertHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+
+    $tmpDocZip = tempnam(sys_get_temp_dir(), 'test_doc_xlsx_');
+    file_put_contents($tmpDocZip, $docXlsx->getContent());
+    $docZip = new ZipArchive;
+    expect($docZip->open($tmpDocZip))->toBeTrue();
+    $docSheetXml = $docZip->getFromName('xl/worksheets/sheet1.xml');
+    $docZip->close();
+    @unlink($tmpDocZip);
+
+    expect($docSheetXml)->toContain('Switch Core 24 Port PoE');
+
+    $this->actingAs($staff)
+        ->get(route('inventory.procurements.rab.xlsx', $proc))
+        ->assertOk()
+        ->assertHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+
+    // Anti-IDOR: cannot update item reference or download document under a different procurement
     $otherProc = InventoryProcurement::create([
         'procurement_code' => InventoryProcurement::generateProcurementCode(),
         'title' => 'Pengadaan Lain',
@@ -332,5 +384,9 @@ test('procurement item reference link and image flow safely to vendor RFQ portal
         ->patch(route('inventory.procurements.items.reference', [$otherProc, $item]), [
             'reference_url' => 'https://example.com/hijack',
         ])
+        ->assertNotFound();
+
+    $this->actingAs($staff)
+        ->get(route('inventory.procurements.documents.xlsx', [$otherProc, $rabDoc]))
         ->assertNotFound();
 });

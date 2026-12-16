@@ -1,7 +1,7 @@
 @extends('layouts.app-layout')
 
-@section('title', 'Pengadaan Aset')
-@section('subtitle', 'Pengadaan unit baru, penggantian penuh, RAB dinamis, RFQ vendor, dan penerimaan BAST')
+@section('title', 'Pengadaan')
+@section('subtitle', 'Daftar pengadaan barang, penawaran vendor, dan serah terima')
 
 @section('content')
 <div class="space-y-6">
@@ -9,23 +9,20 @@
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
             <h1 class="text-2xl font-extrabold text-gray-900 dark:text-white tracking-tight">
-                Pengadaan Aset &amp; Proyek
+                Pengadaan
             </h1>
-            <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">
-                Khusus pengadaan perangkat/lisensi baru dan penggantian total. Pemeliharaan rutin tetap di Maintenance &amp; Bulk.
-            </p>
         </div>
 
         @can('manage-inventory')
             <x-button :href="route('inventory.procurements.create')" variant="primary" size="md" icon="plus">
-                Buat Pengadaan Baru
+                Buat Pengadaan
             </x-button>
         @endcan
     </div>
 
     <!-- Status KPI Strip -->
     <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-3">
-        @foreach (['draft' => 'Draft', 'spec_review' => 'Review Spec', 'approved' => 'Disetujui', 'rfq_open' => 'RFQ Dibuka', 'executing' => 'Eksekusi', 'completed' => 'Selesai'] as $key => $label)
+        @foreach (['draft' => 'Draf', 'spec_review' => 'Tinjau', 'approved' => 'Disetujui', 'rfq_open' => 'Penawaran Dibuka', 'executing' => 'Diproses', 'completed' => 'Selesai'] as $key => $label)
             <a href="{{ route('inventory.procurements.index', ['status' => $key]) }}"
                 class="p-4 rounded-2xl bg-white dark:bg-gray-900 border {{ request('status') === $key ? 'border-telkom-500 ring-1 ring-telkom-500/30' : 'border-gray-200 dark:border-gray-800' }} hover:border-telkom-300 transition">
                 <p class="text-[11px] font-semibold text-gray-500 dark:text-gray-400">{{ $label }}</p>
@@ -38,13 +35,13 @@
     <form method="GET" action="{{ route('inventory.procurements.index') }}"
         class="p-4 rounded-2xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-3">
         <div class="flex-1 min-w-[200px]">
-            <input type="text" name="search" value="{{ request('search') }}" placeholder="Cari kode PGD-PUTI atau judul pengadaan..."
+            <input type="text" name="search" value="{{ request('search') }}" placeholder="Cari kode atau judul pengadaan..."
                 class="w-full h-10 px-3.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-950 text-xs text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-telkom-500/20 focus:border-telkom-500">
         </div>
 
         <select name="type" data-no-select2
             class="h-10 px-3 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-950 text-xs font-medium text-gray-900 dark:text-gray-100">
-            <option value="">Semua Jenis Pengadaan</option>
+            <option value="">Semua Jenis</option>
             @foreach ($types as $t)
                 <option value="{{ $t->value }}" {{ request('type') === $t->value ? 'selected' : '' }}>{{ $t->label() }}</option>
             @endforeach
@@ -73,10 +70,10 @@
                 <thead class="bg-gray-50 dark:bg-gray-800/60 text-gray-600 dark:text-gray-400 uppercase font-semibold border-b border-gray-100 dark:border-gray-800">
                     <tr>
                         <th class="px-5 py-3.5">Kode</th>
-                        <th class="px-5 py-3.5">Judul &amp; Asal</th>
+                        <th class="px-5 py-3.5">Judul &amp; Sumber</th>
                         <th class="px-5 py-3.5">Jenis</th>
                         <th class="px-5 py-3.5">PIC &amp; Lokasi</th>
-                        <th class="px-5 py-3.5 text-center">Item / RFQ</th>
+                        <th class="px-5 py-3.5 text-center">Barang &amp; Vendor</th>
                         <th class="px-5 py-3.5">Status</th>
                         <th class="px-5 py-3.5 text-right">Aksi</th>
                     </tr>
@@ -107,7 +104,7 @@
                                 <p class="text-[11px] text-gray-500">{{ $proc->campusLocation?->name ?? 'Lintas Lokasi' }}</p>
                             </td>
                             <td class="px-5 py-3.5 text-center whitespace-nowrap">
-                                <span class="font-bold text-gray-900 dark:text-white">{{ $proc->items_count }}</span> item /
+                                <span class="font-bold text-gray-900 dark:text-white">{{ $proc->items_count }}</span> barang ·
                                 <span class="font-bold text-indigo-600 dark:text-indigo-400">{{ $proc->rfq_invites_count }}</span> vendor
                             </td>
                             <td class="px-5 py-3.5 whitespace-nowrap">
@@ -124,7 +121,7 @@
                     @empty
                         <tr>
                             <td colspan="7" class="px-5 py-12 text-center text-gray-500 dark:text-gray-400">
-                                Belum ada proyek pengadaan. Klik "Buat Pengadaan Baru" atau eskalasi aset rusak dari Tiket / Maintenance Batch.
+                                Belum ada pengadaan. Klik "Buat Pengadaan" atau ajukan penggantian dari Tiket.
                             </td>
                         </tr>
                     @endforelse

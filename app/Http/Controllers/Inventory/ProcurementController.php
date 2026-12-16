@@ -25,8 +25,10 @@ use App\Services\NotificationService;
 use App\Services\ProcurementCommissioningService;
 use App\Services\ProcurementEscalationService;
 use App\Services\ProcurementRfqService;
+use App\Services\VendorRabXlsxExporter;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -44,6 +46,7 @@ class ProcurementController extends Controller
         public ProcurementRfqService $rfqService,
         public ProcurementCommissioningService $commissioningService,
         public NotificationService $notifications,
+        public VendorRabXlsxExporter $xlsxExporter,
     ) {}
 
     public function index(Request $request): View
@@ -722,6 +725,36 @@ class ProcurementController extends Controller
         $procurement->load(['campusLocation', 'pic', 'approver', 'sourceTicket', 'sourceBulkBatch', 'items']);
 
         return view('pages.inventory.procurements.print-document', compact('procurement', 'document'));
+    }
+
+    public function exportDocumentXlsx(InventoryProcurement $procurement, InventoryProcurementDocument $document): Response
+    {
+        if ((int) $document->procurement_id !== (int) $procurement->id) {
+            abort(404);
+        }
+
+        $procurement->load(['campusLocation', 'pic']);
+
+        $binary = $this->xlsxExporter->buildProcurementDocumentBinary($procurement, $document);
+        $code = preg_replace('/[^A-Za-z0-9_-]/', '_', (string) $procurement->procurement_code);
+        $typeSlug = preg_replace('/[^A-Za-z0-9_-]/', '_', (string) $document->doc_type);
+        $filename = strtoupper($typeSlug)."_{$code}_v{$document->version}.xlsx";
+
+        return response($binary, 200, [
+            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            'Content-Disposition' => 'attachment; filename="'.$filename.'"',
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
+    }
+
+    public function exportRabXlsx(InventoryProcurement $procurement): Response
+    {
+        $doc = $procurement->latestRabDocument();
+        if (! $doc) {
+            abort(404, 'Dokumen RAB belum tersedia untuk pengadaan ini.');
+        }
+
+        return $this->exportDocumentXlsx($procurement, $doc);
     }
 
     public function exportRabCsv(InventoryProcurement $procurement): StreamedResponse

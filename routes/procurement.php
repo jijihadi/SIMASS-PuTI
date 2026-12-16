@@ -41,9 +41,15 @@ Route::prefix('procurements')->name('procurements.')->group(function () {
     Route::get('/{procurement}/documents/{document}/print', [ProcurementController::class, 'printDocument'])
         ->middleware('can:view-inventory')
         ->name('documents.print');
+    Route::get('/{procurement}/documents/{document}/xlsx', [ProcurementController::class, 'exportDocumentXlsx'])
+        ->middleware('can:view-inventory')
+        ->name('documents.xlsx');
     Route::post('/{procurement}/snapshots', [ProcurementController::class, 'freezeSnapshot'])
         ->middleware('can:manage-inventory')
         ->name('snapshots.freeze');
+    Route::get('/{procurement}/rab-xlsx', [ProcurementController::class, 'exportRabXlsx'])
+        ->middleware('can:view-inventory')
+        ->name('rab.xlsx');
     Route::get('/{procurement}/rab-csv', [ProcurementController::class, 'exportRabCsv'])
         ->middleware('can:view-inventory')
         ->name('rab.csv');
