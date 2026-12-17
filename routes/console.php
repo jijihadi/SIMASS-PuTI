@@ -25,3 +25,8 @@ Schedule::command('presence:auto-checkout')
     ->everyMinute()
     ->name('auto-checkout')
     ->withoutOverlapping();
+
+Schedule::command('inventory:check-maintenance-reminders')
+    ->hourly()
+    ->name('inventory-maintenance-reminders')
+    ->withoutOverlapping();

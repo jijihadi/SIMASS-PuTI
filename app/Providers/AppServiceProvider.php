@@ -13,6 +13,7 @@ use App\Observers\InventoryItemObserver;
 use App\Observers\PresenceObserver;
 use App\Observers\TicketMessageObserver;
 use App\Observers\TicketObserver;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\URL;
@@ -34,6 +35,8 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        Carbon::setLocale('id');
+
         Ticket::observe(TicketObserver::class);
         TicketMessage::observe(TicketMessageObserver::class);
         Presence::observe(PresenceObserver::class);

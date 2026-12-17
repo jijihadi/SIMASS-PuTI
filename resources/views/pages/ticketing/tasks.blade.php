@@ -22,11 +22,11 @@
             class="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 bg-white dark:bg-gray-900 p-6 rounded-3xl border border-gray-200 dark:border-gray-800 shadow-sm">
             <div>
                 <h2 class="text-xl font-bold text-gray-900 dark:text-white flex items-center gap-2 flex-wrap">
-                    <i data-lucide="radio" class="w-5 h-5 text-telkom-600 animate-pulse"></i>
+                    <iconify-icon icon="lucide:radio" class="text-xl text-telkom-600 shrink-0" aria-hidden="true"></iconify-icon>
                     <span>Live Dispatch Board</span>
                     <span id="nocRealtimeBadge"
                         class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-gray-100 dark:bg-gray-800 text-gray-500 dark:text-gray-400">
-                        <span id="nocRealtimeDot" class="w-2 h-2 rounded-full bg-amber-500"></span>
+                        <iconify-icon id="nocRealtimeDot" icon="lucide:radio" class="text-xs shrink-0 text-amber-500" aria-hidden="true"></iconify-icon>
                         <span id="nocRealtimeLabel">Polling</span>
                     </span>
                 </h2>
@@ -39,52 +39,51 @@
             <div class="flex items-center gap-3 w-full md:w-auto">
                 <button type="button" id="btnToggleSound"
                     class="flex-1 md:flex-none inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-2xl border text-xs font-semibold transition">
-                    <i data-lucide="volume-2" id="soundIcon" class="w-4 h-4"></i>
+                    <iconify-icon icon="lucide:volume-2" id="soundIcon" class="text-base" aria-hidden="true"></iconify-icon>
                     <span id="soundLabel">Audio: Aktif</span>
                 </button>
 
                 <div class="relative" id="testSoundDropdownContainer">
-                    <button type="button" id="btnTestSoundMenu" onclick="toggleTestSoundMenu(event)"
-                        class="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-2xl bg-gray-100 hover:bg-gray-200 dark:bg-gray-800 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-300 text-xs font-semibold active:scale-[0.98] transition duration-150">
-                        <i data-lucide="play" class="w-3.5 h-3.5"></i>
+                    <x-button type="button" id="btnTestSoundMenu" variant="secondary" size="md" icon="play"
+                        onclick="toggleTestSoundMenu(event)">
                         <span>Tes Suara</span>
-                        <i data-lucide="chevron-down" class="w-3.5 h-3.5 opacity-70"></i>
-                    </button>
+                        <iconify-icon icon="lucide:chevron-down" class="text-sm opacity-70" aria-hidden="true"></iconify-icon>
+                    </x-button>
 
                     <div id="testSoundMenu"
-                        class="hidden opacity-0 scale-[0.97] transition duration-150 ease-out origin-top-right absolute right-0 mt-2 w-64 rounded-2xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 shadow-xl z-50 p-1.5 space-y-0.5 text-xs">
+                        class="hidden opacity-0 scale-[0.97] transition duration-150 ease-out origin-top-right absolute right-0 mt-2 w-64 max-w-[calc(100vw-2rem)] rounded-2xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 shadow-xl z-50 p-1.5 space-y-0.5 text-xs">
                         <div class="px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-gray-400">
                             Pilih Kasus Uji Suara
                         </div>
                         <button type="button" onclick="testAudio('ticket')"
                             class="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-left text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-800 transition">
-                            <span class="w-2 h-2 rounded-full bg-blue-500 shrink-0"></span>
+                            <iconify-icon icon="lucide:volume-2" class="text-sm text-blue-500 shrink-0" aria-hidden="true"></iconify-icon>
                             <span class="font-semibold">Tiket Baru Masuk</span>
                         </button>
                         <button type="button" onclick="testAudio('urgent')"
                             class="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-left text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-800 transition">
-                            <span class="w-2 h-2 rounded-full bg-orange-500 shrink-0"></span>
+                            <iconify-icon icon="lucide:volume-2" class="text-sm text-orange-500 shrink-0" aria-hidden="true"></iconify-icon>
                             <span class="font-semibold">Tiket Mendesak (Urgent)</span>
                         </button>
                         <button type="button" onclick="testAudio('status')"
                             class="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-left text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-800 transition">
-                            <span class="w-2 h-2 rounded-full bg-purple-500 shrink-0"></span>
+                            <iconify-icon icon="lucide:volume-2" class="text-sm text-purple-500 shrink-0" aria-hidden="true"></iconify-icon>
                             <span class="font-semibold">Tiket Dikerjakan / Update</span>
                         </button>
                         <div class="my-1 border-t border-gray-100 dark:border-gray-800"></div>
                         <button type="button" onclick="testAudio('outage')"
                             class="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-left text-rose-700 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition">
-                            <span class="w-2 h-2 rounded-full bg-rose-500 shrink-0"></span>
+                            <iconify-icon icon="lucide:volume-2" class="text-sm text-rose-500 shrink-0" aria-hidden="true"></iconify-icon>
                             <span class="font-semibold">NING: Outage Kritis</span>
                         </button>
                         <button type="button" onclick="testAudio('latency')"
                             class="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-left text-amber-700 dark:text-amber-300 hover:bg-amber-50 dark:hover:bg-amber-950/40 transition">
-                            <span class="w-2 h-2 rounded-full bg-amber-500 shrink-0"></span>
+                            <iconify-icon icon="lucide:volume-2" class="text-sm text-amber-500 shrink-0" aria-hidden="true"></iconify-icon>
                             <span class="font-semibold">NING: Latensi Tinggi</span>
                         </button>
                         <button type="button" onclick="testAudio('restored')"
                             class="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-left text-emerald-700 dark:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 transition">
-                            <span class="w-2 h-2 rounded-full bg-emerald-500 shrink-0"></span>
+                            <iconify-icon icon="lucide:volume-2" class="text-sm text-emerald-500 shrink-0" aria-hidden="true"></iconify-icon>
                             <span class="font-semibold">NING: Perangkat Pulih</span>
                         </button>
                     </div>
@@ -97,7 +96,7 @@
             class="hidden rounded-2xl border p-4 shadow-sm flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 transition duration-150">
             <div class="flex items-start gap-3">
                 <div id="nocNetworkAlertIconWrap" class="w-9 h-9 rounded-xl flex items-center justify-center shrink-0">
-                    <i data-lucide="wifi-off" class="w-5 h-5"></i>
+                    <iconify-icon icon="lucide:wifi-off" class="text-xl" aria-hidden="true"></iconify-icon>
                 </div>
                 <div>
                     <p id="nocNetworkAlertTitle" class="text-sm font-bold"></p>
@@ -111,49 +110,63 @@
                 </a>
                 <button type="button" onclick="document.getElementById('nocNetworkAlertBanner').classList.add('hidden')"
                     class="p-1.5 rounded-lg opacity-70 hover:opacity-100 transition" aria-label="Tutup alert">
-                    <i data-lucide="x" class="w-4 h-4"></i>
+                    <iconify-icon icon="lucide:x" class="text-base" aria-hidden="true"></iconify-icon>
                 </button>
             </div>
         </div>
 
-        <!-- Filter Tabs Bar -->
-        <div data-noc-tabs class="flex items-center gap-2 overflow-x-auto pb-2 text-xs font-semibold">
-            @php
-                $tabList = [
-                    'all' => ['label' => 'Semua Antrean Aktif', 'count' => $counts['all']],
-                    'my_tasks' => ['label' => 'Tugas Saya', 'count' => $counts['my_tasks']],
-                    'unassigned' => ['label' => 'Belum Ditugaskan', 'count' => $counts['unassigned']],
-                    'open' => ['label' => 'Diterima', 'count' => $counts['open']],
-                    'in_progress' => ['label' => 'Sedang Dikerjakan', 'count' => $counts['in_progress']],
-                    'redirected' => ['label' => 'Dialihkan ke Pusat', 'count' => $counts['redirected']],
-                    'failed' => ['label' => 'Gagal Ditangani', 'count' => $counts['failed']],
-                    'finished' => ['label' => 'Selesai', 'count' => $counts['finished']],
-                    'canceled' => ['label' => 'Dibatalkan', 'count' => $counts['canceled']],
-                ];
-            @endphp
+        <!-- Filter Tabs & Expand Search Bar -->
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+            <div data-noc-tabs class="flex items-center gap-2 overflow-x-auto pb-1 text-xs font-semibold">
+                @php
+                    $tabList = [
+                        'all' => ['label' => 'Semua Antrean Aktif', 'count' => $counts['all']],
+                        'my_tasks' => ['label' => 'Tugas Saya', 'count' => $counts['my_tasks']],
+                        'unassigned' => ['label' => 'Belum Ditugaskan', 'count' => $counts['unassigned']],
+                        'open' => ['label' => 'Diterima', 'count' => $counts['open']],
+                        'in_progress' => ['label' => 'Sedang Dikerjakan', 'count' => $counts['in_progress']],
+                        'redirected' => ['label' => 'Dialihkan ke Pusat', 'count' => $counts['redirected']],
+                        'failed' => ['label' => 'Gagal Ditangani', 'count' => $counts['failed']],
+                        'finished' => ['label' => 'Selesai', 'count' => $counts['finished']],
+                        'canceled' => ['label' => 'Dibatalkan', 'count' => $counts['canceled']],
+                    ];
+                @endphp
 
-            @foreach ($tabList as $key => $meta)
-                <a href="{{ route('ticket.tasks', ['tab' => $key]) }}"
-                    class="inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl whitespace-nowrap transition {{ $tab === $key ? 'bg-telkom-600 text-white shadow-sm' : 'bg-white dark:bg-gray-900 text-gray-600 dark:text-gray-400 border border-gray-200 dark:border-gray-800 hover:bg-gray-50' }}">
-                    <span>{{ $meta['label'] }}</span>
-                    <span
-                        class="px-2 py-0.5 rounded-full text-[10px] {{ $tab === $key ? 'bg-white/20 text-white' : 'bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400' }}">
-                        {{ $meta['count'] }}
-                    </span>
-                </a>
-            @endforeach
+                @foreach ($tabList as $key => $meta)
+                    <a href="{{ route('ticket.tasks', array_filter(['tab' => $key, 'search' => request('search')])) }}"
+                        class="inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl whitespace-nowrap transition {{ $tab === $key ? 'bg-telkom-600 text-white shadow-sm' : 'bg-white dark:bg-gray-900 text-gray-600 dark:text-gray-400 border border-gray-200 dark:border-gray-800 hover:bg-gray-50' }}">
+                        <span>{{ $meta['label'] }}</span>
+                        <span
+                            class="px-2 py-0.5 rounded-full text-[10px] {{ $tab === $key ? 'bg-white/20 text-white' : 'bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400' }}">
+                            {{ $meta['count'] }}
+                        </span>
+                    </a>
+                @endforeach
+            </div>
+
+            <form method="GET" action="{{ route('ticket.tasks') }}"
+                @expand-search:change="$el.submit()"
+                class="flex flex-wrap items-center gap-2 shrink-0">
+                <input type="hidden" name="tab" value="{{ $tab }}">
+                <x-expand-search name="search" :value="request('search', '')" trigger-label="Cari Antrean" align="right" placeholder="No. tiket, judul, lokasi, pelapor..." />
+                @if (request()->filled('search'))
+                    <x-button variant="ghost" size="sm" href="{{ route('ticket.tasks', ['tab' => $tab]) }}">
+                        Reset
+                    </x-button>
+                @endif
+            </form>
         </div>
 
         @can('assign-ticket')
             @if (! empty($assignableTicketIds) && ($eligibleTechnicians ?? collect())->isNotEmpty())
                 <div class="flex flex-wrap items-center justify-between gap-3 px-4 py-3 rounded-2xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 text-xs shadow-xs">
-                    <label class="inline-flex items-center gap-2 font-semibold text-gray-700 dark:text-gray-300 cursor-pointer">
-                        <input type="checkbox"
+                    <div class="inline-flex items-center gap-2 font-semibold text-gray-700 dark:text-gray-300">
+                        <input id="tasks_select_all" type="checkbox"
                             :checked="assignableIds.length > 0 && selectedTicketIds.length === assignableIds.length"
                             @change="selectedTicketIds = $event.target.checked ? [...assignableIds] : []"
                             class="rounded border-gray-300 text-telkom-600 focus:ring-telkom-500">
-                        <span>Pilih Semua Tiket Aktif (<span x-text="selectedTicketIds.length"></span>/<span x-text="assignableIds.length"></span>)</span>
-                    </label>
+                        <label for="tasks_select_all" class="cursor-pointer">Pilih Semua Tiket Aktif (<span x-text="selectedTicketIds.length"></span>/<span x-text="assignableIds.length"></span>)</label>
+                    </div>
 
                     <form x-show="selectedTicketIds.length > 0" x-cloak
                         method="POST" action="{{ route('ticket.bulk-assign') }}"
@@ -169,14 +182,12 @@
                                 <option value="{{ $tech->id }}">{{ $tech->name }}</option>
                             @endforeach
                         </select>
-                        <button type="submit"
-                            class="px-3.5 py-1.5 rounded-xl bg-telkom-600 hover:bg-telkom-700 text-white font-semibold transition-transform duration-150 active:scale-[0.98]">
+                        <x-button type="submit" variant="primary" size="sm">
                             Tugaskan Terpilih
-                        </button>
-                        <button type="button" @click="selectedTicketIds = []"
-                            class="px-3 py-1.5 rounded-xl bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300 font-semibold">
+                        </x-button>
+                        <x-button type="button" variant="secondary" size="sm" @click="selectedTicketIds = []">
                             Batal
-                        </button>
+                        </x-button>
                     </form>
                 </div>
             @endif
@@ -188,7 +199,7 @@
                 class="bg-white dark:bg-gray-900 rounded-3xl border border-gray-200 dark:border-gray-800 p-12 text-center shadow-sm">
                 <div
                     class="w-14 h-14 rounded-3xl bg-gray-100 dark:bg-gray-800 flex items-center justify-center text-gray-400 mx-auto mb-3">
-                    <i data-lucide="check-circle" class="w-7 h-7 text-emerald-500"></i>
+                    <iconify-icon icon="lucide:check-circle" class="text-[28px] text-emerald-500" aria-hidden="true"></iconify-icon>
                 </div>
                 <h3 class="text-base font-bold text-gray-900 dark:text-white">Tidak ada antrean pada kategori ini</h3>
                 <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">Semua tiket pada filter terpilih telah selesai atau
@@ -245,14 +256,14 @@
                                 {{ $ticket->title }}
                             </h3>
                             <p class="text-xs text-gray-500 dark:text-gray-400 mt-1 flex items-center gap-1.5">
-                                <i data-lucide="tag" class="w-3.5 h-3.5 text-gray-400"></i>
+                                <iconify-icon icon="lucide:tag" class="text-sm text-gray-400" aria-hidden="true"></iconify-icon>
                                 <span>{{ $ticket->service_item }}</span>
                             </p>
 
                             @if ($ticket->location)
                                 <p
                                     class="text-xs text-gray-600 dark:text-gray-300 mt-1 flex items-center gap-1.5 font-medium">
-                                    <i data-lucide="map-pin" class="w-3.5 h-3.5 text-telkom-500"></i>
+                                    <iconify-icon icon="lucide:map-pin" class="text-sm text-telkom-500" aria-hidden="true"></iconify-icon>
                                     <span>{{ $ticket->location }}</span>
                                 </p>
                             @endif
@@ -280,11 +291,10 @@
                             </div>
 
                             <div class="pt-1 flex items-center justify-between gap-2">
-                                <a href="{{ route('ticket.show', $ticket) }}"
-                                    class="w-full inline-flex items-center justify-center gap-1.5 py-2 rounded-xl bg-gray-100 hover:bg-telkom-600 hover:text-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 text-xs font-semibold transition">
+                                <x-button :href="route('ticket.show', $ticket)" variant="table" size="md" class="w-full">
                                     <span>Buka Detail & Aksi</span>
-                                    <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
-                                </a>
+                                    <iconify-icon icon="lucide:arrow-right" class="text-sm shrink-0" aria-hidden="true"></iconify-icon>
+                                </x-button>
                             </div>
                         </div>
 
@@ -515,12 +525,12 @@
                 if (connected) {
                     badge.className =
                         'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-900';
-                    dot.className = 'w-2 h-2 rounded-full bg-emerald-500 animate-pulse';
+                    dot.className = 'text-xs shrink-0 text-emerald-500';
                     label.textContent = 'Live';
                 } else {
                     badge.className =
                         'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-gray-100 dark:bg-gray-800 text-gray-500 dark:text-gray-400';
-                    dot.className = 'w-2 h-2 rounded-full bg-amber-500';
+                    dot.className = 'text-xs shrink-0 text-amber-500';
                     label.textContent = 'Polling';
                 }
             }

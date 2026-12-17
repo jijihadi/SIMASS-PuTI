@@ -507,3 +507,51 @@ test('sidebar renders inventory master data and bulk input menu items and invent
         ])
         ->assertRedirect('/inventory/master-data?tab=inventory-categories');
 });
+
+test('inventory display_location deduplicates identical location segments, partial endpoint serves fragment, edit query opens form, and navbar orders controls', function () {
+    $staff = User::factory()->create(['type' => 'Staf', 'is_active' => true]);
+    $staff->givePermissionTo(['view-inventory', 'manage-inventory']);
+
+    $building = CampusLocation::create(['type' => 'building', 'name' => 'Gedung Kuliah Bersama (GKB)', 'code' => 'GKB-T']);
+    $floor = CampusLocation::create(['type' => 'floor', 'name' => 'Lantai 1', 'code' => 'LT1-T', 'parent_id' => $building->id]);
+
+    $item = InventoryItem::create([
+        'asset_code' => 'INV-DEDUP-001',
+        'name' => 'PC Lab Multimedia Uji',
+        'category' => 'Komputer & PC Lab',
+        'asset_type' => 'physical',
+        'building_id' => $building->id,
+        'floor_id' => $floor->id,
+        'campus_location_id' => $floor->id,
+        'location_detail' => 'Ruang 204',
+        'condition' => InventoryCondition::Good->value,
+        'status' => InventoryStatus::Active->value,
+    ]);
+
+    expect($item->fresh()->display_location)->toBe('Gedung Kuliah Bersama (GKB) — Lantai 1 — Ruang 204');
+
+    $partialRes = $this->actingAs($staff)->get('/inventory?partial=1');
+    $partialRes->assertOk()
+        ->assertSee('data-inventory-table-card', false)
+        ->assertSee('data-asset-ids', false)
+        ->assertSee('INV-DEDUP-001')
+        ->assertDontSee('<aside id="sidebar"', false);
+
+    $showRes = $this->actingAs($staff)->get(route('inventory.show', ['item' => $item, 'edit' => 1]));
+    $showRes->assertOk()
+        ->assertSee('editing: true', false)
+        ->assertSee('Tahan untuk Hapus Aset');
+
+    $fullRes = $this->actingAs($staff)->get('/inventory');
+    $fullRes->assertOk();
+    $html = $fullRes->getContent();
+    $notifPos = strpos($html, 'id="notifDropdownContainer"');
+    $themePos = strpos($html, 'onclick="toggleDark()"');
+    $langPos = strpos($html, 'id="langDropdownContainer"');
+
+    expect($notifPos)->toBeInt()
+        ->and($themePos)->toBeInt()
+        ->and($langPos)->toBeInt()
+        ->and($notifPos)->toBeLessThan($themePos)
+        ->and($themePos)->toBeLessThan($langPos);
+});

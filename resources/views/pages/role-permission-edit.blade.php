@@ -17,7 +17,7 @@
         @if (session('error'))
             <div
                 class="p-4 bg-red-50 dark:bg-red-950/40 text-red-600 dark:text-red-400 text-xs font-semibold rounded-2xl border border-red-200 dark:border-red-900/60 flex items-center gap-2">
-                <i data-lucide="alert-circle" class="w-4 h-4 shrink-0"></i>
+                <iconify-icon icon="lucide:alert-circle" class="text-base shrink-0" aria-hidden="true"></iconify-icon>
                 <span>{{ session('error') }}</span>
             </div>
         @endif
@@ -73,7 +73,7 @@
                 class="bg-white dark:bg-gray-900 rounded-3xl border border-gray-200 dark:border-gray-800 shadow-sm overflow-hidden">
                 <div class="p-6 border-b border-gray-100 dark:border-gray-800">
                     <h3 class="font-bold text-base text-gray-900 dark:text-white flex items-center gap-2">
-                        <i data-lucide="badge-check" class="w-5 h-5 text-telkom-600"></i>
+                        <iconify-icon icon="lucide:badge-check" class="text-xl text-telkom-600" aria-hidden="true"></iconify-icon>
                         Pilih Peran Utama (Role)
                     </h3>
                     <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">
@@ -112,7 +112,7 @@
                     class="p-6 border-b border-gray-100 dark:border-gray-800 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                     <div>
                         <h3 class="font-bold text-base text-gray-900 dark:text-white flex items-center gap-2">
-                            <i data-lucide="layers" class="w-5 h-5 text-telkom-600"></i>
+                            <iconify-icon icon="lucide:layers" class="text-xl text-telkom-600" aria-hidden="true"></iconify-icon>
                             Hak Akses Modul Berdasarkan Aplikasi
                         </h3>
                         <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">
@@ -120,14 +120,14 @@
                         </p>
                     </div>
                     <div class="flex items-center gap-2">
-                        <button type="button" onclick="toggleAllGlobal(true)"
-                            class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 hover:bg-gray-100 dark:bg-gray-800 dark:hover:bg-gray-750 text-xs font-semibold text-gray-700 dark:text-gray-200 shadow-2xs transition">
-                            <i data-lucide="check-square" class="w-3.5 h-3.5 text-telkom-600"></i> Centang Semua
-                        </button>
-                        <button type="button" onclick="toggleAllGlobal(false)"
-                            class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 hover:bg-gray-100 dark:bg-gray-800 dark:hover:bg-gray-750 text-xs font-semibold text-gray-700 dark:text-gray-200 shadow-2xs transition">
-                            <i data-lucide="square" class="w-3.5 h-3.5 text-gray-400"></i> Kosongkan Semua
-                        </button>
+                        <x-button type="button" variant="secondary" size="md" icon="check-square" onclick="toggleAllGlobal(true)"
+                            class="border border-gray-200 dark:border-gray-700">
+                            Centang Semua
+                        </x-button>
+                        <x-button type="button" variant="secondary" size="md" icon="square" onclick="toggleAllGlobal(false)"
+                            class="border border-gray-200 dark:border-gray-700">
+                            Kosongkan Semua
+                        </x-button>
                     </div>
                 </div>
 
@@ -139,11 +139,11 @@
                         @endphp
                         <div class="space-y-3" id="group-{{ $app['slug'] }}">
                             <div
-                                class="flex items-center justify-between bg-gray-50 dark:bg-gray-800/50 px-4 py-2.5 rounded-2xl border border-gray-100 dark:border-gray-800">
+                                class="flex flex-wrap items-center justify-between gap-2 bg-gray-50 dark:bg-gray-800/50 px-4 py-2.5 rounded-2xl border border-gray-100 dark:border-gray-800">
                                 <div class="flex items-center gap-2.5">
                                     <div
                                         class="w-8 h-8 rounded-xl bg-telkom-50 dark:bg-telkom-950/50 text-telkom-600 dark:text-telkom-400 flex items-center justify-center shrink-0">
-                                        <i data-lucide="{{ $app['icon'] }}" class="w-4 h-4"></i>
+                                        <iconify-icon icon="{{ str_contains((string) ($app['icon']), ':') ? $app['icon'] : 'lucide:' . ($app['icon']) }}" class="text-base" aria-hidden="true"></iconify-icon>
                                     </div>
                                     <div>
                                         <h4 class="font-bold text-sm text-gray-900 dark:text-white">{{ $app['name'] }}
@@ -161,18 +161,16 @@
                                 @if ($isComingSoon)
                                     <span
                                         class="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl text-xs font-semibold bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-400 border border-amber-200/60 dark:border-amber-900/60">
-                                        <i data-lucide="clock" class="w-3.5 h-3.5"></i> Segera Hadir
+                                        <iconify-icon icon="lucide:clock" class="text-sm" aria-hidden="true"></iconify-icon> Segera Hadir
                                     </span>
                                 @elseif (count($perms) > 0)
                                     <div class="flex items-center gap-1.5">
-                                        <button type="button" onclick="toggleAppGroup('{{ $app['slug'] }}', true)"
-                                            class="px-3 py-1 rounded-xl text-xs font-semibold bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 hover:border-telkom-500 text-telkom-600 dark:text-telkom-400 transition shadow-2xs">
+                                        <x-button type="button" variant="table-primary" size="table" onclick="toggleAppGroup('{{ $app['slug'] }}', true)">
                                             Pilih Semua
-                                        </button>
-                                        <button type="button" onclick="toggleAppGroup('{{ $app['slug'] }}', false)"
-                                            class="px-3 py-1 rounded-xl text-xs font-semibold bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-750 text-gray-600 dark:text-gray-400 transition shadow-2xs">
+                                        </x-button>
+                                        <x-button type="button" variant="secondary" size="table" onclick="toggleAppGroup('{{ $app['slug'] }}', false)">
                                             Batal
-                                        </button>
+                                        </x-button>
                                     </div>
                                 @endif
                             </div>
@@ -182,7 +180,7 @@
                                     class="rounded-2xl border border-dashed border-gray-200 dark:border-gray-800 p-6 text-center bg-gray-50/40 dark:bg-gray-900/40 flex flex-col items-center justify-center">
                                     <div
                                         class="w-10 h-10 rounded-full bg-amber-50 dark:bg-amber-950/50 text-amber-600 dark:text-amber-400 flex items-center justify-center mb-2">
-                                        <i data-lucide="sparkles" class="w-5 h-5"></i>
+                                        <iconify-icon icon="lucide:sparkles" class="text-xl" aria-hidden="true"></iconify-icon>
                                     </div>
                                     <h5 class="text-xs font-bold text-gray-900 dark:text-white">Modul {{ $app['name'] }}
                                         Sedang Disiapkan</h5>
@@ -190,7 +188,6 @@
                                         {{ $app['description'] }}</p>
                                     <div
                                         class="inline-flex items-center gap-2 mt-3.5 px-3 py-1 rounded-full bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-[11px] font-medium text-gray-500 dark:text-gray-400">
-                                        <span class="w-2 h-2 rounded-full bg-amber-500 animate-pulse"></span>
                                         Hak akses granular modul ini akan aktif otomatis setelah fitur dirilis
                                     </div>
                                 </div>
@@ -199,7 +196,7 @@
                                     class="rounded-2xl border border-dashed border-gray-200 dark:border-gray-800 p-5 text-center bg-gray-50/40 dark:bg-gray-900/40 flex flex-col items-center justify-center">
                                     <div
                                         class="w-10 h-10 rounded-full bg-telkom-50 dark:bg-telkom-950/50 text-telkom-600 dark:text-telkom-400 flex items-center justify-center mb-2">
-                                        <i data-lucide="check-circle-2" class="w-5 h-5"></i>
+                                        <iconify-icon icon="lucide:check-circle-2" class="text-xl" aria-hidden="true"></iconify-icon>
                                     </div>
                                     <h5 class="text-xs font-bold text-gray-900 dark:text-white">Akses Standar Terbuka</h5>
                                     <p class="text-xs text-gray-500 dark:text-gray-400 mt-0.5 max-w-md">
@@ -223,15 +220,15 @@
                                                 <span
                                                     class="text-[10px] text-gray-400 dark:text-gray-500 font-mono mt-0.5 block truncate">{{ $perm['name'] }}</span>
                                             </div>
-                                            <label
-                                                class="relative inline-flex items-center cursor-pointer select-none shrink-0">
-                                                <input type="checkbox" name="user_permissions[]"
-                                                    value="{{ $perm['name'] }}" data-app="{{ $app['slug'] }}"
-                                                    {{ $isGranted ? 'checked' : '' }} class="sr-only peer perm-checkbox">
-                                                <div
-                                                    class="w-9 h-5 bg-gray-200 dark:bg-gray-800 rounded-full peer peer-checked:after:translate-x-4 after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-telkom-600">
-                                                </div>
-                                            </label>
+                                            <x-status-toggle
+                                                name="user_permissions[]"
+                                                id="perm-{{ $perm['name'] }}"
+                                                :value="$perm['name']"
+                                                :checked="$isGranted"
+                                                :include-hidden="false"
+                                                :show-label="false"
+                                                data-app="{{ $app['slug'] }}"
+                                                class="perm-checkbox" />
                                         </div>
                                     @endforeach
                                 </div>
@@ -245,9 +242,9 @@
         {{-- Floating Action Bar --}}
         <div class="fixed bottom-6 inset-x-0 z-40 flex justify-center px-4 pointer-events-none">
             <div
-                class="bg-white/95 dark:bg-gray-900/95 backdrop-blur-md border border-gray-200 dark:border-gray-800 shadow-2xl rounded-2xl px-5 py-3.5 flex items-center justify-between gap-6 pointer-events-auto max-w-xl w-full">
+                class="bg-white/95 dark:bg-gray-900/95 backdrop-blur-md border border-gray-200 dark:border-gray-800 shadow-2xl rounded-2xl px-4 sm:px-5 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-6 pointer-events-auto max-w-xl w-full">
                 <div class="flex items-center gap-2.5 text-xs text-gray-600 dark:text-gray-300 min-w-0">
-                    <i data-lucide="shield-check" class="w-4 h-4 text-telkom-600 shrink-0"></i>
+                    <iconify-icon icon="lucide:shield-check" class="text-base text-telkom-600 shrink-0" aria-hidden="true"></iconify-icon>
                     <span class="truncate">Konfigurasi hak akses <strong
                             class="text-gray-900 dark:text-white">{{ $user->name }}</strong></span>
                 </div>

@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Enums\InventoryCondition;
 use App\Enums\InventoryStatus;
+use App\Enums\MaintenanceCycle;
 use App\Enums\MaintenanceStatus;
 use App\Enums\TicketAssetResolution;
 use App\Enums\TicketStatus;
@@ -19,8 +20,15 @@ use Illuminate\Support\Facades\DB;
 class InventorySyncService
 {
     public function __construct(
-        public TicketAssignmentService $assignmentService
+        public TicketAssignmentService $assignmentService,
+        public ?MaintenanceReminderService $maintenanceReminder = null,
+        public ?AssetStateService $assetState = null,
     ) {}
+
+    private function assetState(): AssetStateService
+    {
+        return $this->assetState ??= app(AssetStateService::class);
+    }
 
     /**
      * Synchronize all linked InventoryItems and InventoryMaintenance logs when a Ticket changes.
@@ -69,12 +77,6 @@ class InventorySyncService
         $now = now();
         $performerId = $actor?->id ?? $ticket->assigned_to ?? $ticket->user_id;
 
-        $oldState = [
-            'location' => $item->display_location,
-            'status' => $item->status,
-            'condition' => $item->condition,
-        ];
-
         $pivotRow = DB::table('ticket_inventory_item')
             ->where('ticket_id', $ticket->id)
             ->where('inventory_item_id', $item->id)
@@ -93,13 +95,13 @@ class InventorySyncService
             DB::table('ticket_inventory_item')->where('id', $pivotRow->id)->update($pivotUpdates);
         }
 
-        $item->update([
-            'condition' => InventoryCondition::Maintenance->value,
-            'status' => InventoryStatus::Maintenance->value,
-        ]);
-        $item->recordHistory(
+        $this->assetState()->applyState(
+            item: $item,
+            attributes: [
+                'condition' => InventoryCondition::Maintenance->value,
+                'status' => InventoryStatus::Maintenance->value,
+            ],
             changeType: 'ticket_sync',
-            oldState: $oldState,
             notes: "Aset ditandai Dalam Perbaikan pada Tiket #{$ticket->ticket_number}: ".($note ?: 'Sedang diperiksa teknisi.'),
             userId: $performerId
         );
@@ -147,12 +149,6 @@ class InventorySyncService
         $now = now();
         $performerId = $actor?->id ?? $ticket->assigned_to ?? $ticket->user_id;
 
-        $oldState = [
-            'location' => $item->display_location,
-            'status' => $item->status,
-            'condition' => $item->condition,
-        ];
-
         $pivotRow = DB::table('ticket_inventory_item')
             ->where('ticket_id', $ticket->id)
             ->where('inventory_item_id', $item->id)
@@ -174,14 +170,14 @@ class InventorySyncService
         $restoredStatus = $this->resolveRestoredStatus($item, $pivotRow?->previous_status);
 
         if ($resolution === TicketAssetResolution::Repaired) {
-            $item->update([
-                'condition' => InventoryCondition::Good->value,
-                'status' => $restoredStatus,
-                'last_maintained_at' => $now,
-            ]);
-            $item->recordHistory(
+            $this->assetState()->applyState(
+                item: $item,
+                attributes: [
+                    'condition' => InventoryCondition::Good->value,
+                    'status' => $restoredStatus,
+                    'last_maintained_at' => $now,
+                ],
                 changeType: 'ticket_sync',
-                oldState: $oldState,
                 notes: 'Kondisi aset pulih ke Normal: '.($assetNote ?? 'Kendala berhasil diperbaiki.'),
                 userId: $performerId
             );
@@ -221,13 +217,13 @@ class InventorySyncService
                 'location_detail' => $item->location_detail,
             ];
 
-            $item->update([
-                'condition' => InventoryCondition::Damaged->value,
-                'status' => InventoryStatus::Retired->value,
-            ]);
-            $item->recordHistory(
+            $this->assetState()->applyState(
+                item: $item,
+                attributes: [
+                    'condition' => InventoryCondition::Damaged->value,
+                    'status' => InventoryStatus::Retired->value,
+                ],
                 changeType: 'ticket_sync',
-                oldState: $oldState,
                 notes: "Aset rusak pada Tiket #{$ticket->ticket_number} dan diganti dengan {$replacement->asset_code} ({$replacement->name}).",
                 userId: $performerId
             );
@@ -245,12 +241,6 @@ class InventorySyncService
 
             $this->updatePivotResolution($ticket->id, $item->id, $resolution->value, $replacement->id, $assetNote, $now);
 
-            $repOldState = [
-                'location' => $replacement->display_location,
-                'status' => $replacement->status,
-                'condition' => $replacement->condition,
-            ];
-
             $replacementUpdates = [
                 'condition' => InventoryCondition::Good->value,
                 'status' => InventoryStatus::InUse->value,
@@ -259,11 +249,10 @@ class InventorySyncService
                 $replacementUpdates = array_merge($replacementUpdates, $oldLocationIds);
             }
 
-            $replacement->update($replacementUpdates);
-            $replacement->load(['building', 'floor', 'campusLocation']);
-            $replacement->recordHistory(
+            $this->assetState()->applyState(
+                item: $replacement,
+                attributes: $replacementUpdates,
                 changeType: 'mutation',
-                oldState: $repOldState,
                 notes: "Dipasang sebagai pengganti aset rusak {$item->asset_code} ({$item->name}) melalui Tiket #{$ticket->ticket_number}.",
                 userId: $performerId
             );
@@ -272,13 +261,13 @@ class InventorySyncService
         }
 
         if ($resolution === TicketAssetResolution::NeedsProcurement) {
-            $item->update([
-                'condition' => InventoryCondition::Damaged->value,
-                'status' => InventoryStatus::NeedsProcurement->value,
-            ]);
-            $item->recordHistory(
+            $this->assetState()->applyState(
+                item: $item,
+                attributes: [
+                    'condition' => InventoryCondition::Damaged->value,
+                    'status' => InventoryStatus::NeedsProcurement->value,
+                ],
                 changeType: 'ticket_sync',
-                oldState: $oldState,
                 notes: 'Aset rusak dan memerlukan pengadaan / pembelian baru: '.($assetNote ?? 'Perlu pengadaan unit baru.'),
                 userId: $performerId
             );
@@ -304,13 +293,13 @@ class InventorySyncService
             ? $restoredStatus
             : $item->status;
 
-        $item->update([
-            'condition' => InventoryCondition::Damaged->value,
-            'status' => $damagedStatus,
-        ]);
-        $item->recordHistory(
+        $this->assetState()->applyState(
+            item: $item,
+            attributes: [
+                'condition' => InventoryCondition::Damaged->value,
+                'status' => $damagedStatus,
+            ],
             changeType: 'ticket_sync',
-            oldState: $oldState,
             notes: 'Aset ditandai Rusak/Bermasalah pada tiket: '.($assetNote ?? 'Perbaikan belum berhasil.'),
             userId: $performerId
         );
@@ -347,12 +336,6 @@ class InventorySyncService
         $now = now();
         $performerId = $actor?->id ?? $ticket->assigned_to ?? $ticket->user_id;
 
-        $oldState = [
-            'location' => $item->display_location,
-            'status' => $item->status,
-            'condition' => $item->condition,
-        ];
-
         $pivotRow = DB::table('ticket_inventory_item')
             ->where('ticket_id', $ticket->id)
             ->where('inventory_item_id', $item->id)
@@ -387,13 +370,13 @@ class InventorySyncService
                 }
             }
 
-            $item->update([
-                'condition' => InventoryCondition::Maintenance->value,
-                'status' => InventoryStatus::Maintenance->value,
-            ]);
-            $item->recordHistory(
+            $this->assetState()->applyState(
+                item: $item,
+                attributes: [
+                    'condition' => InventoryCondition::Maintenance->value,
+                    'status' => InventoryStatus::Maintenance->value,
+                ],
                 changeType: 'ticket_sync',
-                oldState: $oldState,
                 notes: "Status tiket diubah menjadi {$statusEnum->label()}: ".($note ?? $ticket->status_note ?? 'Perbaikan sedang berlangsung.'),
                 userId: $performerId
             );
@@ -475,10 +458,10 @@ class InventorySyncService
                 }
 
                 if ($updates !== []) {
-                    $item->update($updates);
-                    $item->recordHistory(
+                    $this->assetState()->applyState(
+                        item: $item,
+                        attributes: $updates,
                         changeType: 'ticket_sync',
-                        oldState: $oldState,
                         notes: 'Tiket dibatalkan. Kondisi dan status aset dikembalikan ke kondisi sebelumnya.',
                         userId: $performerId
                     );
@@ -590,12 +573,6 @@ class InventorySyncService
                 continue;
             }
 
-            $oldState = [
-                'location' => $item->display_location,
-                'status' => $item->status,
-                'condition' => $item->condition,
-            ];
-
             InventoryMaintenance::where('ticket_id', $ticket->id)
                 ->where('inventory_item_id', $item->id)
                 ->where('status', MaintenanceStatus::InProgress->value)
@@ -619,10 +596,10 @@ class InventorySyncService
                 }
 
                 if ($updates !== []) {
-                    $item->update($updates);
-                    $item->recordHistory(
+                    $this->assetState()->applyState(
+                        item: $item,
+                        attributes: $updates,
                         changeType: 'ticket_sync',
-                        oldState: $oldState,
                         notes: "Tautan tiket #{$ticket->ticket_number} dilepas. Kondisi & status aset dipulihkan.",
                         userId: $actorId
                     );
@@ -649,19 +626,13 @@ class InventorySyncService
         $statusEnum = $maintenance->statusEnum() ?? MaintenanceStatus::InProgress;
         $actorId = $actor?->id ?? $maintenance->performed_by;
 
-        $oldState = [
-            'location' => $item->display_location,
-            'status' => $item->status,
-            'condition' => $item->condition,
-        ];
-
         if ($statusEnum === MaintenanceStatus::InProgress) {
-            $item->update([
-                'condition' => InventoryCondition::Maintenance->value,
-            ]);
-            $item->recordHistory(
+            $this->assetState()->applyState(
+                item: $item,
+                attributes: [
+                    'condition' => InventoryCondition::Maintenance->value,
+                ],
                 changeType: 'maintenance',
-                oldState: $oldState,
                 notes: "Aktivitas maintenance #{$maintenance->maintenance_code} ({$maintenance->title}) dimulai.",
                 userId: $actorId
             );
@@ -676,12 +647,15 @@ class InventorySyncService
             $itemUpdates = ['condition' => $resultCondition];
             if ($resultCondition === InventoryCondition::Good->value) {
                 $itemUpdates['last_maintained_at'] = $now;
+                $cycle = MaintenanceCycle::tryFrom((string) $item->maintenance_cycle);
+                if ($cycle !== null) {
+                    $itemUpdates['next_maintenance_date'] = $cycle->nextDate($now)->toDateString();
+                }
             }
-            $item->update($itemUpdates);
-
-            $item->recordHistory(
+            $this->assetState()->applyState(
+                item: $item,
+                attributes: $itemUpdates,
                 changeType: 'maintenance',
-                oldState: $oldState,
                 notes: "Maintenance #{$maintenance->maintenance_code} selesai dengan kondisi: {$maintenance->result_condition_label}. Catatan: ".($maintenance->action_notes ?? '-'),
                 userId: $actorId
             );
@@ -704,7 +678,7 @@ class InventorySyncService
                             'ticket_id' => $ticket->id,
                             'user_id' => $actor?->id ?? $maintenance->performed_by,
                             'sender_type' => 'system',
-                            'message' => "🔧 **Sinkronisasi Inventaris:** Aset **{$item->asset_code} ({$item->name})** telah selesai diperbaiki pada Maintenance **#{$maintenance->maintenance_code}**. Masih menunggu penyelesaian **{$remainingCount} aset** lainnya pada tiket ini.",
+                            'message' => "**Sinkronisasi Inventaris:** Aset **{$item->asset_code} ({$item->name})** telah selesai diperbaiki pada Maintenance **#{$maintenance->maintenance_code}**. Masih menunggu penyelesaian **{$remainingCount} aset** lainnya pada tiket ini.",
                         ]);
                     } else {
                         $ticket->update([
@@ -718,7 +692,7 @@ class InventorySyncService
                             'ticket_id' => $ticket->id,
                             'user_id' => $actor?->id ?? $maintenance->performed_by,
                             'sender_type' => 'system',
-                            'message' => "🔧 **Sinkronisasi Inventaris:** Seluruh aset tertaut termasuk **{$item->asset_code} ({$item->name})** telah selesai diperbaiki pada Maintenance **#{$maintenance->maintenance_code}**. Status tiket otomatis ditandai **Selesai**.",
+                            'message' => "**Sinkronisasi Inventaris:** Seluruh aset tertaut termasuk **{$item->asset_code} ({$item->name})** telah selesai diperbaiki pada Maintenance **#{$maintenance->maintenance_code}**. Status tiket otomatis ditandai **Selesai**.",
                         ]);
                     }
                 }
@@ -743,7 +717,7 @@ class InventorySyncService
                     'status' => TicketStatus::Open->value,
                     'priority' => 'high',
                     'location' => $item->display_location,
-                    'title' => "🚨 Tindak Lanjut Kerusakan Aset {$item->asset_code} ({$item->name})",
+                    'title' => "Tindak Lanjut Kerusakan Aset {$item->asset_code} ({$item->name})",
                     'description' => $maintenance->action_notes ?: "Ditemukan kerusakan pada aset {$item->name} ({$item->asset_code}) saat kegiatan maintenance #{$maintenance->maintenance_code}.",
                     'source_channel' => $maintenance->bulk_batch_id ? 'bulk_maintenance' : 'web',
                     'sla_due_at' => $now->copy()->addHours(12),
@@ -757,7 +731,7 @@ class InventorySyncService
                     'ticket_id' => $ticket->id,
                     'user_id' => $reporterId,
                     'sender_type' => 'system',
-                    'message' => "🛠️ **Tiket Otomatis dari Inventaris:** Dibuat dari hasil pengecekan maintenance **#{$maintenance->maintenance_code}** pada aset **{$item->asset_code} ({$item->name})**.",
+                    'message' => "**Tiket Otomatis dari Inventaris:** Dibuat dari hasil pengecekan maintenance **#{$maintenance->maintenance_code}** pada aset **{$item->asset_code} ({$item->name})**.",
                 ]);
 
                 $maintenance->update(['ticket_id' => $ticket->id]);
@@ -819,6 +793,11 @@ class InventorySyncService
                 'completed_at' => $now,
                 'performed_by' => $actor?->id ?? $batch->performed_by,
             ]);
+
+            if ($batch->maintenance_schedule_id !== null && ($schedule = $batch->maintenanceSchedule)) {
+                ($this->maintenanceReminder ?? app(MaintenanceReminderService::class))
+                    ->markScheduleCompleted($schedule, $batch, $actor, $now);
+            }
 
             return $spawnedTickets;
         });

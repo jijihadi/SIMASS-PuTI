@@ -10,6 +10,7 @@ use App\Models\BulkMaintenanceBatch;
 use App\Models\CampusLocation;
 use App\Models\InventoryItem;
 use App\Models\InventoryMaintenance;
+use App\Services\AssetStateService;
 use App\Services\InventorySyncService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -20,8 +21,14 @@ use Illuminate\View\View;
 class BulkMaintenanceController extends Controller
 {
     public function __construct(
-        public InventorySyncService $inventorySync
+        public InventorySyncService $inventorySync,
+        public ?AssetStateService $assetState = null,
     ) {}
+
+    private function assetState(): AssetStateService
+    {
+        return $this->assetState ??= app(AssetStateService::class);
+    }
 
     public function index(): RedirectResponse
     {
@@ -87,21 +94,14 @@ class BulkMaintenanceController extends Controller
 
             $items = InventoryItem::whereIn('id', $validated['item_ids'])->get();
             foreach ($items as $item) {
-                $oldState = [
-                    'location' => $item->display_location,
-                    'status' => $item->status,
-                    'condition' => $item->condition,
-                ];
-
-                $item->update([
-                    'condition' => InventoryCondition::Maintenance->value,
-                ]);
-
-                $item->recordHistory(
+                $this->assetState()->applyState(
+                    item: $item,
+                    attributes: [
+                        'condition' => InventoryCondition::Maintenance->value,
+                    ],
                     changeType: 'maintenance',
-                    oldState: $oldState,
                     notes: "Masuk ke dalam penugasan Bulk Maintenance {$batch->batch_code}: {$batch->title}",
-                    userId: Auth::id()
+                    userId: Auth::id(),
                 );
 
                 InventoryMaintenance::create([
@@ -182,19 +182,12 @@ class BulkMaintenanceController extends Controller
 
                 $item = $maintenance->inventoryItem;
                 if ($item && $item->condition === InventoryCondition::Maintenance->value) {
-                    $oldState = [
-                        'location' => $item->display_location,
-                        'status' => $item->status,
-                        'condition' => $item->condition,
-                    ];
-
-                    $item->update([
-                        'condition' => InventoryCondition::Good->value,
-                    ]);
-
-                    $item->recordHistory(
+                    $this->assetState()->applyState(
+                        item: $item,
+                        attributes: [
+                            'condition' => InventoryCondition::Good->value,
+                        ],
                         changeType: 'maintenance',
-                        oldState: $oldState,
                         notes: "Batch pemeliharaan {$batch->batch_code} dibatalkan; kondisi aset dikembalikan ke Baik.",
                         userId: Auth::id(),
                     );

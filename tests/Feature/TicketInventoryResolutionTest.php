@@ -412,4 +412,3 @@ test('non-staff cannot update asset outcome mid-ticket and unlinked asset return
         ->patch(route('ticket.update-asset-outcome', [$ticket, $unlinkedAsset]), ['action' => 'damaged'])
         ->assertNotFound();
 });
-

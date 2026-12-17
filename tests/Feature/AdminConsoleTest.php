@@ -653,3 +653,47 @@ test('admin can view and assign inventaris permissions to user', function () {
         ->and($targetUser->hasDirectPermission('manage-maintenance'))->toBeTrue()
         ->and($targetUser->hasDirectPermission('manage-inventory'))->toBeFalse();
 });
+
+test('admin users index returns compact partial fragment without layout shell', function () {
+    $admin = User::factory()->create(['is_active' => true]);
+    $admin->assignRole('super-admin');
+
+    User::factory()->create(['name' => 'Rani Fragment Test', 'username' => 'ranifrag']);
+
+    $usersHtml = $this->actingAs($admin)
+        ->get(route('admin.users.index'))
+        ->assertOk()
+        ->assertSee('Cari Pengguna')
+        ->assertDontSee('Cari Aset')
+        ->getContent();
+
+    expect(strpos($usersHtml, 'window.createAsyncListLoader'))
+        ->not->toBeFalse()
+        ->toBeLessThan(strpos($usersHtml, 'alpinejs'));
+
+    $this->actingAs($admin)
+        ->get(route('admin.users.index', ['partial' => 1]))
+        ->assertOk()
+        ->assertSee('data-users-table-card', false)
+        ->assertSee('Rani Fragment Test')
+        ->assertDontSee('<!DOCTYPE html>', false);
+
+    $this->actingAs($admin)
+        ->get(route('admin.audit-logs.index'))
+        ->assertOk()
+        ->assertSee('Cari Audit Log')
+        ->assertDontSee('Cari Aset');
+
+    $this->actingAs($admin)
+        ->get(route('admin.audit-logs.index', ['partial' => 1]))
+        ->assertOk()
+        ->assertSee('data-audit-table-card', false)
+        ->assertDontSee('<!DOCTYPE html>', false);
+
+    $this->actingAs($admin)
+        ->get(route('role-permission', ['partial' => 1, 'search' => 'Rani Fragment']))
+        ->assertOk()
+        ->assertSee('data-role-permission-table-card', false)
+        ->assertSee('Rani Fragment Test')
+        ->assertDontSee('<!DOCTYPE html>', false);
+});

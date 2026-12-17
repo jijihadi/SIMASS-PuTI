@@ -38,7 +38,7 @@
         @if (session('status'))
             <div
                 class="p-4 rounded-xl bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-800 text-green-700 dark:text-green-400 text-sm flex items-center gap-3">
-                <i data-lucide="check-circle-2" class="w-5 h-5 shrink-0"></i>
+                <iconify-icon icon="lucide:check-circle-2" class="text-xl shrink-0" aria-hidden="true"></iconify-icon>
                 {{ session('status') }}
             </div>
         @endif
@@ -50,21 +50,18 @@
                 <span x-text="selectedIds.length"></span> hari libur dipilih
             </span>
             <div class="flex items-center gap-2">
-                <form method="POST" action="{{ route('holiday.bulk-delete') }}"
-                    data-confirm="Hapus permanen semua hari libur yang dipilih?">
+                <form method="POST" action="{{ route('holiday.bulk-delete') }}">
                     @csrf
                     <template x-for="id in selectedIds" :key="'hdel-' + id">
                         <input type="hidden" name="ids[]" :value="id">
                     </template>
-                    <button type="submit"
-                        class="px-3 py-1.5 rounded-xl bg-red-600 hover:bg-red-700 text-white font-semibold transition-transform duration-150 active:scale-[0.98]">
-                        Hapus Terpilih
-                    </button>
+                    <x-hold-delete-button label="Tahan Hapus Terpilih" holding-label="Menghapus..." done-label="Menghapus..."
+                        size="sm" variant="danger" />
                 </form>
-                <button type="button" @click="selectedIds = []"
-                    class="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-white font-semibold">
+                <x-button type="button" variant="ghost" size="sm" @click="selectedIds = []"
+                    class="!bg-white/10 hover:!bg-white/20 !text-white">
                     Batal
-                </button>
+                </x-button>
             </div>
         </div>
 
@@ -125,14 +122,14 @@
 
                     @if ($holidays->isEmpty())
                         <div class="py-16 text-center text-gray-400 dark:text-gray-600">
-                            <i data-lucide="calendar" class="w-12 h-12 mx-auto mb-3 opacity-40"></i>
+                            <iconify-icon icon="lucide:calendar" class="text-5xl mx-auto mb-3 opacity-40" aria-hidden="true"></iconify-icon>
                             <p class="text-sm">Belum ada hari libur untuk tahun {{ $year }}</p>
                         </div>
                     @else
                         <div class="divide-y divide-gray-100 dark:divide-gray-800">
                             @foreach ($holidays as $holiday)
                                 <div
-                                    class="px-6 py-4 flex items-center justify-between gap-4 hover:bg-gray-50 dark:hover:bg-gray-800/50 transition-colors group">
+                                    class="px-6 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 hover:bg-gray-50 dark:hover:bg-gray-800/50 transition-colors group">
                                     <div class="flex items-center gap-4 min-w-0">
                                         <input type="checkbox" value="{{ $holiday->id }}" x-model.number="selectedIds"
                                             aria-label="Pilih hari libur {{ $holiday->name }}"
@@ -154,7 +151,9 @@
                                         </span>
                                         <!-- Delete -->
                                         <form method="POST" action="{{ route('holiday.destroy', $holiday) }}"
-                                            data-confirm="Anda akan menghapus {{ $holiday->name }}, aksi ini tidak dapat dibatalkan?"
+                                            data-confirm-title="Hari libur {{ $holiday->name }} akan dihapus"
+                                            data-confirm="Data hari libur yang dihapus tidak akan bisa dikembalikan dan hari tersebut dihitung sebagai hari kerja normal."
+                                            data-confirm-button="Ya, Hapus"
                                             class="inline">
                                             @csrf
                                             @method('DELETE')
@@ -188,7 +187,7 @@
                 x-transition:leave="transition ease-in duration-150"
                 x-transition:leave-start="opacity-100 scale-100"
                 x-transition:leave-end="opacity-0 scale-[0.97]"
-                class="bg-white dark:bg-gray-900 rounded-2xl max-w-md w-full p-6 shadow-xl border border-gray-200 dark:border-gray-800 space-y-4">
+                class="bg-white dark:bg-gray-900 rounded-2xl max-w-md w-full p-6 shadow-xl border border-gray-200 dark:border-gray-800 space-y-4 max-h-[90vh] overflow-y-auto">
                 <h3 class="font-bold text-base text-gray-900 dark:text-white">Import CSV Hari Libur</h3>
                 <p class="text-xs text-gray-500 dark:text-gray-400 leading-relaxed">
                     Format kolom wajib: <code class="font-mono">date (YYYY-MM-DD), name, is_national (1/0)</code>. Tanggal yang sudah ada akan diperbarui otomatis.
@@ -200,7 +199,7 @@
                         <input type="file" name="file" accept=".csv,.txt" required
                             class="w-full text-xs rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-950 p-2 text-gray-900 dark:text-white">
                     </div>
-                    <div class="flex items-center justify-between pt-2">
+                    <div class="flex flex-wrap items-center justify-between gap-3 pt-2">
                         <a href="{{ route('holiday.template') }}" class="text-telkom-600 dark:text-telkom-400 font-semibold hover:underline">
                             Unduh Template CSV
                         </a>

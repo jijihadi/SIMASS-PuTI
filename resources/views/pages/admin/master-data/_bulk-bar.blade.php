@@ -12,45 +12,45 @@
     <div class="flex flex-wrap items-center gap-2">
         @if ($hasActive)
             <form action="{{ route('admin.master-data.bulk-action', $resource) }}" method="POST"
-                data-confirm="Aktifkan semua {{ $label }} yang dipilih?">
+                data-confirm-title="{{ ucfirst($label) }} terpilih akan diaktifkan"
+                data-confirm="Semua {{ $label }} yang dipilih akan langsung aktif dan dapat digunakan pada formulir."
+                data-confirm-button="Ya, Aktifkan"
+                data-confirm-icon="question">
                 @csrf
                 <input type="hidden" name="action" value="activate">
                 <template x-for="id in selected['{{ $resource }}']" :key="'act-{{ $resource }}-' + id">
                     <input type="hidden" name="ids[]" :value="id">
                 </template>
-                <button type="submit"
-                    class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold transition-transform duration-150 active:scale-[0.98]">
+                <x-button type="submit" variant="success" size="sm">
                     Aktifkan Terpilih
-                </button>
+                </x-button>
             </form>
             <form action="{{ route('admin.master-data.bulk-action', $resource) }}" method="POST"
-                data-confirm="Nonaktifkan semua {{ $label }} yang dipilih?">
+                data-confirm-title="{{ ucfirst($label) }} terpilih akan dinonaktifkan"
+                data-confirm="Semua {{ $label }} yang dipilih tidak akan ditampilkan lagi pada pilihan input baru."
+                data-confirm-button="Ya, Nonaktifkan">
                 @csrf
                 <input type="hidden" name="action" value="deactivate">
                 <template x-for="id in selected['{{ $resource }}']" :key="'deact-{{ $resource }}-' + id">
                     <input type="hidden" name="ids[]" :value="id">
                 </template>
-                <button type="submit"
-                    class="px-3 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-semibold transition-transform duration-150 active:scale-[0.98]">
+                <x-button type="submit" variant="warning" size="sm">
                     Nonaktifkan Terpilih
-                </button>
+                </x-button>
             </form>
         @endif
-        <form action="{{ route('admin.master-data.bulk-action', $resource) }}" method="POST"
-            data-confirm="Hapus permanen semua {{ $label }} yang dipilih? Tindakan ini tidak dapat dibatalkan.">
+        <form action="{{ route('admin.master-data.bulk-action', $resource) }}" method="POST">
             @csrf
             <input type="hidden" name="action" value="delete">
             <template x-for="id in selected['{{ $resource }}']" :key="'del-{{ $resource }}-' + id">
                 <input type="hidden" name="ids[]" :value="id">
             </template>
-            <button type="submit"
-                class="px-3 py-1.5 rounded-xl bg-red-600 hover:bg-red-700 text-white font-semibold transition-transform duration-150 active:scale-[0.98]">
-                Hapus Terpilih
-            </button>
+            <x-hold-delete-button label="Tahan Hapus Terpilih" holding-label="Menghapus..." done-label="Menghapus..."
+                size="sm" variant="danger" />
         </form>
-        <button type="button" @click="selected['{{ $resource }}'] = []"
-            class="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-white font-semibold">
+        <x-button type="button" variant="ghost" size="sm" @click="selected['{{ $resource }}'] = []"
+            class="!bg-white/10 hover:!bg-white/20 !text-white">
             Batal
-        </button>
+        </x-button>
     </div>
 </div>

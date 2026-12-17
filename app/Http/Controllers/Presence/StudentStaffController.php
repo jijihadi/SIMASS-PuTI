@@ -3,9 +3,12 @@
 namespace App\Http\Controllers\Presence;
 
 use App\Http\Controllers\Controller;
+use App\Models\AuditLog;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
@@ -104,23 +107,40 @@ class StudentStaffController extends Controller
             'password' => ['nullable', Password::defaults()],
         ]);
 
-        $user = User::create([
-            'name' => $data['name'],
-            'username' => $data['username'],
-            'email' => $data['email'],
-            'nim' => $data['nim'],
-            'phone' => $data['phone'],
-            'type' => $data['type'],
-            'position' => $data['position'],
-            'is_active' => $request->boolean('is_active', true),
-            'password' => Hash::make($data['password'] ?: Str::password(16)),
-        ]);
+        DB::transaction(function () use ($data, $request): void {
+            $user = User::create([
+                'name' => trim($data['name']),
+                'username' => $data['username'],
+                'email' => $data['email'],
+                'nim' => $data['nim'],
+                'phone' => $data['phone'],
+                'type' => $data['type'],
+                'position' => trim($data['position']),
+                'is_active' => $request->boolean('is_active', true),
+                'password' => Hash::make($data['password'] ?: Str::password(16)),
+            ]);
 
-        if ($data['type'] === 'Student Staff') {
-            $user->assignRole('student-staff');
-        } else {
-            $user->assignRole('staff');
-        }
+            if ($data['type'] === 'Student Staff') {
+                $user->assignRole('student-staff');
+            } else {
+                $user->assignRole('staff');
+            }
+
+            AuditLog::create([
+                'user_id' => Auth::id(),
+                'action' => 'student_staff.created',
+                'model_type' => User::class,
+                'model_id' => $user->id,
+                'new_values' => [
+                    'username' => $user->username,
+                    'type' => $user->type,
+                    'is_active' => $user->is_active,
+                ],
+                'ip_address' => $request->ip(),
+                'user_agent' => $request->userAgent(),
+                'created_at' => now(),
+            ]);
+        });
 
         return back()->with('status', 'Staff baru berhasil ditambahkan.');
     }
@@ -160,16 +180,36 @@ class StudentStaffController extends Controller
         }
 
         $oldType = $user->type;
-        $user->update($updateData);
+        $updateData['name'] = trim($updateData['name']);
+        $updateData['position'] = trim($updateData['position']);
 
-        if ($oldType !== $data['type']) {
-            $user->roles()->detach();
-            if ($data['type'] === 'Student Staff') {
-                $user->assignRole('student-staff');
-            } else {
-                $user->assignRole('staff');
+        DB::transaction(function () use ($user, $updateData, $data, $oldType, $request): void {
+            $user->update($updateData);
+
+            if ($oldType !== $data['type']) {
+                $user->roles()->detach();
+                if ($data['type'] === 'Student Staff') {
+                    $user->assignRole('student-staff');
+                } else {
+                    $user->assignRole('staff');
+                }
             }
-        }
+
+            AuditLog::create([
+                'user_id' => Auth::id(),
+                'action' => 'student_staff.updated',
+                'model_type' => User::class,
+                'model_id' => $user->id,
+                'old_values' => ['type' => $oldType],
+                'new_values' => [
+                    'type' => $data['type'],
+                    'is_active' => $updateData['is_active'],
+                ],
+                'ip_address' => $request->ip(),
+                'user_agent' => $request->userAgent(),
+                'created_at' => now(),
+            ]);
+        });
 
         return back()->with('status', 'Data staff berhasil diperbarui.');
     }

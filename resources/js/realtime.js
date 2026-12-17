@@ -135,7 +135,7 @@ window.SimassRealtime = {
         };
     },
 
-    subscribeUser(userId, { onTicketCreated, onMessage, onStatusUpdated, onConnectionChange } = {}) {
+    subscribeUser(userId, { onTicketCreated, onMessage, onStatusUpdated, onNotification, onConnectionChange } = {}) {
         const stopConn = registerConnectionCallback(onConnectionChange);
         if (!echo || !userId) {
             return stopConn;
@@ -146,6 +146,7 @@ window.SimassRealtime = {
         safeListen(channel, '.ticket.created', onTicketCreated);
         safeListen(channel, '.ticket.message.posted', onMessage);
         safeListen(channel, '.ticket.status.updated', onStatusUpdated);
+        safeListen(channel, '.user.notification.created', onNotification);
 
         return () => {
             stopConn();

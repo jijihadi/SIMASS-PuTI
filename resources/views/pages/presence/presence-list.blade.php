@@ -8,16 +8,51 @@
 
 
 @section('content')
+  @php
+    $presenceSkeletonColumns = [
+        ['label' => 'No', 'align' => 'center', 'type' => 'number'],
+        ['label' => 'Nama', 'type' => 'avatar'],
+        ['label' => 'Tanggal', 'type' => 'text'],
+        ['label' => 'Waktu', 'type' => 'number'],
+        ['label' => 'Durasi', 'type' => 'number'],
+        ['label' => 'AKSI', 'align' => 'center', 'type' => 'actions'],
+    ];
+  @endphp
+
   <!-- ============ VIEW: DAFTAR PRESENSI ============ -->
-  <section id="view-daftar" class="view space-y-4">
+  <section id="view-daftar"
+    x-data="createAsyncListLoader({
+        baseUrl: @js(route('presence.list')),
+        swapSelectors: ['[data-presence-date-banner]', '[data-presence-list-card]'],
+        onInit() {
+            window.__refreshPresenceListLive = () => this.load(window.location.href, { showSkeleton: false, pushHistory: false });
+        },
+        onAfterSwap() {
+            const badge = document.getElementById('presenceListLiveBadge');
+            if (badge && window.SimassRealtime && window.SimassRealtime.isConnected()) {
+                badge.classList.remove('hidden');
+            }
+            if (window.createIcons) window.createIcons();
+        },
+    })"
+    class="view space-y-4">
 
     {{-- ── CARD FILTER ── --}}
     <div class="bg-white dark:bg-gray-900 rounded-2xl border border-gray-200 dark:border-gray-800 overflow-hidden">
-      <form method="GET" action="{{ route('presence.list') }}" class="p-4 lg:p-5 flex flex-col gap-5">
-        <div class="flex flex-col lg:flex-row items-end gap-4 w-full">
-          <div class="w-full lg:w-[30%]">
+      <form x-ref="filterForm" method="GET" action="{{ route('presence.list') }}"
+        @submit.prevent="submitFilters($el)"
+        @expand-search:change="submitFilters($el)"
+        @change="if ($event.target.matches('select, input[type=date]')) submitFilters($el)"
+        class="p-4 lg:p-5 flex flex-col gap-5">
+        <div class="flex flex-col lg:flex-row items-stretch lg:items-end gap-4 w-full">
+          <div class="shrink-0">
+            <label class="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-2">Pencarian</label>
+            <x-expand-search name="search" :value="request('search', '')" trigger-label="Cari Presensi" placeholder="Cari nama, NIM, atau pekerjaan..." />
+          </div>
+
+          <div class="w-full lg:w-[25%] min-w-0">
             <label class="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-2">Filter Nama</label>
-            <select name="user_id" onchange="this.form.submit()"
+            <select name="user_id"
               class="w-full px-4 py-2.5 bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl text-sm outline-none focus:ring-2 focus:ring-telkom-500 transition">
               <option value="all">Semua Student Staff</option>
               @foreach ($users as $u)
@@ -40,11 +75,12 @@
                 class="w-full px-4 py-2.5 bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl text-sm outline-none focus:ring-2 focus:ring-telkom-500 transition text-gray-600 dark:text-gray-300">
             </div>
 
-            <div class="flex items-center gap-2 w-full sm:w-auto">
+            <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
               <x-button type="submit" variant="primary" size="filter">
                 Filter
               </x-button>
-              <x-button variant="ghost" size="filter" href="{{ route('presence.list') }}">
+              <x-button variant="ghost" size="filter" href="{{ route('presence.list') }}"
+                @click.prevent="resetFilters()">
                 Reset
               </x-button>
               <x-button type="button" variant="secondary" icon="download" onclick="exportPdf()" title="Export PDF" />
@@ -57,168 +93,30 @@
           </div>
         </div>
 
-        {{-- Info banner --}}
-        <div
-          class="flex items-center gap-3 px-4 py-3 bg-red-50/80 dark:bg-red-900/20 text-red-700 dark:text-red-400 rounded-xl text-sm border border-red-100 dark:border-red-900/30">
-          <i data-lucide="info" class="w-5 h-5 shrink-0"></i>
-          <p>Menampilkan data presensi dari tanggal <strong>{{ \Carbon\Carbon::parse($startDate)->format('d M Y') }}</strong> sampai <strong>{{ \Carbon\Carbon::parse($endDate)->format('d M Y') }}</strong>.
-          </p>
-        </div>
+        @include('pages.presence.partials.date-banner')
       </form>
     </div>
 
-    {{-- ── CARD TABLE ── --}}
-    <div data-presence-list-card class="bg-white dark:bg-gray-900 rounded-2xl border border-gray-200 dark:border-gray-800 overflow-hidden">
-
-      {{-- Table header / title --}}
-      <div class="px-5 py-4 border-b border-gray-100 dark:border-gray-800 flex items-center justify-between gap-3">
-        <div>
-          <h2 class="font-bold text-base text-gray-900 dark:text-gray-100">Daftar Presensi Student Staff</h2>
-          <p class="text-xs text-gray-500 dark:text-gray-400 mt-0.5">Riwayat presensi berdasarkan rentang tanggal yang
-            dipilih</p>
-        </div>
-        <span id="presenceListLiveBadge"
-          class="hidden inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-900">
-          <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-          <span>Live</span>
-        </span>
+    {{-- ── CARD TABLE WITH SMART SKELETON HANDOFF ── --}}
+    <div class="relative" @click="handlePaginationClick($event)">
+      <div x-show="showSkeleton" x-cloak
+        x-transition:enter="transition duration-150 ease-out"
+        x-transition:enter-start="opacity-0"
+        x-transition:enter-end="opacity-100"
+        class="bg-white dark:bg-gray-900 rounded-2xl border border-gray-200 dark:border-gray-800 overflow-hidden">
+        <x-table-skeleton :rows="6" :show-checkbox="false" :columns="$presenceSkeletonColumns" />
       </div>
 
-      <!-- Table (desktop) -->
-      <div class="hidden md:block overflow-x-auto">
-        <table class="w-full text-sm text-left">
-          <thead
-            class="bg-red-50/50 dark:bg-red-900/10 text-telkom-700 dark:text-telkom-400 text-xs font-bold uppercase tracking-wider border-b border-red-100 dark:border-red-900/30">
-            <tr>
-              <th class="px-5 py-4 w-16 text-center">No</th>
-              <th class="px-5 py-4">Nama</th>
-              <th class="px-5 py-4">Tanggal</th>
-              <th class="px-5 py-4">Waktu</th>
-              <th class="px-5 py-4">Durasi</th>
-              <th class="px-5 py-4 text-center">AKSI</th>
-            </tr>
-          </thead>
-          <tbody class="divide-y divide-gray-100 dark:divide-gray-800" id="tableBody">
-            @foreach ($presensiData as $index => $d)
-              <tr
-                class="border-b border-gray-50 dark:border-gray-800 hover:bg-gray-50 dark:hover:bg-gray-800/50 transition">
-                <td class="px-5 py-3.5 text-center text-gray-500">{{ $index + 1 }}</td>
-                <td class="px-5 py-3.5 font-semibold text-gray-900 dark:text-gray-100">
-                  <div class="flex items-center gap-3">
-                    <div
-                      class="w-8 h-8 rounded-full bg-red-100 dark:bg-red-900/30 text-telkom-600 dark:text-telkom-400 flex items-center justify-center font-bold text-xs uppercase shrink-0">
-                      @php
-                        $name = $d['nama'] ?? 'U';
-                        $words = explode(' ', trim($name));
-                        $initials = count($words) > 1 ? substr($words[0], 0, 1) . substr($words[1], 0, 1) : substr($name, 0, 2);
-                      @endphp
-                      {{ strtoupper($initials) }}
-                    </div>
-                    {{ $d['nama'] ?? '—' }}
-                  </div>
-                </td>
-                <td class="px-5 py-3.5 font-medium text-gray-600 dark:text-gray-400">{{ $d['tgl'] }}</td>
-                <td class="px-5 py-3.5 tabular-nums font-semibold">
-                  <span class="text-green-600">{{ $d['cin'] }}</span> <span class="text-gray-400">-</span> <span
-                    class="text-telkom-600">{{ $d['cout'] }}</span>
-                </td>
-                <td class="px-5 py-3.5 tabular-nums font-semibold text-green-600">{{ $d['durasi'] }}</td>
-                <td class="px-5 py-3.5 text-center">
-                  <div class="flex items-center justify-center gap-1.5">
-                    @if(!$d['is_lengkap'] && Auth::id() === $d['user_id'] && !empty($d['raw_cout']))
-                      <x-button type="button" variant="table-amber" onclick="openLengkapiModal({{ Js::from($d['id']) }}, {{ Js::from($d['raw_cin']) }}, {{ Js::from($d['raw_cout']) }}, {{ Js::from($d['raw_pekerjaan'] ?? '') }})" title="Lengkapi Presensi">Lengkapi</x-button>
-                    @endif
-                    <x-button type="button" variant="table" icon="eye"
-                      onclick="openProofModal({{ Js::from($d['nama'] ?? '') }}, {{ Js::from($d['tgl']) }}, {{ Js::from($d['cin']) }}, {{ Js::from($d['pekerjaan'] ?? '') }}, {{ Js::from($d['foto'] ?? '') }})"
-                      title="Lihat Bukti">
-                      Bukti
-                    </x-button>
-                    @if(Auth::id() === $d['user_id'] || Auth::user()->can('manage-presence'))
-                    <x-button type="button" variant="table-blue" icon="pencil"
-                      onclick="openEditModal({{ Js::from($d['id']) }}, {{ Js::from($d['raw_cin']) }}, {{ Js::from($d['raw_cout']) }}, {{ Js::from($d['pekerjaan'] ?? '') }})" title="Edit">
-                      Edit
-                    </x-button>
-                    <x-button type="button" variant="table-danger" icon="trash-2"
-                      onclick="confirmDelete({{ Js::from($d['id']) }})" title="Hapus">
-                      Hapus
-                    </x-button>
-                    @endif
-                  </div>
-                </td>
-              </tr>
-            @endforeach
-          </tbody>
-        </table>
+      <div x-show="!showSkeleton"
+        class="transition-opacity duration-150 ease-out"
+        :class="isLoading ? 'opacity-60' : 'opacity-100'">
+        @include('pages.presence.partials.list-card')
       </div>
-
-      <!-- Card list (mobile) -->
-      <div class="md:hidden p-4 space-y-4 bg-gray-50 dark:bg-gray-800/20" id="cardList">
-        @foreach ($presensiData as $d)
-          @php $s = $statusMap[$d['status']]; @endphp
-          <div class="bg-white dark:bg-gray-900 p-4 rounded-2xl border border-gray-200 dark:border-gray-800 shadow-sm">
-            <div class="flex items-center justify-between mb-2">
-              <div>
-                <p class="font-bold text-sm text-gray-900 dark:text-gray-100">{{ $d['nama'] ?? '—' }}</p>
-                <p class="font-medium text-xs text-gray-500 mt-0.5">{{ $d['tgl'] }}</p>
-              </div>
-              <span
-                class="px-2 py-0.5 text-xs font-semibold rounded-full {{ $s['cls'] }}">{{ $s['label'] }}</span>
-            </div>
-            <div class="grid grid-cols-3 gap-2 text-xs mt-3">
-              <div>
-                <p class="text-gray-400 dark:text-gray-500 mb-0.5">Masuk</p>
-                <p class="font-semibold tabular-nums text-gray-950 dark:text-gray-100 text-sm">{{ $d['cin'] }}</p>
-              </div>
-              <div>
-                <p class="text-gray-400 dark:text-gray-500 mb-0.5">Pulang</p>
-                <p class="font-semibold tabular-nums text-gray-950 dark:text-gray-100 text-sm">{{ $d['cout'] }}</p>
-              </div>
-              <div>
-                <p class="text-gray-400 dark:text-gray-500 mb-0.5">Durasi</p>
-                <p class="font-semibold tabular-nums text-gray-950 dark:text-gray-100 text-sm">{{ $d['durasi'] }}</p>
-              </div>
-            </div>
-
-            <!-- Action buttons row -->
-            <div class="flex flex-wrap items-center justify-end gap-2 mt-4 pt-3 border-t border-gray-100 dark:border-gray-800/80">
-              <button type="button"
-                onclick="openProofModal(@js($d['nama'] ?? ''), @js($d['tgl']), @js($d['cin']), @js($d['pekerjaan'] ?? ''), @js($d['foto'] ?? ''))"
-                class="flex items-center justify-center p-2 text-gray-500 hover:text-telkom-600 bg-gray-50 hover:bg-telkom-50 dark:bg-gray-850 dark:hover:bg-telkom-950/20 rounded-xl transition"
-                title="Lihat Bukti">
-                <i data-lucide="eye" class="w-4 h-4"></i>
-              </button>
-              @if(!$d['is_lengkap'] && Auth::id() === $d['user_id'] && !empty($d['raw_cout']))
-              <button type="button"
-                onclick="openLengkapiModal(@js($d['id']), @js($d['raw_cin']), @js($d['raw_cout']), @js($d['raw_pekerjaan'] ?? ''))"
-                class="flex items-center justify-center p-2 text-amber-600 hover:text-amber-800 bg-amber-50 hover:bg-amber-100 dark:bg-amber-900/20 dark:hover:bg-amber-900/40 rounded-xl transition"
-                title="Lengkapi">
-                <i data-lucide="pencil" class="w-4 h-4"></i>
-              </button>
-              @endif
-              @if(Auth::id() === $d['user_id'] || Auth::user()->can('manage-presence'))
-              <button type="button"
-                onclick="openEditModal(@js($d['id']), @js($d['raw_cin']), @js($d['raw_cout']), @js($d['pekerjaan'] ?? ''))"
-                class="flex items-center justify-center p-2 text-gray-500 hover:text-blue-600 bg-gray-50 hover:bg-blue-50 dark:bg-gray-850 dark:hover:bg-blue-950/20 rounded-xl transition"
-                title="Edit">
-                <i data-lucide="pencil" class="w-4 h-4"></i>
-              </button>
-              <button type="button"
-                onclick="confirmDelete(@js($d['id']))"
-                class="flex items-center justify-center p-2 text-gray-500 hover:text-red-600 bg-gray-50 hover:bg-red-50 dark:bg-gray-850 dark:hover:bg-red-950/20 rounded-xl transition"
-                title="Hapus">
-                <i data-lucide="trash-2" class="w-4 h-4"></i>
-              </button>
-              @endif
-            </div>
-          </div>
-        @endforeach
-      </div>
-
     </div>
   </section>
 
   <!-- Modal Bukti Kehadiran -->
-  <x-modal id="proofModal" size="sm" title="Bukti Kehadiran" bodyClass="!p-0" headerClass="p-4 border-b border-gray-100 dark:border-gray-800">
+  <x-modal id="proofModal" size="sm" title="Bukti Kehadiran" body-class="!p-0" header-class="p-4 border-b border-gray-100 dark:border-gray-800">
     <div class="p-4 space-y-4">
       <!-- Image placeholder -->
       <div class="aspect-video bg-gray-100 dark:bg-gray-800 rounded-2xl overflow-hidden relative shadow-inner">
@@ -239,22 +137,23 @@
   </x-modal>
 
   <!-- Modal Alert / Warning -->
-  <x-modal id="alertModal" size="sm" title="Perhatian" showCloseButton="true">
+  <x-modal id="alertModal" size="sm" title="Perhatian" show-close-button="true">
     <div class="flex flex-col items-center text-center p-4">
       <div class="w-12 h-12 bg-amber-50 dark:bg-amber-950/30 text-amber-500 rounded-full flex items-center justify-center mb-4">
-        <i data-lucide="alert-triangle" class="w-6 h-6"></i>
+        <iconify-icon icon="lucide:alert-triangle" class="text-2xl" aria-hidden="true"></iconify-icon>
       </div>
       <p id="alertModalMessage" class="text-sm font-medium text-gray-600 dark:text-gray-400 leading-relaxed">
         Pesan alert.
       </p>
-      <button type="button" onclick="closeModal('alertModal')" class="mt-6 w-full py-2.5 bg-gray-900 dark:bg-white text-white dark:text-gray-950 rounded-xl text-sm font-bold active:scale-95 transition-all shadow-md">
+      <x-button type="button" variant="secondary" size="lg" onclick="closeModal('alertModal')"
+        class="mt-6 w-full !bg-gray-900 dark:!bg-white !text-white dark:!text-gray-950 shadow-md">
         Mengerti
-      </button>
+      </x-button>
     </div>
   </x-modal>
 
   <!-- Edit Modal -->
-  <x-modal id="editModal" size="sm" title="Edit Presensi" bodyClass="!p-0" headerClass="p-4 border-b border-gray-100 dark:border-gray-800">
+  <x-modal id="editModal" size="sm" title="Edit Presensi" body-class="!p-0" header-class="p-4 border-b border-gray-100 dark:border-gray-800">
     <form id="editForm" method="POST">
       @csrf
       @method('PUT')
@@ -281,7 +180,7 @@
 
   @can('manage-presence')
   <!-- Manual Entry Modal -->
-  <x-modal id="manualModal" size="sm" title="Tambah Presensi Manual" bodyClass="!p-0" headerClass="p-4 border-b border-gray-100 dark:border-gray-800">
+  <x-modal id="manualModal" size="sm" title="Tambah Presensi Manual" body-class="!p-0" header-class="p-4 border-b border-gray-100 dark:border-gray-800">
     <form method="POST" action="{{ route('presence.manual') }}">
       @csrf
       <div class="p-5 space-y-4">
@@ -313,15 +212,15 @@
         </div>
       </div>
       <div class="p-4 border-t border-gray-100 dark:border-gray-800 flex justify-end gap-2">
-        <button type="button" onclick="closeModal('manualModal')" class="px-4 py-2 text-sm font-semibold text-gray-600 bg-gray-100 hover:bg-gray-200 rounded-xl transition">Batal</button>
-        <button type="submit" class="px-4 py-2 text-sm font-semibold text-white gradient-telkom rounded-xl shadow-lg hover:opacity-90 transition">Simpan</button>
+        <x-button type="button" variant="secondary" size="md" onclick="closeModal('manualModal')">Batal</x-button>
+        <x-button type="submit" variant="primary" size="md">Simpan</x-button>
       </div>
     </form>
   </x-modal>
   @endcan
 
   <!-- Lengkapi Modal -->
-  <x-modal id="lengkapiModal" size="sm" title="Lengkapi Presensi" bodyClass="!p-0" headerClass="p-4 border-b border-gray-100 dark:border-gray-800">
+  <x-modal id="lengkapiModal" size="sm" title="Lengkapi Presensi" body-class="!p-0" header-class="p-4 border-b border-gray-100 dark:border-gray-800">
     <form id="lengkapiForm" method="POST" enctype="multipart/form-data">
       @csrf
       @method('PUT')
@@ -341,7 +240,7 @@
             <img id="lengkapiPreview" class="w-full h-full object-cover hidden" />
             
             <button type="button" id="startCameraBtn" onclick="startCamera()" class="absolute flex flex-col items-center justify-center text-gray-400 hover:text-telkom-600 transition">
-              <i data-lucide="camera" class="w-8 h-8 mb-1"></i>
+              <iconify-icon icon="lucide:camera" class="text-[32px] mb-1" aria-hidden="true"></iconify-icon>
               <span class="text-xs font-medium">Buka Kamera</span>
             </button>
           </div>
@@ -355,8 +254,8 @@
         <input type="hidden" name="jam_pulang" id="lengkapiJamPulang">
       </div>
       <div class="p-4 border-t border-gray-100 dark:border-gray-800 flex justify-end gap-2">
-        <button type="button" onclick="closeModal('lengkapiModal')" class="px-4 py-2 text-sm font-semibold text-gray-600 bg-gray-100 hover:bg-gray-200 rounded-xl transition">Batal</button>
-        <button type="submit" class="px-4 py-2 text-sm font-semibold text-white gradient-telkom rounded-xl shadow-lg hover:opacity-90 transition">Simpan</button>
+        <x-button type="button" variant="secondary" size="md" onclick="closeModal('lengkapiModal')">Batal</x-button>
+        <x-button type="submit" variant="primary" size="md">Simpan</x-button>
       </div>
     </form>
   </x-modal>
@@ -466,7 +365,10 @@
         })
         .catch(err => {
           console.error("Camera access denied:", err);
-          alert("Gagal mengakses kamera. Pastikan izin kamera telah diberikan.");
+          window.appSwal('Izin kamera ditolak atau perangkat kamera sedang digunakan aplikasi lain. Aktifkan izin kamera browser lalu coba lagi.', {
+            icon: 'error',
+            title: 'Kamera tidak dapat diakses'
+          });
           startBtn.classList.remove('hidden');
           video.classList.add('hidden');
           captureBtn.classList.add('hidden');
@@ -531,23 +433,9 @@
       function refreshPresenceList() {
         clearTimeout(refreshTimer);
         refreshTimer = setTimeout(() => {
-          fetch(window.location.href, { headers: { 'X-Requested-With': 'XMLHttpRequest' } })
-            .then(res => res.ok ? res.text() : null)
-            .then(html => {
-              if (!html) return;
-              const doc = new DOMParser().parseFromString(html, 'text/html');
-              const nextCard = doc.querySelector('[data-presence-list-card]');
-              const currCard = document.querySelector('[data-presence-list-card]');
-              if (nextCard && currCard) {
-                currCard.innerHTML = nextCard.innerHTML;
-                const updatedBadge = document.getElementById('presenceListLiveBadge');
-                if (updatedBadge && window.SimassRealtime.isConnected()) {
-                  updatedBadge.classList.remove('hidden');
-                }
-                if (window.createIcons) window.createIcons();
-              }
-            })
-            .catch(() => {});
+          if (typeof window.__refreshPresenceListLive === 'function') {
+            window.__refreshPresenceListLive();
+          }
         }, 300);
       }
 

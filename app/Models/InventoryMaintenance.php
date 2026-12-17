@@ -18,6 +18,7 @@ class InventoryMaintenance extends Model
         'inventory_item_id',
         'ticket_id',
         'bulk_batch_id',
+        'escalated_to_procurement_id',
         'type',
         'status',
         'result_condition',
@@ -51,6 +52,11 @@ class InventoryMaintenance extends Model
     public function performer(): BelongsTo
     {
         return $this->belongsTo(User::class, 'performed_by');
+    }
+
+    public function escalatedProcurement(): BelongsTo
+    {
+        return $this->belongsTo(InventoryProcurement::class, 'escalated_to_procurement_id');
     }
 
     public function statusEnum(): ?MaintenanceStatus

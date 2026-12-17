@@ -28,7 +28,7 @@ class SyncPermissions extends Command
      */
     public function handle(): int
     {
-        $this->info('🔄 Memulai sinkronisasi peran (roles) dan hak akses (permissions)...');
+        $this->info('Memulai sinkronisasi peran (roles) dan hak akses (permissions)...');
 
         // Clear Spatie permission cache
         app()[PermissionRegistrar::class]->forgetCachedPermissions();
@@ -70,7 +70,7 @@ class SyncPermissions extends Command
                 $totalPermissions++;
             }
         }
-        $this->info("✓ {$totalPermissions} permissions terverifikasi/terdaftar.");
+        $this->info("OK: {$totalPermissions} permissions terverifikasi/terdaftar.");
 
         // 2. Roles and their assigned permissions
         $roleDefinitions = [
@@ -143,7 +143,7 @@ class SyncPermissions extends Command
         $this->table(['Role', 'Jumlah Permissions', 'Keterangan'], $tableData);
 
         $this->newLine();
-        $this->info('✅ Seluruh roles dan permissions berhasil disinkronisasi tanpa mengubah data pengguna.');
+        $this->info('Seluruh roles dan permissions berhasil disinkronisasi tanpa mengubah data pengguna.');
 
         return Command::SUCCESS;
     }

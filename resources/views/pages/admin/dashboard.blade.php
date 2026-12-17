@@ -21,8 +21,7 @@
                 class="group block p-5 rounded-2xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 shadow-sm hover:border-gray-400 dark:hover:border-gray-600 transition">
                 <div class="flex items-center justify-between text-gray-500 dark:text-gray-400">
                     <span class="text-xs font-semibold">Total Pengguna</span>
-                    <i data-lucide="users"
-                        class="w-4 h-4 text-gray-400 group-hover:text-gray-900 dark:group-hover:text-white transition"></i>
+                    <iconify-icon icon="lucide:users" class="text-base text-gray-400 group-hover:text-gray-900 dark:group-hover:text-white transition" aria-hidden="true"></iconify-icon>
                 </div>
                 <p class="text-2xl font-extrabold text-gray-900 dark:text-white mt-2">{{ \App\Models\User::count() }}</p>
                 <p class="text-xs text-gray-400 mt-1">{{ \App\Models\User::where('is_active', true)->count() }} pengguna
@@ -33,8 +32,7 @@
                 class="group block p-5 rounded-2xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 shadow-sm hover:border-telkom-500 dark:hover:border-telkom-500 transition">
                 <div class="flex items-center justify-between text-gray-500 dark:text-gray-400">
                     <span class="text-xs font-semibold">Modul Portal</span>
-                    <i data-lucide="layout-grid"
-                        class="w-4 h-4 text-gray-400 group-hover:text-telkom-600 dark:group-hover:text-telkom-400 transition"></i>
+                    <iconify-icon icon="lucide:layout-grid" class="text-base text-gray-400 group-hover:text-telkom-600 dark:group-hover:text-telkom-400 transition" aria-hidden="true"></iconify-icon>
                 </div>
                 <p class="text-2xl font-extrabold text-gray-900 dark:text-white mt-2">
                     {{ \App\Models\PortalModule::count() }}</p>
@@ -45,8 +43,7 @@
                 class="group block p-5 rounded-2xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 shadow-sm hover:border-gray-400 dark:hover:border-gray-600 transition">
                 <div class="flex items-center justify-between text-gray-500 dark:text-gray-400">
                     <span class="text-xs font-semibold">Role Terdaftar</span>
-                    <i data-lucide="shield"
-                        class="w-4 h-4 text-gray-400 group-hover:text-gray-900 dark:group-hover:text-white transition"></i>
+                    <iconify-icon icon="lucide:shield" class="text-base text-gray-400 group-hover:text-gray-900 dark:group-hover:text-white transition" aria-hidden="true"></iconify-icon>
                 </div>
                 <p class="text-2xl font-extrabold text-gray-900 dark:text-white mt-2">
                     {{ \Spatie\Permission\Models\Role::count() }}</p>
@@ -57,8 +54,7 @@
                 class="group block p-5 rounded-2xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 shadow-sm hover:border-gray-400 dark:hover:border-gray-600 transition">
                 <div class="flex items-center justify-between text-gray-500 dark:text-gray-400">
                     <span class="text-xs font-semibold">Audit Logs</span>
-                    <i data-lucide="history"
-                        class="w-4 h-4 text-gray-400 group-hover:text-gray-900 dark:group-hover:text-white transition"></i>
+                    <iconify-icon icon="lucide:history" class="text-base text-gray-400 group-hover:text-gray-900 dark:group-hover:text-white transition" aria-hidden="true"></iconify-icon>
                 </div>
                 <p class="text-2xl font-extrabold text-gray-900 dark:text-white mt-2">{{ \App\Models\AuditLog::count() }}
                 </p>
@@ -79,12 +75,12 @@
         <div class="p-5 rounded-2xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 shadow-sm space-y-3">
             <div class="flex items-center justify-between gap-3 flex-wrap">
                 <div class="flex items-center gap-2">
-                    <i data-lucide="activity" class="w-4 h-4 text-telkom-600 dark:text-telkom-400"></i>
+                    <iconify-icon icon="lucide:activity" class="text-base text-telkom-600 dark:text-telkom-400" aria-hidden="true"></iconify-icon>
                     <h2 class="text-sm font-bold text-gray-900 dark:text-white">Kesehatan Realtime & Queue</h2>
                 </div>
                 <span id="adminWsStatusBadge"
                     class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-gray-100 dark:bg-gray-800 text-gray-500 dark:text-gray-400">
-                    <span id="adminWsStatusDot" class="w-2 h-2 rounded-full bg-amber-500"></span>
+                    <iconify-icon id="adminWsStatusDot" icon="lucide:radio" class="text-xs shrink-0 text-amber-500" aria-hidden="true"></iconify-icon>
                     <span id="adminWsStatusLabel">Memeriksa WebSocket...</span>
                 </span>
             </div>
@@ -125,7 +121,7 @@
                     class="group p-5 rounded-2xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 shadow-xs hover:border-telkom-500 dark:hover:border-telkom-500 transition flex items-start gap-4">
                     <div
                         class="w-11 h-11 rounded-xl bg-telkom-50 dark:bg-telkom-950 text-telkom-700 dark:text-telkom-400 flex items-center justify-center shrink-0">
-                        <i data-lucide="layout-grid" class="w-5 h-5"></i>
+                        <iconify-icon icon="lucide:layout-grid" class="text-xl" aria-hidden="true"></iconify-icon>
                     </div>
                     <div>
                         <h3
@@ -140,7 +136,7 @@
                     class="group p-5 rounded-2xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 shadow-xs hover:border-gray-400 dark:hover:border-gray-600 transition flex items-start gap-4">
                     <div
                         class="w-11 h-11 rounded-xl bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
-                        <i data-lucide="users" class="w-5 h-5"></i>
+                        <iconify-icon icon="lucide:users" class="text-xl" aria-hidden="true"></iconify-icon>
                     </div>
                     <div>
                         <h3
@@ -155,7 +151,7 @@
                     class="group p-5 rounded-2xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 shadow-xs hover:border-gray-400 dark:hover:border-gray-600 transition flex items-start gap-4">
                     <div
                         class="w-11 h-11 rounded-xl bg-purple-50 dark:bg-purple-950/60 text-purple-600 dark:text-purple-400 flex items-center justify-center shrink-0">
-                        <i data-lucide="database" class="w-5 h-5"></i>
+                        <iconify-icon icon="lucide:database" class="text-xl" aria-hidden="true"></iconify-icon>
                     </div>
                     <div>
                         <h3
@@ -170,7 +166,7 @@
                     class="group p-5 rounded-2xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 shadow-xs hover:border-gray-400 dark:hover:border-gray-600 transition flex items-start gap-4">
                     <div
                         class="w-11 h-11 rounded-xl bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
-                        <i data-lucide="shield-check" class="w-5 h-5"></i>
+                        <iconify-icon icon="lucide:shield-check" class="text-xl" aria-hidden="true"></iconify-icon>
                     </div>
                     <div>
                         <h3
@@ -185,7 +181,7 @@
                     class="group p-5 rounded-2xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 shadow-xs hover:border-gray-400 dark:hover:border-gray-600 transition flex items-start gap-4">
                     <div
                         class="w-11 h-11 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
-                        <i data-lucide="history" class="w-5 h-5"></i>
+                        <iconify-icon icon="lucide:history" class="text-xl" aria-hidden="true"></iconify-icon>
                     </div>
                     <div>
                         <h3
@@ -215,11 +211,11 @@
             window.SimassRealtime.onConnectionChange((connected, state) => {
                 if (connected) {
                     badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-900';
-                    dot.className = 'w-2 h-2 rounded-full bg-emerald-500 animate-pulse';
+                    dot.className = 'text-xs shrink-0 text-emerald-500';
                     label.textContent = 'WebSocket Live';
                 } else {
                     badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-gray-100 dark:bg-gray-800 text-gray-500 dark:text-gray-400';
-                    dot.className = 'w-2 h-2 rounded-full bg-amber-500';
+                    dot.className = 'text-xs shrink-0 text-amber-500';
                     label.textContent = state === 'disabled' ? 'Reverb Belum Aktif' : 'WebSocket Offline';
                 }
             });

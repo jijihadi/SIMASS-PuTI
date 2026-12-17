@@ -20,6 +20,12 @@ Route::prefix('v1/luna')
         Route::post('/tickets/{ticket_number}/reply', [LunaTicketApiController::class, 'reply'])->name('tickets.reply');
         Route::post('/tickets/{ticket_number}/cancel', [LunaTicketApiController::class, 'cancel'])->name('tickets.cancel');
 
+        // Technician Hotline Actions (WhatsApp -> SIMASS API)
+        Route::get('/technicians/tickets', [LunaTicketApiController::class, 'technicianTickets'])->name('technicians.tickets');
+        Route::post('/tickets/{ticket_number}/technician-reply', [LunaTicketApiController::class, 'technicianReply'])->name('tickets.technician-reply');
+        Route::post('/tickets/{ticket_number}/status', [LunaTicketApiController::class, 'technicianStatus'])->name('tickets.status');
+        Route::post('/tickets/{ticket_number}/complete', [LunaTicketApiController::class, 'completeByTechnician'])->name('tickets.complete');
+
         // Realtime (Reverb) — tanda tangan channel luna.tickets
         Route::post('/realtime/auth', LunaRealtimeAuthController::class)->name('realtime.auth');
 

@@ -16,6 +16,9 @@ Route::get('/status/snapshot', [PublicLandingController::class, 'snapshot'])
     ->middleware('throttle:60,1')
     ->name('landing.snapshot');
 
+// Public Vendor RFQ Quotation Portal (token-gated, no auth required)
+require __DIR__.'/public_rfq.php';
+
 // ---------------------------------------------------------
 // Authentication Routes (guest only)
 // ---------------------------------------------------------
@@ -33,6 +36,9 @@ Route::post('/logout', [LoginController::class, 'logout'])
 // ---------------------------------------------------------
 Route::middleware('auth')->group(function () {
     Route::get('/portal', [PortalController::class, 'index'])->name('portal');
+
+    // Standardized Notifications Routes
+    require __DIR__.'/notifications.php';
 
     // Presence Routes
     require __DIR__.'/presence.php';

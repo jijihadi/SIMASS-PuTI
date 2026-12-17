@@ -37,6 +37,12 @@ Route::prefix('inventory')->name('inventory.')->group(function () {
     Route::patch('/bulk-maintenances/{batch}/complete', [BulkMaintenanceController::class, 'complete'])->name('bulk.complete')->middleware('can:manage-maintenance');
     Route::patch('/bulk-maintenances/{batch}/cancel', [BulkMaintenanceController::class, 'cancel'])->name('bulk.cancel')->middleware('can:manage-maintenance');
 
+    // Configurable Routine Maintenance Schedules & Reminders
+    require __DIR__.'/maintenance_schedules.php';
+
+    // Procurement & Vendor RFQ (Stage 3)
+    require __DIR__.'/procurement.php';
+
     // Asset Detail & CRUD
     Route::get('/{item}', [InventoryController::class, 'show'])->name('show')->middleware('can:view-inventory');
     Route::put('/{item}', [InventoryController::class, 'update'])->name('update')->middleware('can:manage-inventory');

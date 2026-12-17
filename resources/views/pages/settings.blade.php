@@ -69,9 +69,9 @@
       </div>
 
       <div class="pt-4 border-t border-gray-100 dark:border-gray-800 flex justify-end">
-        <button type="submit" class="px-6 py-2.5 gradient-telkom text-white font-bold rounded-xl shadow-lg shadow-telkom-600/30 hover:opacity-90 transition active:scale-95">
+        <x-button type="submit" variant="primary" size="lg">
           Simpan Pengaturan
-        </button>
+        </x-button>
       </div>
     </form>
   </div>
@@ -80,9 +80,9 @@
     $seasonalMode = old('seasonal_effect', $settings['seasonal_effect'] ?? 'auto');
     $seasonalOptions = [
       'auto' => ['Otomatis per bulan', 'Des: salju · Sep–Okt: daun gugur · Nov, Jan–Mar: hujan · lainnya: mati'],
-      'snow' => ['Salju ❄️', 'Paksa salju, abaikan bulan'],
-      'leaves' => ['Daun gugur 🍂', 'Paksa daun gugur, abaikan bulan'],
-      'rain' => ['Hujan 🌧️', 'Paksa hujan, abaikan bulan'],
+      'snow' => ['Salju', 'Paksa salju, abaikan bulan'],
+      'leaves' => ['Daun gugur', 'Paksa daun gugur, abaikan bulan'],
+      'rain' => ['Hujan', 'Paksa hujan, abaikan bulan'],
       'off' => ['Mati', 'Tanpa efek sama sekali'],
     ];
     $seasonalNow = \App\Models\Setting::seasonalEffect();
@@ -112,9 +112,9 @@
       </div>
 
       <div class="pt-4 border-t border-gray-100 dark:border-gray-800 flex justify-end">
-        <button type="submit" class="px-6 py-2.5 gradient-telkom text-white font-bold rounded-xl shadow-lg shadow-telkom-600/30 hover:opacity-90 transition active:scale-95">
+        <x-button type="submit" variant="primary" size="lg">
           Simpan Efek
-        </button>
+        </x-button>
       </div>
     </form>
   </div>

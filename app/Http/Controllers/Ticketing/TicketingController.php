@@ -20,6 +20,7 @@ use App\Models\User;
 use App\Services\InventorySyncService;
 use App\Services\LunaAiService;
 use App\Services\TicketAssignmentService;
+use App\Services\TicketWorkflowService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -34,8 +35,14 @@ class TicketingController extends Controller
     public function __construct(
         public LunaAiService $lunaAi,
         public TicketAssignmentService $assignmentService,
-        public InventorySyncService $inventorySync
+        public InventorySyncService $inventorySync,
+        public ?TicketWorkflowService $ticketWorkflow = null,
     ) {}
+
+    private function ticketWorkflow(): TicketWorkflowService
+    {
+        return $this->ticketWorkflow ??= app(TicketWorkflowService::class);
+    }
 
     /**
      * Overview & Key Stats
@@ -262,7 +269,7 @@ class TicketingController extends Controller
                     'ticket_id' => $ticket->id,
                     'user_id' => null,
                     'sender_type' => 'ai_luna',
-                    'message' => "Halo! Saya **Luna AI** dari PuTI Surabaya. Laporan Anda telah kami terima dan tercatat dengan nomor **{$ticket->ticket_number}**.\n\nKarena layanan **{$ticket->service_item}** memerlukan sinkronisasi pada sistem terpusat, tim PuTI Surabaya sedang mengawal dan mengoordinasikan laporan Anda bersama tim sistem terpusat Telkom University. Perkembangan penanganan akan kami informasikan langsung di thread ini. 😊",
+                    'message' => "Halo! Saya **Luna AI** dari PuTI Surabaya. Laporan Anda telah kami terima dan tercatat dengan nomor **{$ticket->ticket_number}**.\n\nKarena layanan **{$ticket->service_item}** memerlukan sinkronisasi pada sistem terpusat, tim PuTI Surabaya sedang mengawal dan mengoordinasikan laporan Anda bersama tim sistem terpusat Telkom University. Perkembangan penanganan akan kami informasikan langsung di thread ini.",
                 ]);
 
                 TicketSlaLog::create([
@@ -305,7 +312,21 @@ class TicketingController extends Controller
             $query->where('status', $request->status);
         }
 
+        if ($request->filled('search')) {
+            $term = '%'.trim((string) $request->input('search')).'%';
+            $query->where(static function ($q) use ($term): void {
+                $q->where('ticket_number', 'like', $term)
+                    ->orWhere('title', 'like', $term)
+                    ->orWhere('location', 'like', $term)
+                    ->orWhere('service_item', 'like', $term);
+            });
+        }
+
         $tickets = $query->paginate(10)->withQueryString();
+
+        if ($request->boolean('partial') || $request->header('X-Partial-Fragment') === '1') {
+            return view('pages.ticketing.partials.my-tickets-table', compact('tickets'));
+        }
 
         return view('pages.ticketing.my-tickets', compact('tickets'));
     }
@@ -723,180 +744,18 @@ class TicketingController extends Controller
             'asset_outcomes.*.note' => ['nullable', 'string', 'max:500'],
         ]);
 
-        $currentEnum = $ticket->statusEnum() ?? TicketStatus::Open;
         $newEnum = TicketStatus::from($validated['status']);
 
-        if ($currentEnum === $newEnum || ! $currentEnum->canTransitionTo($newEnum)) {
-            throw ValidationException::withMessages([
-                'status' => "Perubahan status dari {$currentEnum->label()} ke {$newEnum->label()} tidak diizinkan.",
-            ]);
-        }
-
-        $normalizedOutcomes = [];
-        if (in_array($newEnum, [TicketStatus::Finished, TicketStatus::Failed], true) && ! empty($validated['asset_outcomes'])) {
-            $linkedIds = $ticket->linkedInventoryItems()->pluck('id')->all();
-            $claimedReplacements = [];
-
-            foreach ($validated['asset_outcomes'] as $rawItemId => $outcome) {
-                $itemId = (int) $rawItemId;
-                if (! in_array($itemId, $linkedIds, true)) {
-                    continue;
-                }
-
-                $action = (string) ($outcome['action'] ?? '');
-                $replacementId = ! empty($outcome['replacement_inventory_item_id'])
-                    ? (int) $outcome['replacement_inventory_item_id']
-                    : null;
-
-                if ($action === TicketAssetResolution::Replaced->value) {
-                    if ($replacementId === null) {
-                        throw ValidationException::withMessages([
-                            "asset_outcomes.{$itemId}.replacement_inventory_item_id" => 'Aset pengganti wajib dipilih ketika status aset adalah Diganti Aset Lain.',
-                        ]);
-                    }
-
-                    if ($replacementId === $itemId) {
-                        throw ValidationException::withMessages([
-                            "asset_outcomes.{$itemId}.replacement_inventory_item_id" => 'Aset pengganti tidak boleh sama dengan aset yang rusak.',
-                        ]);
-                    }
-
-                    if (in_array($replacementId, $claimedReplacements, true)) {
-                        throw ValidationException::withMessages([
-                            "asset_outcomes.{$itemId}.replacement_inventory_item_id" => 'Satu aset pengganti hanya dapat menggantikan satu aset rusak dalam tiket yang sama.',
-                        ]);
-                    }
-
-                    $replacement = InventoryItem::find($replacementId);
-                    if (! $replacement
-                        || $replacement->status === InventoryStatus::Retired->value
-                        || in_array($replacement->condition, [InventoryCondition::Retired->value, InventoryCondition::Damaged->value], true)
-                    ) {
-                        throw ValidationException::withMessages([
-                            "asset_outcomes.{$itemId}.replacement_inventory_item_id" => 'Aset pengganti harus berada dalam kondisi baik dan bukan aset rusak atau afkir.',
-                        ]);
-                    }
-
-                    $claimedReplacements[] = $replacementId;
-                }
-
-                $normalizedOutcomes[$itemId] = [
-                    'action' => $action,
-                    'replacement_inventory_item_id' => $replacementId,
-                    'note' => isset($outcome['note']) ? trim((string) $outcome['note']) : null,
-                ];
-            }
-        }
-
-        $now = now();
-        $updateData = [
-            'status' => $newEnum->value,
-        ];
-
-        if (! empty($validated['central_ticket_ref'])) {
-            $updateData['central_ticket_ref'] = $validated['central_ticket_ref'];
-        }
-
-        if (! empty($validated['status_note'])) {
-            $updateData['status_note'] = $validated['status_note'];
-        }
-
-        if ($newEnum === TicketStatus::Canceled) {
-            $updateData['cancel_reason'] = $validated['cancel_reason'];
-            $updateData['transferred_unit'] = $validated['cancel_reason'] === 'transferred_unit'
-                ? $validated['transferred_unit']
-                : null;
-        }
-
-        if ($newEnum === TicketStatus::Redirected) {
-            $updateData['scope'] = 'escalated_central';
-            $updateData['authority'] = 'central';
-        } elseif ($currentEnum === TicketStatus::Redirected && $newEnum === TicketStatus::InProgress) {
-            $updateData['scope'] = 'internal_surabaya';
-            $updateData['authority'] = 'local';
-        } elseif ($ticket->scope === 'needs_clarification' && $newEnum === TicketStatus::InProgress) {
-            $updateData['scope'] = 'internal_surabaya';
-        }
-
-        // SLA Handling based on transition
-        if ($newEnum->stopsSla()) {
-            $updateData['resolved_at'] = $now;
-        } elseif ($currentEnum === TicketStatus::Failed && $newEnum === TicketStatus::InProgress) {
-            $updateData['resolved_at'] = null;
-        }
-
-        // Auto claim ticket if staff moves it to in_progress and not assigned
-        if ($newEnum === TicketStatus::InProgress && ! $ticket->assigned_to) {
-            $updateData['assigned_to'] = $user->id;
-        }
-
-        DB::transaction(function () use (
-            $ticket,
-            $user,
-            $newEnum,
-            $now,
-            $validated,
-            $updateData,
-            $normalizedOutcomes
-        ): void {
-            if ($newEnum->pausesSla() && ! $ticket->sla_paused_at) {
-                $updateData['sla_paused_at'] = $now;
-
-                TicketSlaLog::create([
-                    'ticket_id' => $ticket->id,
-                    'paused_at' => $now,
-                    'reason' => 'Koordinasi Sistem Terpusat',
-                    'created_by' => $user->id,
-                ]);
-            } elseif (! $newEnum->pausesSla() && $ticket->sla_paused_at) {
-                $duration = (int) $ticket->sla_paused_at->diffInMinutes($now);
-                if ($ticket->sla_due_at && ! $newEnum->stopsSla()) {
-                    $updateData['sla_due_at'] = $ticket->sla_due_at->copy()->addMinutes($duration);
-                } elseif (! $ticket->sla_due_at && $newEnum === TicketStatus::InProgress) {
-                    $updateData['sla_due_at'] = $now->copy()->addHours(24);
-                }
-
-                $activeLog = $ticket->slaLogs()->whereNull('resumed_at')->latest()->first();
-                if ($activeLog) {
-                    $activeLog->update([
-                        'resumed_at' => $now,
-                        'duration_minutes' => $duration,
-                    ]);
-                }
-
-                $updateData['sla_paused_at'] = null;
-            }
-
-            $ticket->update($updateData);
-            $assetSummaries = $this->inventorySync->syncFromTicket(
-                $ticket,
-                $user,
-                $validated['status_note'] ?? null,
-                $normalizedOutcomes
-            );
-
-            $detailNote = '';
-            if ($newEnum === TicketStatus::Canceled) {
-                if ($ticket->cancel_reason === 'transferred_unit' && $ticket->transferred_unit) {
-                    $detailNote = " (Dialihkan ke unit kampus: **{$ticket->transferred_unit}**)";
-                } else {
-                    $detailNote = ' (Dibatalkan / diselesaikan mandiri oleh pelapor)';
-                }
-            }
-            if (! empty($validated['status_note'])) {
-                $detailNote .= "\n\n*Catatan:* {$validated['status_note']}";
-            }
-            if (! empty($assetSummaries) && in_array($newEnum, [TicketStatus::Finished, TicketStatus::Failed], true)) {
-                $detailNote .= "\n\n**Ringkasan Aset:**\n• ".implode("\n• ", $assetSummaries);
-            }
-
-            TicketMessage::create([
-                'ticket_id' => $ticket->id,
-                'user_id' => $user->id,
-                'sender_type' => 'system',
-                'message' => "ℹ️ **Status Diperbarui:** Status tiket diubah menjadi **{$ticket->user_status_label}** oleh **{$user->name}**{$detailNote}.",
-            ]);
-        });
+        $this->ticketWorkflow()->transitionStatus(
+            ticket: $ticket,
+            newEnum: $newEnum,
+            actor: $user,
+            payload: $validated,
+            allowDirectCompletionFromOpen: false,
+            channelSuffix: null,
+            ipAddress: $request->ip(),
+            userAgent: $request->userAgent(),
+        );
 
         return back()->with('success', 'Status tiket berhasil diperbarui.');
     }
@@ -951,7 +810,7 @@ class TicketingController extends Controller
             'ticket_id' => $ticket->id,
             'user_id' => $user->id,
             'sender_type' => 'system',
-            'message' => "🚫 **Tiket Dibatalkan:** Pelapor (**{$user->name}**) membatalkan tiket ini karena kendala telah teratasi atau tidak lagi memerlukan penanganan.{$noteSuffix}",
+            'message' => "**Tiket Dibatalkan:** Pelapor (**{$user->name}**) membatalkan tiket ini karena kendala telah teratasi atau tidak lagi memerlukan penanganan.{$noteSuffix}",
         ]);
 
         return back()->with('success', 'Tiket berhasil dibatalkan.');
@@ -1006,7 +865,7 @@ class TicketingController extends Controller
                 'ticket_id' => $ticket->id,
                 'user_id' => $user->id,
                 'sender_type' => 'system',
-                'message' => "🔄 **Pengalihan Wewenang:** Tiket dialihkan ke **Koordinasi Sistem Terpusat**{$refText}.\n\n*Catatan teknisi:* {$validated['override_notes']}",
+                'message' => "**Pengalihan Wewenang:** Tiket dialihkan ke **Koordinasi Sistem Terpusat**{$refText}.\n\n*Catatan teknisi:* {$validated['override_notes']}",
             ]);
         } else {
             // Revert back to local Surabaya
@@ -1042,7 +901,7 @@ class TicketingController extends Controller
                 'ticket_id' => $ticket->id,
                 'user_id' => $user->id,
                 'sender_type' => 'system',
-                'message' => "🔄 **Pengalihan Wewenang:** Tiket ditarik kembali untuk **ditangani secara lokal** oleh teknisi PuTI Surabaya.\n\n*Catatan teknisi:* {$validated['override_notes']}",
+                'message' => "**Pengalihan Wewenang:** Tiket ditarik kembali untuk **ditangani secara lokal** oleh teknisi PuTI Surabaya.\n\n*Catatan teknisi:* {$validated['override_notes']}",
             ]);
         }
 
@@ -1105,14 +964,14 @@ class TicketingController extends Controller
                     'ticket_id' => $ticket->id,
                     'user_id' => $user->id,
                     'sender_type' => 'system',
-                    'message' => "📦 **Sinkronisasi Inventaris:** Tiket ditautkan ke **{$count} aset**: {$summary} oleh **{$user->name}**.",
+                    'message' => "**Sinkronisasi Inventaris:** Tiket ditautkan ke **{$count} aset**: {$summary} oleh **{$user->name}**.",
                 ]);
             } else {
                 TicketMessage::create([
                     'ticket_id' => $ticket->id,
                     'user_id' => $user->id,
                     'sender_type' => 'system',
-                    'message' => "📦 **Sinkronisasi Inventaris:** Seluruh tautan aset inventaris dilepas oleh **{$user->name}**.",
+                    'message' => "**Sinkronisasi Inventaris:** Seluruh tautan aset inventaris dilepas oleh **{$user->name}**.",
                 ]);
             }
         });
@@ -1198,7 +1057,7 @@ class TicketingController extends Controller
                 'ticket_id' => $ticket->id,
                 'user_id' => $user->id,
                 'sender_type' => 'system',
-                'message' => "📦 **Update Status Aset:** {$summary} oleh **{$user->name}**{$noteSuffix}.",
+                'message' => "**Update Status Aset:** {$summary} oleh **{$user->name}**{$noteSuffix}.",
             ]);
         });
 
@@ -1233,6 +1092,19 @@ class TicketingController extends Controller
             'canceled' => $query->where('status', TicketStatus::Canceled->value),
             default => $query->whereNotIn('status', $finalStatuses),
         };
+
+        if ($request->filled('search')) {
+            $term = '%'.trim((string) $request->input('search')).'%';
+            $query->where(static function ($q) use ($term): void {
+                $q->where('ticket_number', 'like', $term)
+                    ->orWhere('title', 'like', $term)
+                    ->orWhere('location', 'like', $term)
+                    ->orWhere('service_item', 'like', $term)
+                    ->orWhereHas('user', static function ($uq) use ($term): void {
+                        $uq->where('name', 'like', $term);
+                    });
+            });
+        }
 
         $tickets = $query->paginate(15)->withQueryString();
 
@@ -1378,15 +1250,19 @@ class TicketingController extends Controller
         $tickets = $query->paginate(15)->withQueryString();
         $categories = array_keys(Ticket::SERVICES);
 
+        if ($request->boolean('partial') || $request->header('X-Partial-Fragment') === '1') {
+            return view('pages.ticketing.partials.history-table', compact('tickets'));
+        }
+
         return view('pages.ticketing.history', compact('tickets', 'categories', 'isStaff'));
     }
 
     /**
-     * Interactive Luna AI Page
+     * Redirect legacy in-app Luna page to Ticketing index (Luna runs on WhatsApp Hotline).
      */
-    public function luna(): View
+    public function luna(): RedirectResponse
     {
-        return view('pages.ticketing.luna');
+        return redirect()->route('ticket.index');
     }
 
     /**
@@ -1410,7 +1286,7 @@ class TicketingController extends Controller
     {
         $message = $request->input('message', '');
         if (empty(trim($message))) {
-            return response()->json(['reply' => 'Ada yang bisa saya bantu terkait layanan IT PuTI Surabaya? 😊']);
+            return response()->json(['reply' => 'Ada yang bisa saya bantu terkait layanan IT PuTI Surabaya?']);
         }
 
         $reply = $this->lunaAi->chat($message);

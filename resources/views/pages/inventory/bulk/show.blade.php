@@ -10,10 +10,28 @@
     <x-button variant="secondary" size="sm" icon="arrow-left" href="{{ route('inventory.bulk.index') }}">
       Kembali ke Daftar Bulk Maintenance
     </x-button>
-    <div class="flex items-center gap-2.5">
+    <div class="flex flex-wrap items-center gap-2.5">
+      @if($batch->escalated_to_procurement_id)
+        <x-button variant="table-blue" size="sm" icon="shopping-cart"
+          href="{{ route('inventory.procurements.show', $batch->escalated_to_procurement_id) }}">
+          Lihat Pengadaan
+        </x-button>
+      @elseif($batch->maintenances->contains(fn($m) => $m->status === 'failed' || $m->result_condition === 'damaged'))
+        <form action="{{ route('inventory.procurements.escalate-batch', $batch) }}" method="POST"
+          data-confirm-title="Eskalasi item rusak batch {{ $batch->batch_code }} ke Pengadaan"
+          data-confirm="Semua aset rusak/gagal pada batch ini akan dibuatkan draf Pengadaan Penggantian beserta KAK/Spec & RAB awal."
+          data-confirm-button="Ya, Eskalasi">
+          @csrf
+          <x-button type="submit" variant="warning" size="sm" icon="shopping-cart">
+            Eskalasi ke Pengadaan
+          </x-button>
+        </form>
+      @endif
       @if($batch->status === 'in_progress')
         <form action="{{ route('inventory.bulk.cancel', $batch) }}" method="POST"
-          data-confirm="Batalkan batch pemeliharaan {{ $batch->batch_code }} dan kembalikan kondisi aset ke Baik?">
+          data-confirm-title="Batch {{ $batch->batch_code }} akan dibatalkan"
+          data-confirm="Proses pemeliharaan batch ini akan dibatalkan dan kondisi aset terkait akan dikembalikan menjadi Baik."
+          data-confirm-button="Ya, Batalkan">
           @csrf
           @method('PATCH')
           <x-button type="submit" variant="table-danger" size="sm" icon="x-circle">
@@ -29,7 +47,7 @@
 
   @if(session('success'))
     <div class="p-4 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-900 text-emerald-700 dark:text-emerald-400 text-sm font-semibold flex items-center gap-2">
-      <i data-lucide="check-circle" class="w-5 h-5 shrink-0"></i>
+      <iconify-icon icon="lucide:check-circle" class="text-xl shrink-0" aria-hidden="true"></iconify-icon>
       <span>{{ session('success') }}</span>
     </div>
   @endif
@@ -99,10 +117,10 @@
 
       @if($batch->status !== 'completed')
         <div class="pt-4 border-t border-gray-100 dark:border-gray-800 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-          <label class="inline-flex items-center gap-2 font-semibold text-gray-700 dark:text-gray-300 cursor-pointer">
-            <input type="checkbox" name="spawn_ticket_on_damage" value="1" checked class="rounded text-telkom-600">
-            <span>Otomatis buat e-Ticket perbaikan untuk setiap unit yang ditandai <strong>Rusak / Bermasalah</strong></span>
-          </label>
+          <div class="inline-flex items-center gap-2 font-semibold text-gray-700 dark:text-gray-300">
+            <input id="bulk_spawn_ticket_on_damage" type="checkbox" name="spawn_ticket_on_damage" value="1" checked class="rounded text-telkom-600 shrink-0">
+            <label for="bulk_spawn_ticket_on_damage" class="cursor-pointer">Otomatis buat e-Ticket perbaikan untuk setiap unit yang ditandai <strong>Rusak / Bermasalah</strong></label>
+          </div>
 
           <x-button type="submit" variant="primary" size="md">
             Selesaikan & Sinkronkan Batch

@@ -101,7 +101,7 @@ class NingWebhookController extends Controller
                     'ticket_id' => $activeTicket->id,
                     'user_id' => null,
                     'sender_type' => 'system',
-                    'message' => "✅ **NING Network Monitor:** {$alertMessage}",
+                    'message' => "**NING Network Monitor:** {$alertMessage}",
                     'is_internal' => false,
                 ]);
 
@@ -113,7 +113,7 @@ class NingWebhookController extends Controller
                     'ticket_id' => $activeTicket->id,
                     'user_id' => null,
                     'sender_type' => 'system',
-                    'message' => "📡 **Update NING ({$eventType->value}):** {$alertMessage}",
+                    'message' => "**Update NING ({$eventType->value}):** {$alertMessage}",
                     'is_internal' => false,
                 ]);
 
@@ -165,7 +165,7 @@ class NingWebhookController extends Controller
                 'ticket_id' => $ticket->id,
                 'user_id' => null,
                 'sender_type' => 'system',
-                'message' => "🚨 **NING Network Monitor:** {$alertMessage}",
+                'message' => "**NING Network Monitor:** {$alertMessage}",
                 'is_internal' => false,
             ]);
 

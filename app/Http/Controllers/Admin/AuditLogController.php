@@ -29,6 +29,10 @@ class AuditLogController extends Controller
 
         $logs = $query->paginate(15)->withQueryString();
 
+        if ($request->boolean('partial') || $request->header('X-Partial-Fragment') === '1') {
+            return view('pages.admin.audit-logs.partials.table', compact('logs'));
+        }
+
         return view('pages.admin.audit-logs.index', compact('logs', 'search'));
     }
 }

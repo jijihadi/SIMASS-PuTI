@@ -135,6 +135,122 @@ button, a, [role="button"], input[type="button"], input[type="submit"], input[ty
     overflow: hidden;
 }
 
+/* Toggle Squash & Spring Thumb */
+.toggle-thumb {
+    transform: translateX(0);
+    transform-origin: left center;
+    transition: transform 200ms cubic-bezier(0.34, 1.45, 0.64, 1);
+    will-change: transform;
+}
+
+input.peer:checked + .toggle-track .toggle-thumb,
+.toggle-track.is-checked .toggle-thumb {
+    transform: translateX(var(--toggle-travel, 1rem));
+    transform-origin: right center;
+}
+
+input.peer:not(:disabled):active + .toggle-track .toggle-thumb,
+.toggle-track:not(.is-checked):active .toggle-thumb,
+button:not(:disabled):active .toggle-track:not(.is-checked) .toggle-thumb {
+    transform: translateX(0) scaleX(1.22) scaleY(0.88);
+}
+
+input.peer:checked:not(:disabled):active + .toggle-track .toggle-thumb,
+.toggle-track.is-checked:active .toggle-thumb,
+button:not(:disabled):active .toggle-track.is-checked .toggle-thumb {
+    transform: translateX(var(--toggle-travel, 1rem)) scaleX(1.22) scaleY(0.88);
+}
+
+/* Matched-Geometry Skeleton Opacity Shimmer (GPU-only) */
+@keyframes skeletonBreath {
+    0%, 100% { opacity: 0.45; }
+    50% { opacity: 0.85; }
+}
+
+.skeleton-shimmer {
+    animation: skeletonBreath 1.4s ease-in-out infinite;
+    will-change: opacity;
+}
+
+/* Standardized Telkom Theme Checkboxes (light & dark, excludes .sr-only switch inputs) */
+input[type="checkbox"]:not(.sr-only) {
+    appearance: none;
+    -webkit-appearance: none;
+    position: relative;
+    display: inline-grid;
+    place-content: center;
+    flex-shrink: 0;
+    width: 1.05rem;
+    height: 1.05rem;
+    border-radius: 0.375rem;
+    background-color: #ffffff;
+    border: 1.5px solid #d1d5db;
+    accent-color: #b6252a;
+    cursor: pointer;
+    transition: background-color 150ms ease-out, border-color 150ms ease-out, transform 150ms ease-out, box-shadow 150ms ease-out;
+}
+
+html.dark input[type="checkbox"]:not(.sr-only) {
+    background-color: #111827;
+    border-color: #374151;
+}
+
+input[type="checkbox"]:not(.sr-only):hover:not(:disabled) {
+    border-color: #b6252a;
+}
+
+html.dark input[type="checkbox"]:not(.sr-only):hover:not(:disabled) {
+    border-color: #e45157;
+}
+
+input[type="checkbox"]:not(.sr-only):active:not(:disabled) {
+    transform: scale(0.92);
+}
+
+input[type="checkbox"]:not(.sr-only):focus-visible {
+    outline: none;
+    border-color: #b6252a;
+    box-shadow: 0 0 0 3px rgba(182, 37, 42, 0.25);
+}
+
+input[type="checkbox"]:not(.sr-only)::after {
+    content: "";
+    width: 0.32rem;
+    height: 0.58rem;
+    border: solid #ffffff;
+    border-width: 0 2px 2px 0;
+    transform: translateY(-0.05rem) rotate(45deg) scale(0);
+    transition: transform 150ms cubic-bezier(0.34, 1.45, 0.64, 1);
+}
+
+input[type="checkbox"]:not(.sr-only):checked,
+input[type="checkbox"]:not(.sr-only):indeterminate {
+    background-color: #b6252a;
+    border-color: #b6252a;
+}
+
+html.dark input[type="checkbox"]:not(.sr-only):checked,
+html.dark input[type="checkbox"]:not(.sr-only):indeterminate {
+    background-color: #cf343b;
+    border-color: #cf343b;
+}
+
+input[type="checkbox"]:not(.sr-only):checked::after {
+    transform: translateY(-0.05rem) rotate(45deg) scale(1);
+}
+
+input[type="checkbox"]:not(.sr-only):indeterminate::after {
+    width: 0.55rem;
+    height: 0;
+    border-width: 0 0 2px 0;
+    transform: scale(1);
+}
+
+input[type="checkbox"]:not(.sr-only):disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
 [x-cloak] {
     display: none !important;
 }
@@ -181,6 +297,11 @@ html.dark .wa-chat-bg > * {
         animation-duration: 0.01ms !important;
         animation-iteration-count: 1 !important;
         transition-duration: 0.01ms !important;
+    }
+
+    .skeleton-shimmer {
+        animation: none !important;
+        opacity: 0.65 !important;
     }
 }
 
@@ -447,17 +568,11 @@ html.dark .theme-toggle-moon {
 
 /* Portal hub */
 body:has(> main.max-w-5xl) {
-    background:
-        radial-gradient(circle at 8% 5%, rgba(182, 37, 42, 0.1), transparent 28rem),
-        radial-gradient(circle at 92% 92%, rgba(147, 28, 32, 0.08), transparent 30rem),
-        #f8fafc;
+    background: #f8fafc;
 }
 
 .dark body:has(> main.max-w-5xl) {
-    background:
-        radial-gradient(circle at 8% 5%, rgba(182, 37, 42, 0.16), transparent 28rem),
-        radial-gradient(circle at 92% 92%, rgba(115, 19, 23, 0.14), transparent 30rem),
-        #030712;
+    background: #030712;
 }
 
 body:has(> main.max-w-5xl) > header {
@@ -511,7 +626,7 @@ body:has(> main.max-w-5xl) > main > div:first-child {
     overflow: hidden;
     border: 1px solid rgba(255, 255, 255, 0.14);
     border-radius: 2rem;
-    background: linear-gradient(135deg, #731317 0%, #b6252a 58%, #931c20 100%);
+    background: #b6252a;
     padding: 3.5rem 2rem;
     color: #ffffff;
     box-shadow: 0 28px 60px -32px rgba(69, 10, 14, 0.85);
@@ -583,7 +698,7 @@ body:has(> main.max-w-5xl) > main > .grid > a::before {
     position: absolute;
     inset: 0 0 auto;
     height: 0.3rem;
-    background: linear-gradient(90deg, #731317, #b6252a);
+    background: #b6252a;
 }
 
 body:has(> main.max-w-5xl) > main > .grid > a:hover {

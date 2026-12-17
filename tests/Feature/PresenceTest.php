@@ -5,6 +5,7 @@ use App\Models\Presence;
 use App\Models\Setting;
 use App\Models\User;
 use Carbon\Carbon;
+use Illuminate\Support\Facades\Storage;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
 use Tests\TestCase;
@@ -293,4 +294,77 @@ test('checkout time equal to or later than checkin time is accepted', function (
         ->assertSessionHasNoErrors();
 
     expect($presence->fresh()->jam_pulang)->toBe('15:30');
+});
+
+test('non-staff user cannot export another users presence PDF', function () {
+    $reporter = User::factory()->create();
+    $otherUser = User::factory()->create(['name' => 'Rahasia Staf']);
+    Presence::create([
+        'user_id' => $otherUser->id,
+        'tanggal' => '2026-09-28',
+        'jam_masuk' => '08:00:00',
+        'jam_pulang' => '16:00:00',
+        'hari' => 'Senin',
+        'pekerjaan' => 'Tugas sensitif',
+    ]);
+
+    $this->actingAs($reporter)
+        ->get('/export-pdf?filterNama='.$otherUser->id.'&startDate=2026-09-28&endDate=2026-09-28')
+        ->assertForbidden();
+
+    $this->actingAs($reporter)
+        ->get('/export-pdf?filterNama=all&startDate=2026-09-28&endDate=2026-09-28')
+        ->assertSuccessful()
+        ->assertDontSee('Tugas sensitif')
+        ->assertSee($reporter->name);
+});
+
+test('presence update rejects invalid foto_base64 payload without storing raw bytes', function () {
+    Storage::fake('public');
+    $user = User::factory()->create();
+    $presence = Presence::create([
+        'user_id' => $user->id,
+        'tanggal' => '2026-09-28',
+        'jam_masuk' => '08:00:00',
+        'hari' => 'Senin',
+    ]);
+
+    $this->actingAs($user)
+        ->put('/presence/'.$presence->id, [
+            'jam_masuk' => '08:00',
+            'jam_pulang' => '16:00',
+            'foto_base64' => 'data:image/jpeg;base64,'.base64_encode('not-a-real-image-payload'),
+        ])
+        ->assertSessionHasErrors('foto');
+
+    expect(Storage::disk('public')->allFiles('presence'))->toBe([]);
+});
+
+test('presence list returns compact partial fragment without layout shell', function () {
+    $user = User::factory()->create(['is_active' => true]);
+    $user->assignRole('student-staff');
+
+    $today = now()->toDateString();
+    Presence::create([
+        'user_id' => $user->id,
+        'tanggal' => $today,
+        'jam_masuk' => '08:15:00',
+        'jam_pulang' => '16:00:00',
+        'hari' => 'Senin',
+        'pekerjaan' => 'Monitoring Lab Jaringan',
+    ]);
+
+    $this->actingAs($user)
+        ->get(route('presence.list', ['partial' => 1, 'start_date' => $today, 'end_date' => $today, 'search' => 'Monitoring Lab']))
+        ->assertOk()
+        ->assertSee('data-presence-date-banner', false)
+        ->assertSee('data-presence-list-card', false)
+        ->assertSee($user->name)
+        ->assertDontSee('<!DOCTYPE html>', false);
+
+    $this->actingAs($user)
+        ->get(route('presence.overtime', ['partial' => 1]))
+        ->assertOk()
+        ->assertSee('data-overtime-tables', false)
+        ->assertDontSee('<!DOCTYPE html>', false);
 });

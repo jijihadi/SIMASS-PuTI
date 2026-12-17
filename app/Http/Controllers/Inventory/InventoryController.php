@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Inventory;
 use App\Domain\Bulk\InventoryDeleteGuard;
 use App\Enums\InventoryCondition;
 use App\Enums\InventoryStatus;
+use App\Enums\MaintenanceCycle;
 use App\Enums\MaintenanceStatus;
 use App\Enums\TicketStatus;
 use App\Http\Controllers\Controller;
@@ -84,6 +85,10 @@ class InventoryController extends Controller
         $statuses = InventoryItem::getStatusLookups();
         $conditions = InventoryItem::getConditionLookups();
 
+        if ($request->boolean('partial') || $request->header('X-Inventory-Partial') === '1') {
+            return view('pages.inventory.partials.list-fragment', compact('items', 'stats'));
+        }
+
         return view('pages.inventory.index', compact(
             'items',
             'stats',
@@ -112,7 +117,7 @@ class InventoryController extends Controller
             'location_detail' => ['nullable', 'string', 'max:255'],
             'condition' => ['required', Rule::enum(InventoryCondition::class)],
             'status' => ['required', Rule::enum(InventoryStatus::class)],
-            'maintenance_cycle' => ['nullable', 'string', 'in:monthly,quarterly,semester,yearly'],
+            'maintenance_cycle' => ['nullable', 'string', Rule::enum(MaintenanceCycle::class)],
             'next_maintenance_date' => ['nullable', 'date'],
             'renewal_date' => ['nullable', 'date'],
             'billing_cycle' => ['nullable', 'string', 'in:monthly,yearly'],
@@ -186,7 +191,7 @@ class InventoryController extends Controller
             'location_detail' => ['nullable', 'string', 'max:255'],
             'condition' => ['required', Rule::enum(InventoryCondition::class)],
             'status' => ['required', Rule::enum(InventoryStatus::class)],
-            'maintenance_cycle' => ['nullable', 'string', 'in:monthly,quarterly,semester,yearly'],
+            'maintenance_cycle' => ['nullable', 'string', Rule::enum(MaintenanceCycle::class)],
             'next_maintenance_date' => ['nullable', 'date'],
             'renewal_date' => ['nullable', 'date'],
             'billing_cycle' => ['nullable', 'string', 'in:monthly,yearly'],
@@ -390,11 +395,15 @@ class InventoryController extends Controller
 
         $items = $query->paginate(20, ['*'], 'items_page')->withQueryString();
 
+        if ($request->boolean('partial') || $request->header('X-Partial-Fragment') === '1') {
+            return view('pages.inventory.mutations.partials.items-table', compact('items'));
+        }
+
         $recentMutations = InventoryHistory::with(['inventoryItem', 'user'])
             ->where('change_type', 'mutation')
             ->latest()
-            ->take(15)
-            ->get();
+            ->paginate(10, ['*'], 'history_page')
+            ->withQueryString();
 
         $buildings = CampusLocation::where('type', 'building')->orderBy('name')->get();
         $floors = CampusLocation::where('type', 'floor')->orderBy('name')->get();

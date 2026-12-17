@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Enums\InventoryAssetType;
 use App\Enums\InventoryCondition;
 use App\Enums\InventoryStatus;
+use App\Enums\MaintenanceCycle;
 use Database\Factories\InventoryItemFactory;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -222,13 +223,11 @@ class InventoryItem extends Model
 
     public function getMaintenanceCycleLabelAttribute(): ?string
     {
-        return match ($this->maintenance_cycle) {
-            'monthly' => 'Bulanan',
-            'quarterly' => 'Triwulan (3 Bulan)',
-            'semester' => 'Semester (6 Bulan)',
-            'yearly' => 'Tahunan',
-            default => $this->maintenance_cycle,
-        };
+        if ($this->maintenance_cycle === null) {
+            return null;
+        }
+
+        return MaintenanceCycle::tryFrom((string) $this->maintenance_cycle)?->label() ?? $this->maintenance_cycle;
     }
 
     public function isRenewalOverdue(): bool
@@ -283,14 +282,32 @@ class InventoryItem extends Model
 
     public function getDisplayLocationAttribute(): string
     {
-        $parts = array_filter([
+        $rawParts = [
             $this->building?->name,
             $this->floor?->name,
             $this->campusLocation?->name,
             $this->location_detail,
-        ]);
+        ];
 
-        if (empty($parts)) {
+        $parts = [];
+        $seen = [];
+
+        foreach ($rawParts as $rawPart) {
+            $trimmed = trim((string) $rawPart);
+            if ($trimmed === '') {
+                continue;
+            }
+
+            $key = mb_strtolower($trimmed);
+            if (isset($seen[$key])) {
+                continue;
+            }
+
+            $seen[$key] = true;
+            $parts[] = $trimmed;
+        }
+
+        if ($parts === []) {
             return $this->asset_type === 'digital' ? 'Cloud / Digital' : '-';
         }
 
@@ -306,7 +323,8 @@ class InventoryItem extends Model
         string $changeType,
         array $oldState = [],
         ?string $notes = null,
-        ?int $userId = null
+        ?int $userId = null,
+        ?int $procurementId = null
     ): InventoryHistory {
         $currentLocation = $this->display_location;
         $currentStatus = $this->status;
@@ -314,6 +332,7 @@ class InventoryItem extends Model
 
         return $this->histories()->create([
             'user_id' => $userId,
+            'inventory_procurement_id' => $procurementId,
             'change_type' => $changeType,
             'old_location' => $oldState['location'] ?? null,
             'new_location' => $currentLocation,

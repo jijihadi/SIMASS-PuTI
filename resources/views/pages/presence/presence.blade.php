@@ -22,7 +22,7 @@
         <div class="flex items-center gap-4">
           <div id="locationIconBg"
             class="w-12 h-12 rounded-full bg-gray-100 dark:bg-gray-800 text-gray-500 flex items-center justify-center shrink-0">
-            <i data-lucide="map-pin" class="w-6 h-6 shrink-0"></i>
+            <iconify-icon icon="lucide:map-pin" class="text-2xl shrink-0" aria-hidden="true"></iconify-icon>
           </div>
           <div>
             <h3 id="locationTitle" class="font-bold text-gray-900 dark:text-gray-300 text-base">Mengecek Lokasi...</h3>
@@ -72,7 +72,7 @@
           @if ($todayPresence && $todayPresence->jam_masuk && $todayPresence->jam_pulang)
             <div
               class="p-6 bg-green-50 dark:bg-green-900/20 rounded-2xl text-center border border-green-200 dark:border-green-900/50">
-              <i data-lucide="check-circle" class="w-12 h-12 text-green-500 mx-auto mb-3"></i>
+              <iconify-icon icon="lucide:check-circle" class="text-5xl text-green-500 mx-auto mb-3" aria-hidden="true"></iconify-icon>
               <h4 class="font-bold text-green-700 dark:text-green-400">Presensi Selesai</h4>
               <p class="text-sm text-green-600 dark:text-green-500 mt-1">Anda sudah menyelesaikan jam kerja hari ini.</p>
             </div>
@@ -119,7 +119,7 @@
                 class="absolute inset-0 bg-green-50/90 dark:bg-green-900/90 backdrop-blur-sm z-30 hidden flex-col items-center justify-center">
                 <div
                   class="w-16 h-16 bg-green-500 rounded-full flex items-center justify-center text-white shadow-lg animate-bounce mb-3">
-                  <i data-lucide="check" class="w-8 h-8"></i>
+                  <iconify-icon icon="lucide:check" class="text-[32px]" aria-hidden="true"></iconify-icon>
                 </div>
                 <p class="text-green-800 dark:text-green-200 font-bold px-4 text-center">Identitas Terverifikasi</p>
                 <p id="verifiedNameDisplay"
@@ -169,7 +169,7 @@
                             class="w-full h-full object-cover"></video>
                           <button type="button" onclick="captureSelfie('face')"
                             class="absolute bottom-4 left-1/2 -translate-x-1/2 bg-white text-gray-900 px-4 py-2 rounded-full text-sm font-bold shadow-lg flex items-center gap-2 hover:bg-gray-100 transition z-10">
-                            <i data-lucide="camera" class="w-5 h-5"></i>
+                            <iconify-icon icon="lucide:camera" class="text-xl" aria-hidden="true"></iconify-icon>
                             Ambil Foto
                           </button>
                         </div>
@@ -183,7 +183,7 @@
                         </div>
                         <button type="button" id="btnStartSelfie_face" onclick="openSelfieCamera('face')"
                           class="w-full py-3 border-2 border-dashed border-gray-300 dark:border-gray-600 rounded-xl text-sm font-semibold text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-800 transition flex items-center justify-center gap-2">
-                          <i data-lucide="camera" class="w-5 h-5"></i>
+                          <iconify-icon icon="lucide:camera" class="text-xl" aria-hidden="true"></iconify-icon>
                           Buka Kamera Selfie
                         </button>
                       </div>
@@ -191,7 +191,7 @@
                   @endif
                   <button type="submit" id="btnSubmitFace" disabled
                     class="w-full flex items-center justify-center gap-3 py-3.5 gradient-telkom disabled:opacity-50 text-white rounded-xl font-bold shadow-xl shadow-telkom-600/30 transition active:scale-95">
-                    <i data-lucide="scan-face" class="w-5 h-5 shrink-0"></i>
+                    <iconify-icon icon="lucide:scan-face" class="text-xl shrink-0" aria-hidden="true"></iconify-icon>
                     <span>{{ !$todayPresence ? 'Check In Sekarang' : 'Check Out Sekarang' }}</span>
                   </button>
                 </form>
@@ -210,7 +210,7 @@
           @if ($todayPresence && $todayPresence->jam_masuk && $todayPresence->jam_pulang)
             <div
               class="p-6 bg-green-50 dark:bg-green-900/20 rounded-2xl text-center border border-green-200 dark:border-green-900/50">
-              <i data-lucide="check-circle" class="w-12 h-12 text-green-500 mx-auto mb-3"></i>
+              <iconify-icon icon="lucide:check-circle" class="text-5xl text-green-500 mx-auto mb-3" aria-hidden="true"></iconify-icon>
               <h4 class="font-bold text-green-700 dark:text-green-400">Presensi Selesai</h4>
               <p class="text-sm text-green-600 dark:text-green-500 mt-1">Anda sudah menyelesaikan jam kerja hari ini.</p>
             </div>
@@ -248,7 +248,7 @@
                       class="w-full h-full object-cover"></video>
                     <button type="button" onclick="captureSelfie('manual')"
                       class="absolute bottom-4 left-1/2 -translate-x-1/2 bg-white text-gray-900 px-4 py-2 rounded-full text-sm font-bold shadow-lg flex items-center gap-2 hover:bg-gray-100 transition z-10">
-                      <i data-lucide="camera" class="w-5 h-5"></i>
+                      <iconify-icon icon="lucide:camera" class="text-xl" aria-hidden="true"></iconify-icon>
                       Ambil Foto
                     </button>
                   </div>
@@ -262,7 +262,7 @@
                   </div>
                   <button type="button" id="btnStartSelfie_manual" onclick="openSelfieCamera('manual')"
                     class="w-full py-3 border-2 border-dashed border-gray-300 dark:border-gray-600 rounded-xl text-sm font-semibold text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-800 transition flex items-center justify-center gap-2">
-                    <i data-lucide="camera" class="w-5 h-5"></i>
+                    <iconify-icon icon="lucide:camera" class="text-xl" aria-hidden="true"></iconify-icon>
                     Buka Kamera Selfie
                   </button>
                 </div>
@@ -270,7 +270,7 @@
 
               <button type="submit"
                 class="w-full mt-2 flex items-center justify-center gap-2 py-3.5 gradient-telkom text-white rounded-xl font-bold shadow-lg shadow-telkom-600/30 hover:opacity-90 transition disabled:opacity-50 disabled:cursor-not-allowed">
-                <i data-lucide="check-circle" class="w-5 h-5 shrink-0"></i>
+                <iconify-icon icon="lucide:check-circle" class="text-xl shrink-0" aria-hidden="true"></iconify-icon>
                 <span>{{ !$todayPresence ? 'Simpan Check In' : 'Simpan Check Out' }}</span>
               </button>
             </form>
@@ -343,7 +343,10 @@
           // 1. Must have a server-issued location token
           if (!locationToken) {
             e.preventDefault();
-            alert('Akses Ditolak: Token verifikasi lokasi tidak ada. Muat ulang halaman dan tunggu GPS terverifikasi.');
+            window.appSwal('Token verifikasi GPS belum tersedia. Muat ulang halaman dan tunggu hingga lokasi Anda terverifikasi.', {
+              icon: 'error',
+              title: 'Verifikasi lokasi belum siap'
+            });
             return false;
           }
 
@@ -351,14 +354,20 @@
           if (locationTokenIssuedAt && (Date.now() - locationTokenIssuedAt) > TOKEN_TTL_MS) {
             e.preventDefault();
             invalidateToken('Token lokasi sudah kedaluwarsa. GPS sedang diverifikasi ulang...');
-            alert('Token verifikasi lokasi sudah kedaluwarsa. Tunggu sebentar dan coba lagi.');
+            window.appSwal('Sesi verifikasi GPS Anda telah habis. Tunggu beberapa detik hingga lokasi diperbarui lalu kirim ulang.', {
+              icon: 'warning',
+              title: 'Token verifikasi lokasi kedaluwarsa'
+            });
             return false;
           }
 
           // 3. Must have high-accuracy GPS validated
           if (!window.isLocationValid || !isHighAccuracyValidated) {
             e.preventDefault();
-            alert('Akses Ditolak: Lokasi belum terverifikasi atau terdeteksi menggunakan GPS palsu. Tunggu hingga GPS akurat terverifikasi.');
+            window.appSwal('Koordinat GPS belum cukup akurat atau terdeteksi tidak valid. Pastikan GPS aktif dan tunggu verifikasi selesai.', {
+              icon: 'error',
+              title: 'Lokasi belum terverifikasi'
+            });
             return false;
           }
 
@@ -917,13 +926,21 @@
             if (response.ok) {
               window.location.reload();
             } else {
-              alert("Gagal mendaftarkan wajah.");
+              window.appSwal('Data biometrik wajah gagal disimpan ke server. Pastikan pencahayaan cukup lalu ulangi pemindaian.', {
+                icon: 'error',
+                title: 'Pendaftaran wajah gagal'
+              });
               btnRegisterFace.textContent = "Daftarkan Wajah Sekarang";
               btnRegisterFace.removeAttribute('disabled');
             }
           } catch (e) {
             console.error(e);
-            alert("Error menyimpan wajah.");
+            window.appSwal('Terjadi gangguan koneksi saat menyimpan data wajah Anda. Periksa internet lalu coba lagi.', {
+              icon: 'error',
+              title: 'Koneksi penyimpanan terputus'
+            });
+            btnRegisterFace.textContent = "Daftarkan Wajah Sekarang";
+            btnRegisterFace.removeAttribute('disabled');
           }
         });
       }
@@ -1311,7 +1328,10 @@
           document.getElementById(`btnStartSelfie_${type}`).classList.add('hidden');
           document.getElementById(`selfieContainer_${type}`).classList.remove('hidden');
         } catch (err) {
-          alert("Gagal mengakses kamera selfie: " + err.message);
+          window.appSwal('Pastikan izin kamera browser aktif dan tidak sedang dipakai aplikasi lain (' + err.message + ').', {
+            icon: 'error',
+            title: 'Kamera selfie tidak dapat diakses'
+          });
         }
       }
 

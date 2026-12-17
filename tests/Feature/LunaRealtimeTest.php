@@ -1,8 +1,10 @@
 <?php
 
 use App\Events\TicketCreated;
+use App\Events\TicketMessagePosted;
 use App\Events\TicketStatusUpdated;
 use App\Models\Ticket;
+use App\Models\TicketMessage;
 use Illuminate\Broadcasting\PrivateChannel;
 use Tests\TestCase;
 
@@ -33,6 +35,34 @@ test('tiket web tidak disiarkan ke private-luna.tickets', function () {
 
     expect(lunaRealtimeChannelNames((new TicketCreated($ticket))->broadcastOn()))->not->toContain('private-luna.tickets');
     expect(lunaRealtimeChannelNames((new TicketStatusUpdated($ticket))->broadcastOn()))->not->toContain('private-luna.tickets');
+});
+
+test('balasan publik pada tiket whatsapp_luna disiarkan ke private-luna.tickets, sedangkan catatan internal tidak', function () {
+    $ticket = Ticket::factory()->create([
+        'source_channel' => 'whatsapp_luna',
+        'reporter_phone' => '6281234567890',
+    ]);
+
+    $publicMsg = TicketMessage::create([
+        'ticket_id' => $ticket->id,
+        'sender_type' => 'staff',
+        'message' => 'Teknisi sedang menuju ruangan.',
+        'is_internal' => false,
+    ]);
+
+    $internalMsg = TicketMessage::create([
+        'ticket_id' => $ticket->id,
+        'sender_type' => 'staff',
+        'message' => 'Catatan internal antar teknisi.',
+        'is_internal' => true,
+    ]);
+
+    $publicEvent = new TicketMessagePosted($publicMsg);
+    expect(lunaRealtimeChannelNames($publicEvent->broadcastOn()))->toContain('private-luna.tickets')
+        ->and($publicEvent->broadcastWith()['reporter_phone'])->toBe('6281234567890')
+        ->and($publicEvent->broadcastWith()['source_channel'])->toBe('whatsapp_luna');
+
+    expect(lunaRealtimeChannelNames((new TicketMessagePosted($internalMsg))->broadcastOn()))->not->toContain('private-luna.tickets');
 });
 
 test('auth realtime luna menolak tanpa api key', function () {

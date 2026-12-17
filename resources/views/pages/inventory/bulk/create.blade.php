@@ -42,15 +42,15 @@
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <label class="font-bold text-sm text-gray-900 dark:text-white">Pilih Aset yang Akan Di-maintenance ({{ $items->count() }} tersedia)</label>
           <div class="flex items-center gap-2">
-            <button type="button" onclick="document.querySelectorAll('.asset-checkbox').forEach(cb => cb.checked = true)"
-              class="text-xs font-semibold text-telkom-600 hover:underline">
+            <x-button type="button" variant="table-primary" size="sm"
+              onclick="document.querySelectorAll('.asset-checkbox').forEach(cb => cb.checked = true)">
               Pilih Semua
-            </button>
+            </x-button>
             <span class="text-gray-300">|</span>
-            <button type="button" onclick="document.querySelectorAll('.asset-checkbox').forEach(cb => cb.checked = false)"
-              class="text-xs font-semibold text-gray-500 hover:underline">
+            <x-button type="button" variant="secondary" size="sm"
+              onclick="document.querySelectorAll('.asset-checkbox').forEach(cb => cb.checked = false)">
               Batal Pilih
-            </button>
+            </x-button>
           </div>
         </div>
 
@@ -77,17 +77,17 @@
 
         <div class="max-h-96 overflow-y-auto border border-gray-200 dark:border-gray-800 rounded-2xl divide-y divide-gray-100 dark:divide-gray-800">
           @foreach($items as $item)
-            <label class="flex items-center justify-between p-3.5 hover:bg-gray-50 dark:hover:bg-gray-800/50 cursor-pointer">
-              <div class="flex items-center gap-3">
-                <input type="checkbox" name="item_ids[]" value="{{ $item->id }}" class="asset-checkbox rounded text-telkom-600">
-                <div>
+            <div class="flex items-center justify-between p-3.5 hover:bg-gray-50 dark:hover:bg-gray-800/50">
+              <div class="flex items-center gap-3 min-w-0">
+                <input id="bulk_item_{{ $item->id }}" type="checkbox" name="item_ids[]" value="{{ $item->id }}" class="asset-checkbox rounded text-telkom-600 shrink-0">
+                <label for="bulk_item_{{ $item->id }}" class="cursor-pointer min-w-0">
                   <span class="font-mono font-bold text-purple-600">{{ $item->asset_code }}</span>
                   <span class="font-semibold text-gray-900 dark:text-white ml-2">{{ $item->name }}</span>
                   <span class="text-gray-500 ml-2">({{ $item->display_location }})</span>
-                </div>
+                </label>
               </div>
-              <span class="px-2 py-0.5 rounded-full bg-gray-100 dark:bg-gray-800 text-[10px] font-bold">{{ $item->condition_label }}</span>
-            </label>
+              <span class="px-2 py-0.5 rounded-full bg-gray-100 dark:bg-gray-800 text-[10px] font-bold shrink-0">{{ $item->condition_label }}</span>
+            </div>
           @endforeach
         </div>
       </div>

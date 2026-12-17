@@ -129,3 +129,40 @@ test('no view uses @js inside a component tag', function () {
 
     expect($broken)->toBe([]);
 });
+
+test('views comply with Iconify, zero-dot, zero-gradient, zero-emoji, and accessible checkbox rules', function () {
+    $views = collect(File::allFiles(resource_path('views')));
+
+    $withLucide = $views->filter(fn ($v) => str_contains($v->getContents(), 'data-lucide='))
+        ->map->getRelativePathname()->values()->all();
+    expect($withLucide)->toBe([]);
+
+    $withDots = $views->filter(fn ($v) => (bool) preg_match('/w-(?:1\.5|2) h-(?:1\.5|2) rounded-full|animate-ping|animate-pulse/', $v->getContents()))
+        ->map->getRelativePathname()->values()->all();
+    expect($withDots)->toBe([]);
+
+    $withGradients = $views->filter(fn ($v) => (bool) preg_match('/bg-gradient-|bg-linear-/', $v->getContents()))
+        ->map->getRelativePathname()->values()->all();
+    expect($withGradients)->toBe([]);
+
+    $withNestedCheckboxes = $views->filter(fn ($v) => (bool) preg_match('/<label\b[^>]*>(?:(?!<\/label>).)*?type="checkbox".*?<\/label>/s', $v->getContents()))
+        ->map->getRelativePathname()->values()->all();
+    expect($withNestedCheckboxes)->toBe([]);
+
+    $withEmojis = $views->filter(fn ($v) => (bool) preg_match('/[\x{1F300}-\x{1FAFF}\x{2600}-\x{27BF}]/u', $v->getContents()))
+        ->map->getRelativePathname()->values()->all();
+    expect($withEmojis)->toBe([]);
+
+    $withNativeDialogs = $views
+        ->reject(fn ($v) => str_replace('\\', '/', $v->getRelativePathname()) === 'components/toast.blade.php')
+        ->filter(fn ($v) => (bool) preg_match('/(?<![\w.$])(?:window\.)?(?:alert|confirm|prompt)\s*\(/', $v->getContents()))
+        ->map->getRelativePathname()->values()->all();
+    expect($withNativeDialogs)->toBe([]);
+
+    $withUntitledConfirms = $views->filter(function ($v) {
+        $content = $v->getContents();
+
+        return preg_match('/\bdata-confirm=/', $content) && ! preg_match('/\bdata-confirm-title=/', $content);
+    })->map->getRelativePathname()->values()->all();
+    expect($withUntitledConfirms)->toBe([]);
+});

@@ -55,6 +55,11 @@ class UserController extends Controller
         }
 
         $users = $query->paginate(10)->withQueryString();
+
+        if ($request->boolean('partial') || $request->header('X-Partial-Fragment') === '1') {
+            return view('pages.admin.users.partials.table', compact('users'));
+        }
+
         $roles = Role::pluck('name');
         $units = Unit::orderBy('name')->get();
         $services = ServiceCatalog::orderBy('category')->orderBy('sort_order')->orderBy('name')->get(['id', 'category', 'name', 'preferred_pic_id']);

@@ -1,10 +1,10 @@
-<x-modal id="globalConfirmDeleteModal" size="sm" title="Konfirmasi Penghapusan">
+<x-modal id="globalConfirmDeleteModal" size="sm" title="Data akan dihapus">
   <div class="space-y-4 text-center pb-2">
     <div class="mx-auto w-16 h-16 bg-red-100 dark:bg-red-900/30 text-red-500 rounded-full flex items-center justify-center mb-4">
-      <i data-lucide="trash-2" class="w-8 h-8"></i>
+      <iconify-icon icon="lucide:trash-2" class="text-[32px]" aria-hidden="true"></iconify-icon>
     </div>
     <p class="text-gray-600 dark:text-gray-400 text-sm">
-      Apakah Anda yakin ingin menghapus <strong id="confirmDeleteName" class="text-gray-900 dark:text-white"></strong>?<br>Tindakan ini tidak dapat dibatalkan.
+      Data <strong id="confirmDeleteName" class="text-gray-900 dark:text-white"></strong> akan dihapus dan tidak dapat dikembalikan.
     </p>
   </div>
   
@@ -14,7 +14,7 @@
       <form id="globalConfirmDeleteForm" method="POST" class="flex-1">
         @csrf
         @method('DELETE')
-        <button type="submit" class="w-full px-4 py-2 gradient-telkom text-white rounded-xl font-semibold hover:opacity-90 transition shadow-md shadow-telkom-600/20">Ya, Hapus</button>
+        <button type="submit" class="w-full px-4 py-2 bg-telkom-600 hover:bg-telkom-700 text-white rounded-xl font-semibold transition shadow-sm">Ya, Hapus</button>
       </form>
     </div>
   </x-slot>
@@ -23,23 +23,16 @@
 @pushonce('scripts')
 <script>
   window.confirmDelete = function(urlOrId, itemName = 'data ini') {
-    if (typeof Swal !== 'undefined') {
-      Swal.fire({
-        title: 'Konfirmasi Penghapusan',
-        text: `Apakah Anda yakin ingin menghapus ${itemName}? Tindakan ini tidak dapat dibatalkan.`,
-        icon: 'warning',
-        showCancelButton: true,
+    const label = String(itemName || 'data ini').trim();
+    const formattedLabel = label.charAt(0).toUpperCase() + label.slice(1);
+
+    if (typeof window.appConfirm === 'function') {
+      window.appConfirm('Data yang telah dihapus akan hilang dari sistem dan tidak akan bisa dikembalikan.', {
+        title: `${formattedLabel} akan dihapus`,
         confirmButtonText: 'Ya, Hapus',
-        cancelButtonText: 'Batal',
-        reverseButtons: true,
-        customClass: {
-          popup: 'rounded-3xl dark:bg-gray-900 dark:text-gray-100 border border-gray-200 dark:border-gray-800 shadow-2xl p-6',
-          confirmButton: 'px-4 py-2.5 rounded-xl text-sm font-semibold bg-telkom-600 hover:bg-telkom-700 text-white transition shadow-sm',
-          cancelButton: 'px-4 py-2.5 rounded-xl text-sm font-semibold bg-gray-150 hover:bg-gray-200 dark:bg-gray-800 dark:hover:bg-gray-750 text-gray-700 dark:text-gray-300 mr-2 transition'
-        },
-        buttonsStyling: false
-      }).then((result) => {
-        if (result.isConfirmed) {
+        cancelButtonText: 'Batal'
+      }).then((confirmed) => {
+        if (confirmed) {
           const form = document.getElementById('globalConfirmDeleteForm');
           if (typeof urlOrId === 'string' && (urlOrId.startsWith('http') || urlOrId.includes('/'))) {
             if (form) {
