@@ -218,7 +218,7 @@
                             'notes' => $sched->notes ?? '',
                         ];
                     @endphp
-                    <div class="rounded-2xl border {{ $isOverdue ? 'border-rose-200 dark:border-rose-900/70 bg-rose-50/40 dark:bg-rose-950/15' : 'border-gray-200 dark:border-gray-800 bg-gray-50/60 dark:bg-gray-800/40' }} p-4 space-y-3 text-xs">
+                    <div data-schedule-card class="rounded-2xl border {{ $isOverdue ? 'border-rose-200 dark:border-rose-900/70 bg-rose-50/40 dark:bg-rose-950/15' : 'border-gray-200 dark:border-gray-800 bg-gray-50/60 dark:bg-gray-800/40' }} p-4 space-y-3 text-xs">
                         <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2">
                             <div class="space-y-1 min-w-0">
                                 <div class="flex flex-wrap items-center gap-2">

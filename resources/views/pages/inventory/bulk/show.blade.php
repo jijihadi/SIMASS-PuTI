@@ -52,12 +52,27 @@
     </div>
   @endif
 
-  <div class="bg-white dark:bg-gray-900 rounded-3xl border border-gray-200 dark:border-gray-800 p-6 shadow-sm space-y-6">
-    <div class="border-b border-gray-100 dark:border-gray-800 pb-4">
-      <h2 class="text-lg font-bold text-gray-900 dark:text-white">{{ $batch->title }} ({{ $batch->batch_code }})</h2>
-      <p class="text-xs text-gray-500 mt-1">
-        Tipe: <strong class="uppercase">{{ $batch->maintenance_type }}</strong> • Petugas: <strong>{{ $batch->performer?->name ?? '-' }}</strong>
-      </p>
+  <div x-data="{
+      bulkQuery: '',
+      filterChecklist(rawTerm = '') {
+          this.bulkQuery = String(rawTerm);
+          const q = this.bulkQuery.trim().toLowerCase();
+          this.$el.querySelectorAll('tbody tr').forEach((row) => {
+              const match = !q || (row.textContent || '').toLowerCase().includes(q);
+              row.style.display = match ? '' : 'none';
+          });
+      }
+    }"
+    @expand-search:change="filterChecklist($event.detail?.value ?? '')"
+    class="bg-white dark:bg-gray-900 rounded-3xl border border-gray-200 dark:border-gray-800 p-6 shadow-sm space-y-6">
+    <div class="border-b border-gray-100 dark:border-gray-800 pb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div>
+        <h2 class="text-lg font-bold text-gray-900 dark:text-white">{{ $batch->title }} ({{ $batch->batch_code }})</h2>
+        <p class="text-xs text-gray-500 mt-1">
+          Tipe: <strong class="uppercase">{{ $batch->maintenance_type }}</strong> • Petugas: <strong>{{ $batch->performer?->name ?? '-' }}</strong>
+        </p>
+      </div>
+      <x-expand-search name="bulk_search" value="" trigger-label="Cari Perangkat" align="right" placeholder="Cari kode aset atau nama perangkat..." />
     </div>
 
     <form action="{{ route('inventory.bulk.complete', $batch) }}" method="POST" class="space-y-6 text-xs">

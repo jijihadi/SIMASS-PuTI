@@ -4,7 +4,39 @@
 @section('subtitle', 'Pencatatan perawatan rutin, perbaikan satuan, dan inspeksi massal tersinkronisasi dengan e-Ticket')
 
 @section('content')
-<div x-data="{ currentTab: '{{ $activeTab ?? 'single' }}' }" class="space-y-6">
+<div x-data="{
+    currentTab: '{{ $activeTab ?? 'single' }}',
+    smartQuery: '',
+    bulkMatchCount: {{ $batches->count() }},
+    scheduleMatchCount: {{ $schedules->count() }},
+    applyCrossTabSearch(rawTerm = '') {
+        this.smartQuery = String(rawTerm);
+        const q = this.smartQuery.trim().toLowerCase();
+        let bCount = 0;
+        document.querySelectorAll('[data-bulk-card]').forEach((card) => {
+            const match = !q || (card.textContent || '').toLowerCase().includes(q);
+            card.style.display = match ? '' : 'none';
+            if (match) bCount++;
+        });
+        let sCount = 0;
+        document.querySelectorAll('[data-schedule-card]').forEach((card) => {
+            const match = !q || (card.textContent || '').toLowerCase().includes(q);
+            card.style.display = match ? '' : 'none';
+            if (match) sCount++;
+        });
+        this.bulkMatchCount = bCount;
+        this.scheduleMatchCount = sCount;
+        if (q !== '') {
+            if (this.currentTab === 'bulk' && bCount === 0 && sCount > 0) {
+                this.currentTab = 'schedules';
+            } else if (this.currentTab === 'schedules' && sCount === 0 && bCount > 0) {
+                this.currentTab = 'bulk';
+            }
+        }
+    }
+  }"
+  @expand-search:change="if ($event.target.closest('[data-maintenance-global-search]')) applyCrossTabSearch($event.detail?.value ?? '')"
+  class="space-y-6">
 
   @if(session('success'))
     <div class="p-4 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-900 text-emerald-700 dark:text-emerald-400 text-sm font-semibold flex items-center gap-2">
@@ -37,36 +69,50 @@
       </div>
     </div>
 
-    <!-- Unified Tab Switcher -->
-    <div class="flex flex-wrap items-center gap-2 sm:gap-3 border-t border-gray-100 dark:border-gray-800 pt-4 text-xs font-semibold">
-      <button type="button" @click="currentTab = 'single'"
-        :class="currentTab === 'single' ? 'bg-telkom-600 text-white shadow-sm' : 'bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400 hover:bg-gray-200'"
-        class="px-4 py-2 rounded-xl transition inline-flex items-center gap-2">
-        <iconify-icon icon="lucide:wrench" class="text-base" aria-hidden="true"></iconify-icon>
-        <span>1. Maintenance Satuan</span>
-        <span class="px-1.5 py-0.5 rounded-full text-[10px] bg-white/20">{{ $maintenances->total() }}</span>
-      </button>
+    <!-- Unified Tab Switcher & Cross-Tab Smart Search -->
+    <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3 border-t border-gray-100 dark:border-gray-800 pt-4 text-xs font-semibold">
+      <div class="flex flex-wrap items-center gap-2 sm:gap-3">
+        <button type="button" @click="currentTab = 'single'"
+          :class="currentTab === 'single' ? 'bg-telkom-600 text-white shadow-sm' : 'bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400 hover:bg-gray-200'"
+          class="px-4 py-2 rounded-xl transition inline-flex items-center gap-2">
+          <iconify-icon icon="lucide:wrench" class="text-base" aria-hidden="true"></iconify-icon>
+          <span>1. Maintenance Satuan</span>
+          <span class="px-1.5 py-0.5 rounded-full text-[10px] bg-white/20">{{ $maintenances->total() }}</span>
+        </button>
 
-      <button type="button" @click="currentTab = 'bulk'"
-        :class="currentTab === 'bulk' ? 'bg-purple-600 text-white shadow-sm' : 'bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400 hover:bg-gray-200'"
-        class="px-4 py-2 rounded-xl transition inline-flex items-center gap-2">
-        <iconify-icon icon="lucide:layers" class="text-base" aria-hidden="true"></iconify-icon>
-        <span>2. Bulk Maintenance Massal</span>
-        <span class="px-1.5 py-0.5 rounded-full text-[10px] bg-white/20">{{ $batches->total() }}</span>
-      </button>
+        <button type="button" @click="currentTab = 'bulk'"
+          :class="[
+            currentTab === 'bulk' ? 'bg-purple-600 text-white shadow-sm' : 'bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400 hover:bg-gray-200',
+            smartQuery.trim() !== '' && bulkMatchCount === 0 && currentTab !== 'bulk' ? 'opacity-45' : ''
+          ]"
+          class="px-4 py-2 rounded-xl transition inline-flex items-center gap-2">
+          <iconify-icon icon="lucide:layers" class="text-base" aria-hidden="true"></iconify-icon>
+          <span>2. Bulk Maintenance Massal</span>
+          <span class="px-1.5 py-0.5 rounded-full text-[10px] bg-white/20"
+            x-text="smartQuery.trim() !== '' ? (bulkMatchCount + '/{{ $batches->count() }}') : '{{ $batches->total() }}'">{{ $batches->total() }}</span>
+        </button>
 
-      <button type="button" @click="currentTab = 'schedules'"
-        :class="currentTab === 'schedules' ? 'bg-amber-600 text-white shadow-sm' : 'bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400 hover:bg-gray-200'"
-        class="px-4 py-2 rounded-xl transition inline-flex items-center gap-2">
-        <iconify-icon icon="lucide:calendar-clock" class="text-base" aria-hidden="true"></iconify-icon>
-        <span>3. Jadwal Rutin &amp; Reminder</span>
-        <span class="px-1.5 py-0.5 rounded-full text-[10px] bg-white/20">{{ $schedules->count() }}</span>
-        @if (($overdueMaintenanceSchedulesCount ?? 0) > 0)
-          <span class="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-rose-600 text-white">
-            {{ $overdueMaintenanceSchedulesCount }} Telat
-          </span>
-        @endif
-      </button>
+        <button type="button" @click="currentTab = 'schedules'"
+          :class="[
+            currentTab === 'schedules' ? 'bg-amber-600 text-white shadow-sm' : 'bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400 hover:bg-gray-200',
+            smartQuery.trim() !== '' && scheduleMatchCount === 0 && currentTab !== 'schedules' ? 'opacity-45' : ''
+          ]"
+          class="px-4 py-2 rounded-xl transition inline-flex items-center gap-2">
+          <iconify-icon icon="lucide:calendar-clock" class="text-base" aria-hidden="true"></iconify-icon>
+          <span>3. Jadwal Rutin &amp; Reminder</span>
+          <span class="px-1.5 py-0.5 rounded-full text-[10px] bg-white/20"
+            x-text="smartQuery.trim() !== '' ? (scheduleMatchCount + '/{{ $schedules->count() }}') : '{{ $schedules->count() }}'">{{ $schedules->count() }}</span>
+          @if (($overdueMaintenanceSchedulesCount ?? 0) > 0)
+            <span class="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-rose-600 text-white">
+              {{ $overdueMaintenanceSchedulesCount }} Telat
+            </span>
+          @endif
+        </button>
+      </div>
+
+      <div data-maintenance-global-search class="shrink-0">
+        <x-expand-search name="maintenance_smart_search" value="" trigger-label="Cari Bulk &amp; Jadwal" align="right" placeholder="Filter batch bulk &amp; jadwal rutin..." />
+      </div>
     </div>
   </div>
 
@@ -268,7 +314,7 @@
       @else
         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
           @foreach($batches as $batch)
-            <div class="p-5 rounded-2xl bg-gray-50 dark:bg-gray-800/60 border border-gray-200/80 dark:border-gray-700 space-y-3 text-xs">
+            <div data-bulk-card class="p-5 rounded-2xl bg-gray-50 dark:bg-gray-800/60 border border-gray-200/80 dark:border-gray-700 space-y-3 text-xs">
               <div class="flex items-center justify-between">
                 <span class="font-mono font-bold text-purple-600">{{ $batch->batch_code }}</span>
                 <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold {{ $batch->status === 'completed' ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700' }}">

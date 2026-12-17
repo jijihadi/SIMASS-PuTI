@@ -115,38 +115,74 @@
             </div>
         </div>
 
-        <!-- Tabs -->
-        <div class="flex flex-wrap items-center gap-2 border-b border-gray-200 dark:border-gray-800 pb-3">
-            <button type="button" @click="switchTab('services')"
-                :class="tab === 'services'
-                    ? 'gradient-telkom text-white shadow-sm'
-                    : 'bg-white dark:bg-gray-900 text-gray-600 dark:text-gray-300 border border-gray-200 dark:border-gray-800 hover:bg-gray-50 dark:hover:bg-gray-800'"
-                class="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold active:scale-[0.98] transition duration-150">
-                <iconify-icon icon="lucide:layers" class="text-base shrink-0" aria-hidden="true"></iconify-icon>
-                <span>Routing Layanan</span>
-                <span class="px-1.5 py-0.5 rounded-full text-[10px] font-semibold"
-                    :class="tab === 'services' ? 'bg-white/20 text-white' : 'bg-gray-100 dark:bg-gray-800 text-gray-500 dark:text-gray-400'">
-                    {{ $services->count() }}
-                </span>
-                <span x-show="dirtyServiceIds().length > 0" x-cloak
-                    class="px-1.5 py-0.5 rounded-full bg-amber-400 text-gray-900 text-[10px] font-bold"
-                    x-text="dirtyServiceIds().length"></span>
-            </button>
+        <!-- Tabs & Cross-Tab Smart Search -->
+        @php
+            $serviceHaystacks = $services->map(fn ($s) => mb_strtolower($s->category . ' ' . $s->name))->values()->all();
+            $staffHaystacks = $staffMembers->map(fn ($m) => mb_strtolower($m->name . ' ' . $m->username . ' ' . ($m->unit?->name ?? '')))->values()->all();
+        @endphp
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3 border-b border-gray-200 dark:border-gray-800 pb-3">
+            <div class="flex flex-wrap items-center gap-2">
+                <button type="button" @click="switchTab('services')"
+                    :class="[
+                        tab === 'services'
+                            ? 'bg-telkom-600 text-white shadow-sm'
+                            : 'bg-white dark:bg-gray-900 text-gray-600 dark:text-gray-300 border border-gray-200 dark:border-gray-800 hover:bg-gray-50 dark:hover:bg-gray-800',
+                        smartQuery.trim() !== '' && matchedServicesCount() === 0 && tab !== 'services' ? 'opacity-45' : ''
+                    ]"
+                    class="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold active:scale-[0.98] transition duration-150">
+                    <iconify-icon icon="lucide:layers" class="text-base shrink-0" aria-hidden="true"></iconify-icon>
+                    <span>Routing Layanan</span>
+                    <span class="px-1.5 py-0.5 rounded-full text-[10px] font-semibold"
+                        :class="tab === 'services' ? 'bg-white/20 text-white' : (smartQuery.trim() !== '' && matchedServicesCount() > 0 ? 'bg-telkom-100 text-telkom-700 dark:bg-telkom-950/60 dark:text-telkom-300 font-bold' : 'bg-gray-100 dark:bg-gray-800 text-gray-500 dark:text-gray-400')"
+                        x-text="smartQuery.trim() !== '' ? (matchedServicesCount() + '/{{ $services->count() }}') : '{{ $services->count() }}'">
+                        {{ $services->count() }}
+                    </span>
+                    <span x-show="dirtyServiceIds().length > 0" x-cloak
+                        class="px-1.5 py-0.5 rounded-full bg-amber-400 text-gray-900 text-[10px] font-bold"
+                        x-text="dirtyServiceIds().length"></span>
+                </button>
 
-            <button type="button" @click="switchTab('staff')"
-                :class="tab === 'staff'
-                    ? 'gradient-telkom text-white shadow-sm'
-                    : 'bg-white dark:bg-gray-900 text-gray-600 dark:text-gray-300 border border-gray-200 dark:border-gray-800 hover:bg-gray-50 dark:hover:bg-gray-800'"
-                class="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold active:scale-[0.98] transition duration-150">
-                <iconify-icon icon="lucide:user-cog" class="text-base shrink-0" aria-hidden="true"></iconify-icon>
-                <span>Eligibilitas & PIC Layanan Pegawai</span>
-                <span class="px-1.5 py-0.5 rounded-full text-[10px] font-semibold"
-                    :class="tab === 'staff' ? 'bg-white/20 text-white' : 'bg-gray-100 dark:bg-gray-800 text-gray-500 dark:text-gray-400'">
-                    {{ $staffMembers->count() }}
+                <button type="button" @click="switchTab('staff')"
+                    :class="[
+                        tab === 'staff'
+                            ? 'bg-telkom-600 text-white shadow-sm'
+                            : 'bg-white dark:bg-gray-900 text-gray-600 dark:text-gray-300 border border-gray-200 dark:border-gray-800 hover:bg-gray-50 dark:hover:bg-gray-800',
+                        smartQuery.trim() !== '' && matchedStaffCount() === 0 && tab !== 'staff' ? 'opacity-45' : ''
+                    ]"
+                    class="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold active:scale-[0.98] transition duration-150">
+                    <iconify-icon icon="lucide:user-cog" class="text-base shrink-0" aria-hidden="true"></iconify-icon>
+                    <span>Eligibilitas &amp; PIC Layanan Pegawai</span>
+                    <span class="px-1.5 py-0.5 rounded-full text-[10px] font-semibold"
+                        :class="tab === 'staff' ? 'bg-white/20 text-white' : (smartQuery.trim() !== '' && matchedStaffCount() > 0 ? 'bg-telkom-100 text-telkom-700 dark:bg-telkom-950/60 dark:text-telkom-300 font-bold' : 'bg-gray-100 dark:bg-gray-800 text-gray-500 dark:text-gray-400')"
+                        x-text="smartQuery.trim() !== '' ? (matchedStaffCount() + '/{{ $staffMembers->count() }}') : '{{ $staffMembers->count() }}'">
+                        {{ $staffMembers->count() }}
+                    </span>
+                    <span x-show="dirtyStaffIds().length > 0" x-cloak
+                        class="px-1.5 py-0.5 rounded-full bg-amber-400 text-gray-900 text-[10px] font-bold"
+                        x-text="dirtyStaffIds().length"></span>
+                </button>
+            </div>
+
+            <div @expand-search:change="applySmartSearch($event.detail?.value ?? '')" class="shrink-0">
+                <x-expand-search name="routing_smart_search" value="" trigger-label="Cari di Semua Tab" align="right" placeholder="Cari layanan, kategori, atau pegawai..." />
+            </div>
+        </div>
+
+        {{-- Cross-Tab Search Summary Banner --}}
+        <div x-show="smartQuery.trim() !== ''" x-cloak
+            class="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 rounded-2xl border text-xs"
+            :class="(matchedServicesCount() + matchedStaffCount()) > 0 ? 'bg-blue-50/70 dark:bg-blue-950/30 border-blue-200 dark:border-blue-900 text-blue-800 dark:text-blue-200' : 'bg-amber-50/80 dark:bg-amber-950/30 border-amber-200 dark:border-amber-900 text-amber-800 dark:text-amber-200'">
+            <div class="flex items-center gap-2">
+                <iconify-icon icon="lucide:search" class="text-sm shrink-0" aria-hidden="true"></iconify-icon>
+                <span x-show="(matchedServicesCount() + matchedStaffCount()) > 0">
+                    Ditemukan <strong x-text="matchedServicesCount() + matchedStaffCount()"></strong> hasil untuk "<strong x-text="smartQuery.trim()"></strong>" di tab Layanan &amp; Pegawai.
                 </span>
-                <span x-show="dirtyStaffIds().length > 0" x-cloak
-                    class="px-1.5 py-0.5 rounded-full bg-amber-400 text-gray-900 text-[10px] font-bold"
-                    x-text="dirtyStaffIds().length"></span>
+                <span x-show="(matchedServicesCount() + matchedStaffCount()) === 0">
+                    Tidak ada hasil cocok untuk "<strong x-text="smartQuery.trim()"></strong>" di tab Layanan maupun Pegawai.
+                </span>
+            </div>
+            <button type="button" @click="resetSmartSearch()" class="font-semibold underline hover:opacity-80 transition">
+                Reset Pencarian
             </button>
         </div>
 
@@ -438,14 +474,49 @@
 
                 return {
                     tab: config.initialTab || 'services',
+                    smartQuery: '',
                     serviceSearch: '',
                     categoryFilter: '',
                     staffSearch: '',
+                    serviceHaystacks: @js($serviceHaystacks),
+                    staffHaystacks: @js($staffHaystacks),
                     submitting: false,
                     serviceOriginals: config.serviceOriginals || {},
                     serviceDrafts: clone(config.serviceOriginals || {}),
                     staffOriginals: config.staffOriginals || {},
                     staffDrafts: clone(config.staffOriginals || {}),
+
+                    matchedServicesCount() {
+                        const q = this.smartQuery.trim().toLowerCase();
+                        if (!q) return this.serviceHaystacks.length;
+                        return this.serviceHaystacks.filter((h) => h.includes(q)).length;
+                    },
+
+                    matchedStaffCount() {
+                        const q = this.smartQuery.trim().toLowerCase();
+                        if (!q) return this.staffHaystacks.length;
+                        return this.staffHaystacks.filter((h) => h.includes(q)).length;
+                    },
+
+                    applySmartSearch(rawTerm) {
+                        const val = String(rawTerm ?? '');
+                        this.smartQuery = val;
+                        this.serviceSearch = val;
+                        this.staffSearch = val;
+                        const q = val.trim();
+                        if (q !== '') {
+                            if (this.tab === 'services' && this.matchedServicesCount() === 0 && this.matchedStaffCount() > 0) {
+                                this.switchTab('staff');
+                            } else if (this.tab === 'staff' && this.matchedStaffCount() === 0 && this.matchedServicesCount() > 0) {
+                                this.switchTab('services');
+                            }
+                        }
+                    },
+
+                    resetSmartSearch() {
+                        this.applySmartSearch('');
+                        window.dispatchEvent(new CustomEvent('expand-search:reset'));
+                    },
 
                     init() {
                         this.$nextTick(() => {

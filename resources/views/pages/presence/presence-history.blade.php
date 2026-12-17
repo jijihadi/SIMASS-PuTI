@@ -63,13 +63,30 @@
 
 
     <!-- TAB CONTENT: TABEL -->
-    <div id="content-tabel" class="block space-y-6">
+    <div id="content-tabel" class="block space-y-6"
+      x-data="{
+          historyQuery: '',
+          filterHistoryRows(rawTerm = '') {
+              this.historyQuery = String(rawTerm);
+              const q = this.historyQuery.trim().toLowerCase();
+              document.querySelectorAll('#content-tabel tbody tr').forEach((row) => {
+                  if (row.querySelector('td[colspan]')) return;
+                  const match = !q || (row.textContent || '').toLowerCase().includes(q);
+                  row.style.display = match ? '' : 'none';
+              });
+          }
+      }"
+      @expand-search:change="filterHistoryRows($event.detail?.value ?? '')">
       <!-- Filter -->
       <form action="{{ route('presence.history') }}" method="GET" class="bg-white dark:bg-gray-900 rounded-2xl border border-gray-200 dark:border-gray-800 overflow-hidden">
         @if(request('period'))
           <input type="hidden" name="period" value="{{ request('period') }}">
         @endif
-        <div class="p-4 lg:p-5 flex flex-col sm:flex-row items-end gap-4">
+        <div class="p-4 lg:p-5 flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-end gap-4">
+          <div class="shrink-0">
+            <label class="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-2">Pencarian</label>
+            <x-expand-search name="history_search" value="" trigger-label="Cari Riwayat" placeholder="Cari nama, hari, tanggal..." />
+          </div>
           <div class="w-full sm:w-64 min-w-0">
             <label class="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-2">Filter Nama</label>
             <select name="user_id"

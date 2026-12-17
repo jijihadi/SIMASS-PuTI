@@ -424,4 +424,34 @@ test('ticketing my-tickets and tasks support search filtering and render module 
         ->assertSee('Cari Antrean')
         ->assertDontSee('Cari Aset')
         ->assertViewHas('tickets', static fn ($paginator): bool => $paginator->pluck('ticket_number')->all() === ['TIC-SRCH-BETA']);
+
+    $this->actingAs($staff)
+        ->get(route('ticket.index', ['partial' => 1, 'search' => 'ALPHA']))
+        ->assertOk()
+        ->assertSee('data-ticket-index-table-card', false)
+        ->assertSee('TIC-SRCH-ALPHA')
+        ->assertDontSee('TIC-SRCH-BETA')
+        ->assertDontSee('<!DOCTYPE html>', false);
+
+    Ticket::create([
+        'ticket_number' => 'TIC-SRCH-DONE',
+        'user_id' => $staff->id,
+        'assigned_to' => $staff->id,
+        'category' => 'Jaringan & Internet',
+        'service_item' => 'Wi-Fi Kampus (Eduroam / TelU-Guest)',
+        'title' => 'Perbaikan Kabel Ruang Server',
+        'description' => 'Done test description',
+        'status' => TicketStatus::Finished->value,
+        'scope' => 'internal_surabaya',
+        'authority' => 'local',
+    ]);
+
+    $this->actingAs($staff)
+        ->get(route('ticket.tasks', ['partial' => 1, 'tab' => 'unassigned', 'search' => 'TIC-SRCH-DONE', 'auto_jump' => '1']))
+        ->assertOk()
+        ->assertSee('data-noc-tabs', false)
+        ->assertSee('data-noc-search-banner', false)
+        ->assertSee('data-active-tab="finished"', false)
+        ->assertSee('TIC-SRCH-DONE')
+        ->assertDontSee('<!DOCTYPE html>', false);
 });

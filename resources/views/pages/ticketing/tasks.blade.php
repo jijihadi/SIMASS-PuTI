@@ -10,11 +10,61 @@
             ->pluck('id')
             ->values()
             ->all();
+        $tasksSkeletonColumns = [
+            ['label' => 'No. Tiket', 'type' => 'code'],
+            ['label' => 'Judul & Lokasi', 'type' => 'title'],
+            ['label' => 'Status', 'type' => 'status'],
+            ['label' => 'Teknisi PIC', 'type' => 'text'],
+            ['label' => 'Aksi', 'align' => 'center', 'type' => 'actions'],
+        ];
     @endphp
     <div class="space-y-6" x-data="{
+        ...createAsyncListLoader({
+            baseUrl: @js(route('ticket.tasks')),
+            swapSelectors: ['[data-noc-tabs]', '[data-noc-search-banner]', '[data-noc-list-wrap]'],
+            onInit() {
+                window.__refreshTasksLive = () => this.load(window.location.href, { showSkeleton: false, pushHistory: false });
+            },
+            onAfterSwap(doc) {
+                const wrap = doc.querySelector('[data-noc-list-wrap]');
+                if (wrap) {
+                    const nextTab = wrap.getAttribute('data-active-tab');
+                    if (nextTab) this.activeTab = nextTab;
+                    const rawIds = wrap.getAttribute('data-assignable-ids');
+                    if (rawIds) {
+                        try {
+                            this.assignableIds = JSON.parse(rawIds);
+                        } catch (_) {}
+                    }
+                }
+                this.selectedTicketIds = [];
+                if (window.createIcons) window.createIcons();
+            },
+        }),
+        activeTab: @js($tab),
+        autoJump: false,
         selectedTicketIds: [],
         assignableIds: {{ Js::from($assignableTicketIds) }},
         bulkAssigneeId: '',
+        selectTaskTab(tabKey) {
+            this.activeTab = tabKey;
+            this.autoJump = false;
+            this.$nextTick(() => this.submitFilters(this.$refs.filterForm));
+        },
+        handleTaskSearch() {
+            this.autoJump = true;
+            this.$nextTick(() => this.submitFilters(this.$refs.filterForm));
+        },
+        resetTaskSearch() {
+            this.autoJump = false;
+            window.dispatchEvent(new CustomEvent('expand-search:reset'));
+            const form = this.$refs.filterForm;
+            if (form) {
+                const hiddenSearch = form.querySelector('input[name=search]');
+                if (hiddenSearch) hiddenSearch.value = '';
+                this.submitFilters(form);
+            }
+        },
     }">
 
         <!-- Header Bar with Audio Engine Controls -->
@@ -117,196 +167,36 @@
 
         <!-- Filter Tabs & Expand Search Bar -->
         <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-            <div data-noc-tabs class="flex items-center gap-2 overflow-x-auto pb-1 text-xs font-semibold">
-                @php
-                    $tabList = [
-                        'all' => ['label' => 'Semua Antrean Aktif', 'count' => $counts['all']],
-                        'my_tasks' => ['label' => 'Tugas Saya', 'count' => $counts['my_tasks']],
-                        'unassigned' => ['label' => 'Belum Ditugaskan', 'count' => $counts['unassigned']],
-                        'open' => ['label' => 'Diterima', 'count' => $counts['open']],
-                        'in_progress' => ['label' => 'Sedang Dikerjakan', 'count' => $counts['in_progress']],
-                        'redirected' => ['label' => 'Dialihkan ke Pusat', 'count' => $counts['redirected']],
-                        'failed' => ['label' => 'Gagal Ditangani', 'count' => $counts['failed']],
-                        'finished' => ['label' => 'Selesai', 'count' => $counts['finished']],
-                        'canceled' => ['label' => 'Dibatalkan', 'count' => $counts['canceled']],
-                    ];
-                @endphp
+            @include('pages.ticketing.partials.tasks-tabs')
 
-                @foreach ($tabList as $key => $meta)
-                    <a href="{{ route('ticket.tasks', array_filter(['tab' => $key, 'search' => request('search')])) }}"
-                        class="inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl whitespace-nowrap transition {{ $tab === $key ? 'bg-telkom-600 text-white shadow-sm' : 'bg-white dark:bg-gray-900 text-gray-600 dark:text-gray-400 border border-gray-200 dark:border-gray-800 hover:bg-gray-50' }}">
-                        <span>{{ $meta['label'] }}</span>
-                        <span
-                            class="px-2 py-0.5 rounded-full text-[10px] {{ $tab === $key ? 'bg-white/20 text-white' : 'bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400' }}">
-                            {{ $meta['count'] }}
-                        </span>
-                    </a>
-                @endforeach
-            </div>
-
-            <form method="GET" action="{{ route('ticket.tasks') }}"
-                @expand-search:change="$el.submit()"
+            <form x-ref="filterForm" method="GET" action="{{ route('ticket.tasks') }}"
+                @submit.prevent="handleTaskSearch()"
+                @expand-search:change="handleTaskSearch()"
                 class="flex flex-wrap items-center gap-2 shrink-0">
-                <input type="hidden" name="tab" value="{{ $tab }}">
-                <x-expand-search name="search" :value="request('search', '')" trigger-label="Cari Antrean" align="right" placeholder="No. tiket, judul, lokasi, pelapor..." />
-                @if (request()->filled('search'))
-                    <x-button variant="ghost" size="sm" href="{{ route('ticket.tasks', ['tab' => $tab]) }}">
-                        Reset
-                    </x-button>
-                @endif
+                <input type="hidden" name="tab" :value="activeTab">
+                <input type="hidden" name="auto_jump" :value="autoJump ? '1' : ''">
+                <x-expand-search name="search" :value="$search ?? ''" trigger-label="Cari Antrean" align="right" placeholder="No. tiket, judul, lokasi, pelapor..." />
             </form>
         </div>
 
-        @can('assign-ticket')
-            @if (! empty($assignableTicketIds) && ($eligibleTechnicians ?? collect())->isNotEmpty())
-                <div class="flex flex-wrap items-center justify-between gap-3 px-4 py-3 rounded-2xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 text-xs shadow-xs">
-                    <div class="inline-flex items-center gap-2 font-semibold text-gray-700 dark:text-gray-300">
-                        <input id="tasks_select_all" type="checkbox"
-                            :checked="assignableIds.length > 0 && selectedTicketIds.length === assignableIds.length"
-                            @change="selectedTicketIds = $event.target.checked ? [...assignableIds] : []"
-                            class="rounded border-gray-300 text-telkom-600 focus:ring-telkom-500">
-                        <label for="tasks_select_all" class="cursor-pointer">Pilih Semua Tiket Aktif (<span x-text="selectedTicketIds.length"></span>/<span x-text="assignableIds.length"></span>)</label>
-                    </div>
+        @include('pages.ticketing.partials.tasks-search-banner')
 
-                    <form x-show="selectedTicketIds.length > 0" x-cloak
-                        method="POST" action="{{ route('ticket.bulk-assign') }}"
-                        class="flex flex-wrap items-center gap-2">
-                        @csrf
-                        <template x-for="id in selectedTicketIds" :key="'tassign-' + id">
-                            <input type="hidden" name="ticket_ids[]" :value="id">
-                        </template>
-                        <select name="assigned_to" x-model="bulkAssigneeId" required
-                            class="px-3 py-1.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 text-xs text-gray-900 dark:text-white">
-                            <option value="">-- Pilih Teknisi PIC --</option>
-                            @foreach ($eligibleTechnicians as $tech)
-                                <option value="{{ $tech->id }}">{{ $tech->name }}</option>
-                            @endforeach
-                        </select>
-                        <x-button type="submit" variant="primary" size="sm">
-                            Tugaskan Terpilih
-                        </x-button>
-                        <x-button type="button" variant="secondary" size="sm" @click="selectedTicketIds = []">
-                            Batal
-                        </x-button>
-                    </form>
-                </div>
-            @endif
-        @endcan
-
-        <!-- Ticket Grid List -->
-        @if ($tickets->isEmpty())
-            <div data-noc-list
-                class="bg-white dark:bg-gray-900 rounded-3xl border border-gray-200 dark:border-gray-800 p-12 text-center shadow-sm">
-                <div
-                    class="w-14 h-14 rounded-3xl bg-gray-100 dark:bg-gray-800 flex items-center justify-center text-gray-400 mx-auto mb-3">
-                    <iconify-icon icon="lucide:check-circle" class="text-[28px] text-emerald-500" aria-hidden="true"></iconify-icon>
-                </div>
-                <h3 class="text-base font-bold text-gray-900 dark:text-white">Tidak ada antrean pada kategori ini</h3>
-                <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">Semua tiket pada filter terpilih telah selesai atau
-                    belum ada tiket baru.</p>
-            </div>
-        @else
-            <div data-noc-list class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-                @foreach ($tickets as $ticket)
-                    <div
-                        class="bg-white dark:bg-gray-900 rounded-3xl border border-gray-200 dark:border-gray-800 p-5 shadow-sm hover:border-telkom-500 dark:hover:border-telkom-500 transition flex flex-col justify-between space-y-4">
-
-                        <div>
-                            <!-- Header Card -->
-                            <div class="flex items-center justify-between gap-2 mb-2">
-                                <div class="flex items-center gap-2">
-                                    @can('assign-ticket')
-                                        @if (! $ticket->isFinalStatus())
-                                            <input type="checkbox" value="{{ $ticket->id }}" x-model.number="selectedTicketIds"
-                                                aria-label="Pilih tiket {{ $ticket->ticket_number }}"
-                                                class="rounded border-gray-300 text-telkom-600 focus:ring-telkom-500">
-                                        @endif
-                                    @endcan
-                                    <span class="font-mono text-xs font-bold text-telkom-600 dark:text-telkom-400">
-                                        {{ $ticket->ticket_number }}
-                                    </span>
-                                </div>
-                                @php
-                                    $badgeStyles = [
-                                        'blue' =>
-                                            'bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/40 dark:text-blue-400 dark:border-blue-900',
-                                        'amber' =>
-                                            'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/40 dark:text-amber-400 dark:border-amber-900',
-                                        'purple' =>
-                                            'bg-purple-50 text-purple-700 border-purple-200 dark:bg-purple-950/40 dark:text-purple-400 dark:border-purple-900',
-                                        'orange' =>
-                                            'bg-orange-50 text-orange-700 border-orange-200 dark:bg-orange-950/40 dark:text-orange-400 dark:border-orange-900',
-                                        'emerald' =>
-                                            'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-400 dark:border-emerald-900',
-                                        'rose' =>
-                                            'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/40 dark:text-rose-400 dark:border-rose-900',
-                                        'gray' =>
-                                            'bg-gray-100 text-gray-700 border-gray-200 dark:bg-gray-800 dark:text-gray-400 dark:border-gray-700',
-                                    ];
-                                    $badgeStyle = $badgeStyles[$ticket->user_status_color] ?? $badgeStyles['gray'];
-                                @endphp
-                                <span
-                                    class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold border {{ $badgeStyle }}">
-                                    {{ $ticket->user_status_label }}
-                                </span>
-                            </div>
-
-                            <!-- Title & Service -->
-                            <h3 class="font-bold text-sm text-gray-900 dark:text-white line-clamp-2 leading-snug">
-                                {{ $ticket->title }}
-                            </h3>
-                            <p class="text-xs text-gray-500 dark:text-gray-400 mt-1 flex items-center gap-1.5">
-                                <iconify-icon icon="lucide:tag" class="text-sm text-gray-400" aria-hidden="true"></iconify-icon>
-                                <span>{{ $ticket->service_item }}</span>
-                            </p>
-
-                            @if ($ticket->location)
-                                <p
-                                    class="text-xs text-gray-600 dark:text-gray-300 mt-1 flex items-center gap-1.5 font-medium">
-                                    <iconify-icon icon="lucide:map-pin" class="text-sm text-telkom-500" aria-hidden="true"></iconify-icon>
-                                    <span>{{ $ticket->location }}</span>
-                                </p>
-                            @endif
-                        </div>
-
-                        <!-- Footer Card Details -->
-                        <div class="pt-4 border-t border-gray-100 dark:border-gray-800 text-xs space-y-2.5">
-                            <div class="flex items-center justify-between text-gray-500">
-                                <span>Pelapor: <strong>{{ $ticket->reporter_display_name }}</strong></span>
-                                <span class="text-[10px]">{{ $ticket->created_at->diffForHumans() }}</span>
-                            </div>
-
-                            <div class="flex items-center justify-between text-gray-500">
-                                <span>Teknisi PIC:</span>
-                                <span class="font-semibold text-gray-900 dark:text-white flex items-center gap-1.5">
-                                    <span>{{ $ticket->assignee?->name ?? 'Belum Ditugaskan' }}</span>
-                                    @if ($ticket->collaborators->isNotEmpty())
-                                        <span
-                                            class="px-1.5 py-0.5 rounded-full bg-gray-100 dark:bg-gray-800 text-[10px] font-semibold text-gray-600 dark:text-gray-300"
-                                            title="{{ $ticket->collaborators->pluck('name')->join(', ') }}">
-                                            +{{ $ticket->collaborators->count() }} tim
-                                        </span>
-                                    @endif
-                                </span>
-                            </div>
-
-                            <div class="pt-1 flex items-center justify-between gap-2">
-                                <x-button :href="route('ticket.show', $ticket)" variant="table" size="md" class="w-full">
-                                    <span>Buka Detail & Aksi</span>
-                                    <iconify-icon icon="lucide:arrow-right" class="text-sm shrink-0" aria-hidden="true"></iconify-icon>
-                                </x-button>
-                            </div>
-                        </div>
-
-                    </div>
-                @endforeach
+        <!-- Ticket Grid List with Smart Skeleton Handoff -->
+        <div class="relative" @click="handlePaginationClick($event)">
+            <div x-show="showSkeleton" x-cloak
+                x-transition:enter="transition duration-150 ease-out"
+                x-transition:enter-start="opacity-0"
+                x-transition:enter-end="opacity-100"
+                class="bg-white dark:bg-gray-900 rounded-3xl border border-gray-200 dark:border-gray-800 overflow-hidden shadow-sm">
+                <x-table-skeleton :rows="6" :show-checkbox="false" :columns="$tasksSkeletonColumns" />
             </div>
 
-            <!-- Pagination -->
-            <div class="p-4 bg-white dark:bg-gray-900 rounded-3xl border border-gray-200 dark:border-gray-800 shadow-sm">
-                {{ $tickets->links() }}
+            <div x-show="!showSkeleton"
+                class="transition-opacity duration-150 ease-out"
+                :class="isLoading ? 'opacity-60' : 'opacity-100'">
+                @include('pages.ticketing.partials.tasks-list')
             </div>
-        @endif
+        </div>
 
     </div>
 
@@ -488,30 +378,9 @@
             function scheduleBoardRefresh() {
                 clearTimeout(boardRefreshTimer);
                 boardRefreshTimer = setTimeout(() => {
-                    fetch(window.location.href, {
-                            headers: {
-                                'X-Requested-With': 'XMLHttpRequest'
-                            }
-                        })
-                        .then(res => res.ok ? res.text() : null)
-                        .then(html => {
-                            if (!html) return;
-                            const doc = new DOMParser().parseFromString(html, 'text/html');
-                            const nextTabs = doc.querySelector('[data-noc-tabs]');
-                            const currTabs = document.querySelector('[data-noc-tabs]');
-                            if (nextTabs && currTabs) {
-                                currTabs.innerHTML = nextTabs.innerHTML;
-                            }
-
-                            const nextList = doc.querySelector('[data-noc-list]');
-                            const currList = document.querySelector('[data-noc-list]');
-                            if (nextList && currList) {
-                                currList.replaceWith(nextList);
-                            }
-
-                            if (window.createIcons) window.createIcons();
-                        })
-                        .catch(() => {});
+                    if (typeof window.__refreshTasksLive === 'function') {
+                        window.__refreshTasksLive();
+                    }
                 }, 250);
             }
 

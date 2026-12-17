@@ -47,7 +47,7 @@ class TicketingController extends Controller
     /**
      * Overview & Key Stats
      */
-    public function index(): View
+    public function index(Request $request): View
     {
         $user = $this->currentUser();
         $userId = $user->id;
@@ -65,11 +65,28 @@ class TicketingController extends Controller
             'canceled' => (clone $baseQuery)->where('status', TicketStatus::Canceled->value)->count(),
         ];
 
-        $recentTickets = (clone $baseQuery)
+        $recentQuery = (clone $baseQuery)
             ->with(['user', 'assignee'])
-            ->latest()
-            ->take(6)
-            ->get();
+            ->latest();
+
+        if ($request->filled('search')) {
+            $term = '%'.trim((string) $request->input('search')).'%';
+            $recentQuery->where(static function ($q) use ($term): void {
+                $q->where('ticket_number', 'like', $term)
+                    ->orWhere('title', 'like', $term)
+                    ->orWhere('location', 'like', $term)
+                    ->orWhere('service_item', 'like', $term)
+                    ->orWhereHas('user', static function ($uq) use ($term): void {
+                        $uq->where('name', 'like', $term);
+                    });
+            });
+        }
+
+        $recentTickets = $recentQuery->paginate(10)->withQueryString();
+
+        if ($request->boolean('partial') || $request->header('X-Partial-Fragment') === '1') {
+            return view('pages.ticketing.partials.recent-table', compact('recentTickets'));
+        }
 
         return view('pages.ticketing.index', compact('stats', 'recentTickets', 'isStaff'));
     }
@@ -1077,7 +1094,50 @@ class TicketingController extends Controller
         }
 
         $tab = $request->query('tab', 'all');
+        $search = trim((string) $request->input('search', ''));
         $finalStatuses = [TicketStatus::Finished->value, TicketStatus::Canceled->value];
+
+        $applySearch = static function ($q) use ($search): void {
+            if ($search === '') {
+                return;
+            }
+            $term = '%'.$search.'%';
+            $q->where(static function ($sub) use ($term): void {
+                $sub->where('ticket_number', 'like', $term)
+                    ->orWhere('title', 'like', $term)
+                    ->orWhere('location', 'like', $term)
+                    ->orWhere('service_item', 'like', $term)
+                    ->orWhereHas('user', static function ($uq) use ($term): void {
+                        $uq->where('name', 'like', $term);
+                    });
+            });
+        };
+
+        $searchedQuery = Ticket::query();
+        $applySearch($searchedQuery);
+
+        $counts = [
+            'all' => (clone $searchedQuery)->whereNotIn('status', $finalStatuses)->count(),
+            'my_tasks' => (clone $searchedQuery)->assignedToMember((int) $user->id)->whereNotIn('status', $finalStatuses)->count(),
+            'unassigned' => (clone $searchedQuery)->whereNull('assigned_to')->whereNotIn('status', $finalStatuses)->count(),
+            'open' => (clone $searchedQuery)->where('status', TicketStatus::Open->value)->count(),
+            'in_progress' => (clone $searchedQuery)->where('status', TicketStatus::InProgress->value)->count(),
+            'redirected' => (clone $searchedQuery)->where('status', TicketStatus::Redirected->value)->count(),
+            'finished' => (clone $searchedQuery)->where('status', TicketStatus::Finished->value)->count(),
+            'failed' => (clone $searchedQuery)->where('status', TicketStatus::Failed->value)->count(),
+            'canceled' => (clone $searchedQuery)->where('status', TicketStatus::Canceled->value)->count(),
+        ];
+
+        $totalSearchMatches = $search !== '' ? (clone $searchedQuery)->count() : null;
+
+        if ($search !== '' && $request->boolean('auto_jump') && ($counts[$tab] ?? 0) === 0) {
+            foreach (['all', 'my_tasks', 'unassigned', 'open', 'in_progress', 'redirected', 'failed', 'finished', 'canceled'] as $candidateTab) {
+                if (($counts[$candidateTab] ?? 0) > 0) {
+                    $tab = $candidateTab;
+                    break;
+                }
+            }
+        }
 
         $query = Ticket::with(['user', 'assignee', 'collaborators'])->orderByUrgency();
 
@@ -1093,38 +1153,19 @@ class TicketingController extends Controller
             default => $query->whereNotIn('status', $finalStatuses),
         };
 
-        if ($request->filled('search')) {
-            $term = '%'.trim((string) $request->input('search')).'%';
-            $query->where(static function ($q) use ($term): void {
-                $q->where('ticket_number', 'like', $term)
-                    ->orWhere('title', 'like', $term)
-                    ->orWhere('location', 'like', $term)
-                    ->orWhere('service_item', 'like', $term)
-                    ->orWhereHas('user', static function ($uq) use ($term): void {
-                        $uq->where('name', 'like', $term);
-                    });
-            });
-        }
+        $applySearch($query);
 
         $tickets = $query->paginate(15)->withQueryString();
-
-        $counts = [
-            'all' => Ticket::whereNotIn('status', $finalStatuses)->count(),
-            'my_tasks' => Ticket::assignedToMember((int) $user->id)->whereNotIn('status', $finalStatuses)->count(),
-            'unassigned' => Ticket::whereNull('assigned_to')->whereNotIn('status', $finalStatuses)->count(),
-            'open' => Ticket::where('status', TicketStatus::Open->value)->count(),
-            'in_progress' => Ticket::where('status', TicketStatus::InProgress->value)->count(),
-            'redirected' => Ticket::where('status', TicketStatus::Redirected->value)->count(),
-            'finished' => Ticket::where('status', TicketStatus::Finished->value)->count(),
-            'failed' => Ticket::where('status', TicketStatus::Failed->value)->count(),
-            'canceled' => Ticket::where('status', TicketStatus::Canceled->value)->count(),
-        ];
 
         $eligibleTechnicians = $user->can('assign-ticket')
             ? $this->assignmentService->eligibleTechnicians(picOnly: true)
             : collect();
 
-        return view('pages.ticketing.tasks', compact('tickets', 'tab', 'counts', 'eligibleTechnicians'));
+        if ($request->boolean('partial') || $request->header('X-Partial-Fragment') === '1') {
+            return view('pages.ticketing.partials.tasks-fragment', compact('tickets', 'tab', 'counts', 'search', 'totalSearchMatches', 'eligibleTechnicians'));
+        }
+
+        return view('pages.ticketing.tasks', compact('tickets', 'tab', 'counts', 'search', 'totalSearchMatches', 'eligibleTechnicians'));
     }
 
     /**
