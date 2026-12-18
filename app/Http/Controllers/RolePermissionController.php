@@ -11,6 +11,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 use Spatie\Permission\Models\Permission;
+use Spatie\Permission\Models\Role;
 
 class RolePermissionController extends Controller
 {
@@ -46,7 +47,7 @@ class RolePermissionController extends Controller
     {
         $user->load(['roles', 'permissions']);
 
-        // Main roles only: student-staff, staff, super-admin
+        // Main roles: student-staff, staff, unit-head, super-admin
         $mainRoles = [
             'student-staff' => [
                 'name' => 'student-staff',
@@ -59,6 +60,12 @@ class RolePermissionController extends Controller
                 'label' => 'Staff',
                 'desc' => 'Pegawai tetap / tenaga kependidikan dengan akses layanan operasional.',
                 'color' => 'emerald',
+            ],
+            'unit-head' => [
+                'name' => 'unit-head',
+                'label' => 'Unit Head',
+                'desc' => 'Kepala unit untuk persetujuan pengadaan, routing tiket, dan pengawasan operasional.',
+                'color' => 'blue',
             ],
             'super-admin' => [
                 'name' => 'super-admin',
@@ -97,10 +104,29 @@ class RolePermissionController extends Controller
             'manage-maintenance' => ['app' => 'SIMASS Inventaris', 'label' => 'Kelola Maintenance', 'desc' => 'Menjadwalkan, mencatat, dan menyelesaikan pemeliharaan rutin maupun bulk'],
 
             // e-Ticket PuTI
-            'assign-ticket' => ['app' => 'e-Ticket PuTI', 'label' => 'Tugaskan Teknisi Tiket', 'desc' => 'Menugaskan, mengalihkan, dan melepas teknisi PIC secara manual pada tiket'],
+            'create-ticket' => ['app' => 'e-Ticket PuTI', 'label' => 'Buat Tiket Internal', 'desc' => 'Membuat tiket gangguan atau permintaan layanan internal dari portal e-Ticket'],
+            'manage-ticket' => ['app' => 'e-Ticket PuTI', 'label' => 'Kelola & Tangani Tiket', 'desc' => 'Membuka papan tugas (/ticket/tasks), membalas, mengubah status, menautkan aset, dan membatalkan tiket'],
+            'assign-ticket' => ['app' => 'e-Ticket PuTI', 'label' => 'Tugaskan Teknisi Tiket (Atur PIC)', 'desc' => 'Menugaskan, mengalihkan, melepas teknisi PIC, dan melakukan penugasan massal pada tiket'],
+            'manage-ticket-routing' => ['app' => 'e-Ticket PuTI', 'label' => 'Atur Routing & Auto-Assign', 'desc' => 'Mengatur preferensi auto-routing layanan dan eligibilitas teknisi di /ticket/routing-preferences'],
         ];
 
         $allPermissions = Permission::orderBy('name')->get();
+        $allPermissionNames = $allPermissions->pluck('name')->values()->all();
+        $rolePermissionMap = Role::with('permissions')
+            ->whereIn('name', array_keys($mainRoles))
+            ->get()
+            ->mapWithKeys(static fn (Role $role): array => [
+                $role->name => $role->permissions->pluck('name')->values()->all(),
+            ])
+            ->all();
+
+        $roleDefaultPermissions = [];
+        foreach (array_keys($mainRoles) as $roleKey) {
+            $roleDefaultPermissions[$roleKey] = $roleKey === 'super-admin'
+                ? $allPermissionNames
+                : ($rolePermissionMap[$roleKey] ?? []);
+        }
+
         $permissionsByApp = [];
 
         foreach ($allPermissions as $perm) {
@@ -196,6 +222,7 @@ class RolePermissionController extends Controller
         return view('pages.role-permission-edit', compact(
             'user',
             'mainRoles',
+            'roleDefaultPermissions',
             'applications',
             'permissionsByApp',
             'currentRole',
@@ -210,7 +237,7 @@ class RolePermissionController extends Controller
     public function update(Request $request, User $user): RedirectResponse
     {
         $validated = $request->validate([
-            'user_role' => ['required', 'string', 'in:student-staff,staff,super-admin'],
+            'user_role' => ['required', 'string', 'in:student-staff,staff,unit-head,super-admin'],
             'user_permissions' => ['nullable', 'array'],
             'user_permissions.*' => ['string', 'exists:permissions,name'],
         ]);
@@ -227,6 +254,7 @@ class RolePermissionController extends Controller
         $permissions = $validated['user_permissions'] ?? [];
 
         DB::transaction(function () use ($user, $validated, $permissions, $oldRole, $oldPermissions, $request): void {
+            Role::firstOrCreate(['name' => $validated['user_role'], 'guard_name' => 'web']);
             $user->syncRoles([$validated['user_role']]);
             $user->syncPermissions($permissions);
 

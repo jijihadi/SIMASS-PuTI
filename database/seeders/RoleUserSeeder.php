@@ -53,7 +53,10 @@ class RoleUserSeeder extends Seeder
             'manage-maintenance',
 
             // Ticketing
+            'create-ticket',
+            'manage-ticket',
             'assign-ticket',
+            'manage-ticket-routing',
         ];
 
         foreach ($permissions as $permission) {
@@ -78,7 +81,10 @@ class RoleUserSeeder extends Seeder
             'view-holiday',
             'view-settings',
             'view-inventory',
+            'create-ticket',
+            'manage-ticket',
             'assign-ticket',
+            'manage-ticket-routing',
         ]);
 
         /** @var Role $studentStaff */
@@ -92,6 +98,8 @@ class RoleUserSeeder extends Seeder
             'view-inventory',
             'create-inventory',
             'manage-maintenance',
+            'create-ticket',
+            'manage-ticket',
         ]);
 
         /** @var Role $staff */
@@ -108,6 +116,8 @@ class RoleUserSeeder extends Seeder
             'create-inventory',
             'manage-inventory',
             'manage-maintenance',
+            'create-ticket',
+            'manage-ticket',
         ]);
 
         /** @var Role $user */

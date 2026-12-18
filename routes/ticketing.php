@@ -3,6 +3,7 @@
 use App\Http\Controllers\Ticketing\TicketingController;
 use App\Http\Controllers\Ticketing\TicketRoutingPreferenceController;
 use Illuminate\Support\Facades\Route;
+use Spatie\Permission\Middleware\PermissionMiddleware;
 
 Route::prefix('ticket')->name('ticket.')->group(function () {
     Route::get('/', [TicketingController::class, 'index'])->name('index');
@@ -28,7 +29,7 @@ Route::prefix('ticket')->name('ticket.')->group(function () {
 
     Route::prefix('routing-preferences')
         ->name('routing.')
-        ->middleware('can:assign-ticket')
+        ->middleware(PermissionMiddleware::class.':manage-ticket-routing|assign-ticket')
         ->group(function () {
             Route::get('/', [TicketRoutingPreferenceController::class, 'index'])->name('index');
             Route::patch('/services/bulk', [TicketRoutingPreferenceController::class, 'bulkUpdateServices'])

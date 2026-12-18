@@ -57,7 +57,7 @@
                     </span>
                     <span
                         class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-telkom-50 text-telkom-700 dark:bg-telkom-950/50 dark:text-telkom-400 border border-telkom-200/60 dark:border-telkom-900 capitalize">
-                        {{ $currentRole }}
+                        {{ str_replace('-', ' ', $currentRole) }}
                     </span>
                 </div>
             </div>
@@ -81,12 +81,12 @@
                     </p>
                 </div>
 
-                <div class="p-6 grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div class="p-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                     @foreach ($mainRoles as $rKey => $role)
                         @php
                             $isSelected = $currentRole === $rKey;
                         @endphp
-                        <label
+                        <label data-role-card="{{ $rKey }}"
                             class="relative flex items-start gap-3.5 p-4 rounded-2xl border-2 cursor-pointer transition-all hover:border-telkom-400 dark:hover:border-telkom-600 group {{ $isSelected ? 'border-telkom-600 bg-telkom-50/20 dark:bg-telkom-950/20' : 'border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900' }}">
                             <input type="radio" name="user_role" value="{{ $rKey }}"
                                 {{ $isSelected ? 'checked' : '' }} required
@@ -262,6 +262,8 @@
 
     @push('scripts')
         <script>
+            const roleDefaultPermissions = @js($roleDefaultPermissions);
+
             function toggleAppGroup(appSlug, state) {
                 const checkboxes = document.querySelectorAll(`input[data-app="${appSlug}"]`);
                 checkboxes.forEach(chk => {
@@ -275,6 +277,30 @@
                     chk.checked = state;
                 });
             }
+
+            function syncRoleCardSelection(selectedRole) {
+                const activeClasses = ['border-telkom-600', 'bg-telkom-50/20', 'dark:bg-telkom-950/20'];
+                const inactiveClasses = ['border-gray-200', 'dark:border-gray-800', 'bg-white', 'dark:bg-gray-900'];
+
+                document.querySelectorAll('[data-role-card]').forEach(card => {
+                    const isSelected = card.getAttribute('data-role-card') === selectedRole;
+                    activeClasses.forEach(cls => card.classList.toggle(cls, isSelected));
+                    inactiveClasses.forEach(cls => card.classList.toggle(cls, !isSelected));
+                });
+            }
+
+            document.querySelectorAll('input[name="user_role"]').forEach(radio => {
+                radio.addEventListener('change', function () {
+                    const selectedRole = this.value;
+                    const defaults = new Set(roleDefaultPermissions[selectedRole] || []);
+
+                    syncRoleCardSelection(selectedRole);
+
+                    document.querySelectorAll('input.perm-checkbox').forEach(chk => {
+                        chk.checked = defaults.has(chk.value);
+                    });
+                });
+            });
         </script>
     @endpush
 @endsection
